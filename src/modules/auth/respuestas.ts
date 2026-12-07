@@ -19,6 +19,11 @@ export const sesion = esquema(
       apellido: z.string(),
       perfil,
       dosfaConfigurado: z.boolean(),
+      datosPendientes: z
+        .array(z.enum(['telefono']))
+        .describe(
+          'Datos obligatorios que faltan: la web los pide en "Completar datos" antes de seguir (CA-3.5)',
+        ),
     }),
   }),
   'Sesión abierta (CA-3.4)',

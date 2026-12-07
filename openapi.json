@@ -3875,6 +3875,16 @@
               },
               "dosfaConfigurado": {
                 "type": "boolean"
+              },
+              "datosPendientes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "telefono"
+                  ]
+                },
+                "description": "Datos obligatorios que faltan: la web los pide en \"Completar datos\" antes de seguir (CA-3.5)"
               }
             },
             "required": [
@@ -3882,7 +3892,8 @@
               "nombre",
               "apellido",
               "perfil",
-              "dosfaConfigurado"
+              "dosfaConfigurado",
+              "datosPendientes"
             ],
             "additionalProperties": false
           }

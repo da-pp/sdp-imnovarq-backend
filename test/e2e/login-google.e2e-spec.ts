@@ -187,4 +187,76 @@ describe('Login con Google (CA-3.5, CA-3.6)', () => {
       esProblema(res, 409, 'METODO_INGRESO_UNICO');
     });
   });
+
+  // T045 · CA-3.5: foto de Google y "Completar datos".
+  describe('alta con Google: foto y datos pendientes (T045)', () => {
+    async function altaConGoogle(foto?: string) {
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID());
+      const email = emailUnico('foto');
+      const res = await google({
+        idToken: tokenGoogle({ email, foto }),
+        tokenPresupuesto: token,
+      }).expect(201);
+      return res;
+    }
+
+    it('guarda la foto de Google en el almacenamiento propio', async () => {
+      const url = `https://lh3.googleusercontent.com/a/${randomUUID()}`;
+      const res = await altaConGoogle(url);
+      expect(ctx.dobles.fotos.pedidas).toContain(url);
+      const u = await ctx.prisma.usuario.findUniqueOrThrow({
+        where: { id: res.body.usuario.id },
+      });
+      expect(u.fotoKey).toBeTruthy();
+      expect(ctx.dobles.almacenamiento.guardados.map((g) => g.key)).toContain(
+        u.fotoKey,
+      );
+    });
+
+    it('si la foto no se puede descargar, la cuenta se crea igual sin foto', async () => {
+      const url = `https://lh3.googleusercontent.com/a/${randomUUID()}`;
+      ctx.dobles.fotos.fallar(url);
+      const res = await altaConGoogle(url);
+      const u = await ctx.prisma.usuario.findUniqueOrThrow({
+        where: { id: res.body.usuario.id },
+      });
+      expect(u.fotoKey).toBeNull();
+    });
+
+    it('la sesión indica que falta el teléfono hasta completarlo', async () => {
+      const res = await altaConGoogle();
+      expect(res.body.usuario.datosPendientes).toEqual(['telefono']);
+
+      const auth = { Authorization: `Bearer ${res.body.accessToken}` };
+      await ctx
+        .http()
+        .patch('/api/v1/yo')
+        .set(auth)
+        .send({ telefono: '1155554444' })
+        .expect(200);
+
+      const cookie = ([] as string[])
+        .concat(res.headers['set-cookie'] ?? [])
+        .find((c) => c.startsWith('refresh='))!
+        .split(';')[0];
+      const refresco = await ctx
+        .http()
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(refresco.body.usuario.datosPendientes).toEqual([]);
+    });
+
+    it('un usuario interno sin teléfono no tiene datos pendientes', async () => {
+      const u = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+      const s = await iniciarSesion(ctx, u.email);
+      const yo = await ctx
+        .http()
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', s.cookieRefresh!)
+        .expect(200);
+      expect(yo.body.usuario.datosPendientes).toEqual([]);
+    });
+  });
 });

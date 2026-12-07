@@ -39,8 +39,22 @@ export type SesionEmitida = {
     apellido: string;
     perfil: string;
     dosfaConfigurado: boolean;
+    datosPendientes: DatoPendiente[];
   };
 };
+
+export type DatoPendiente = 'telefono';
+
+/**
+ * CA-3.5 (T045): datos obligatorios que faltan y la web pide en "Completar datos"
+ * antes de seguir. Hoy solo el teléfono del cliente o contacto creado con Google.
+ */
+export function datosPendientes(
+  u: Pick<Usuario, 'perfil' | 'telefono'>,
+): DatoPendiente[] {
+  const externo = u.perfil === 'CLIENTE' || u.perfil === 'CONTACTO';
+  return externo && !u.telefono?.trim() ? ['telefono'] : [];
+}
 
 /** Access token JWT corto + refresh opaco rotativo con familias (arquitectura §4, CA-3.4). */
 @Injectable()
@@ -92,6 +106,7 @@ export class TokensService {
         apellido: usuario.apellido,
         perfil: usuario.perfil,
         dosfaConfigurado: usuario.dosfaMetodo !== null,
+        datosPendientes: datosPendientes(usuario),
       },
     };
   }

@@ -11,6 +11,7 @@ export const CLIENTES = 'ClientesPort';
 export const LEGAJOS = 'LegajosPort';
 export const TAREAS_ABIERTAS = 'TareasAbiertasPort';
 export const ALMACENAMIENTO = 'AlmacenamientoPort';
+export const FOTOS_EXTERNAS = 'FotosExternasPort';
 
 export type TipoMensaje =
   | 'INVITACION'
@@ -83,4 +84,9 @@ export interface AlmacenamientoPort {
     tipo: string;
     contenido: Buffer;
   }): Promise<{ key: string }>;
+}
+
+/** T045: descarga la foto de perfil de Google; null si no se pudo o no es válida. */
+export interface FotosExternasPort {
+  descargar(url: string): Promise<{ contenido: Buffer; tipo: string } | null>;
 }

@@ -4,6 +4,7 @@ import { Redis } from 'ioredis';
 import {
   ALMACENAMIENTO,
   CLIENTES,
+  FOTOS_EXTERNAS,
   LEGAJOS,
   PRESUPUESTO_ACEPTADO,
   RELOJ,
@@ -20,6 +21,7 @@ import {
   SinTareasAbiertas,
   VerificadorGoogle,
 } from './implementaciones.js';
+import { FotosGoogle } from './fotos-externas.js';
 import { LimiteRedis } from './limite-redis.js';
 import { PrismaService } from './prisma.service.js';
 import { REDIS } from './redis.js';
@@ -32,6 +34,7 @@ const puertos = [
   { provide: LEGAJOS, useClass: LegajosNulos },
   { provide: TAREAS_ABIERTAS, useClass: SinTareasAbiertas },
   { provide: ALMACENAMIENTO, useClass: AlmacenamientoLocal },
+  { provide: FOTOS_EXTERNAS, useClass: FotosGoogle },
 ];
 
 /** Prisma, Redis y las implementaciones por defecto de los puertos. */

@@ -10,6 +10,7 @@ export const PUERTOS = {
   legajos: 'LegajosPort',
   tareasAbiertas: 'TareasAbiertasPort',
   almacenamiento: 'AlmacenamientoPort',
+  fotos: 'FotosExternasPort',
 } as const;
 
 export type TipoMensaje =
@@ -179,6 +180,27 @@ export class AlmacenamientoEnMemoria {
   }
 }
 
+/**
+ * FotosExternasPort (T045): `descargar(url)` → `{ contenido, tipo }` o null.
+ * Por defecto devuelve una imagen chica; `fallar(url)` simula una descarga caída.
+ */
+export class FotosExternasFalsas {
+  pedidas: string[] = [];
+  private caidas = new Set<string>();
+
+  fallar(url: string): void {
+    this.caidas.add(url);
+  }
+
+  async descargar(
+    url: string,
+  ): Promise<{ contenido: Buffer; tipo: string } | null> {
+    this.pedidas.push(url);
+    if (this.caidas.has(url)) return null;
+    return { contenido: Buffer.from('jpeg-de-prueba'), tipo: 'image/jpeg' };
+  }
+}
+
 export function crearDobles() {
   return {
     notificador: new NotificadorEnMemoria(),
@@ -189,6 +211,7 @@ export function crearDobles() {
     legajos: new LegajosFalsos(),
     tareasAbiertas: new TareasAbiertasFalsas(),
     almacenamiento: new AlmacenamientoEnMemoria(),
+    fotos: new FotosExternasFalsas(),
   };
 }
 

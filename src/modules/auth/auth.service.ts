@@ -2,8 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import {
+  ALMACENAMIENTO,
+  type AlmacenamientoPort,
   CLIENTES,
   type ClientesPort,
+  FOTOS_EXTERNAS,
+  type FotosExternasPort,
   PRESUPUESTO_ACEPTADO,
   type PresupuestoAceptadoPort,
   VERIFICADOR_GOOGLE,
@@ -37,6 +41,8 @@ export class AuthService {
     @Inject(PRESUPUESTO_ACEPTADO)
     private readonly presupuestos: PresupuestoAceptadoPort,
     @Inject(CLIENTES) private readonly clientes: ClientesPort,
+    @Inject(FOTOS_EXTERNAS) private readonly fotos: FotosExternasPort,
+    @Inject(ALMACENAMIENTO) private readonly almacenamiento: AlmacenamientoPort,
   ) {}
 
   /** RF-3: login con email y contraseña. */
@@ -138,8 +144,31 @@ export class AuthService {
       },
     });
     await this.auditarAltaCliente(usuario.id, 'GOOGLE', contexto);
-    await this.vincularPresupuesto(usuario, presupuesto.presupuestoId);
-    return { ...(await this.sesion(usuario, contexto)), creada: true };
+    const conFoto = perfil.foto
+      ? await this.guardarFoto(usuario, perfil.foto)
+      : usuario;
+    await this.vincularPresupuesto(conFoto, presupuesto.presupuestoId);
+    return { ...(await this.sesion(conFoto, contexto)), creada: true };
+  }
+
+  /** CA-3.5 (T045): la foto de Google al almacenamiento propio; si falla, sigue sin foto. */
+  private async guardarFoto(usuario: Usuario, url: string): Promise<Usuario> {
+    const foto = await this.fotos.descargar(url);
+    if (!foto) return usuario;
+    try {
+      const extension = foto.tipo.split('/')[1] ?? 'jpg';
+      const { key } = await this.almacenamiento.guardar({
+        nombre: `foto.${extension}`,
+        tipo: foto.tipo,
+        contenido: foto.contenido,
+      });
+      return await this.prisma.usuario.update({
+        where: { id: usuario.id },
+        data: { fotoKey: key },
+      });
+    } catch {
+      return usuario;
+    }
   }
 
   /**
