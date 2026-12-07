@@ -242,7 +242,7 @@ describe('Cuenta del cliente desde el presupuesto (RF-2)', () => {
       ).toBe(1);
     });
 
-    it('con Google: ninguna respuesta es un error del servidor', async () => {
+    it('con Google: una crea la cuenta y las demás reciben CUENTA_EXISTENTE o CREDENCIALES_INVALIDAS', async () => {
       const email = emailUnico('carrera-g');
       const intento = (i: number) => {
         const { token } = presupuestoAceptado();
