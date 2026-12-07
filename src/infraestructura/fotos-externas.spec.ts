@@ -22,6 +22,12 @@ describe('hostPermitido', () => {
   });
 });
 
+// Bytes iniciales de cada formato (T055).
+const JPEG = [0xff, 0xd8, 0xff, 0xe0, 1, 2];
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1];
+const WEBP = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 1];
+const bytes = (b: number[]) => new Uint8Array(b);
+
 describe('FotosGoogle.descargar', () => {
   const URL_OK = 'https://lh3.googleusercontent.com/a/abc';
   const responder = (
@@ -39,11 +45,11 @@ describe('FotosGoogle.descargar', () => {
   });
 
   it('descarga una imagen válida', async () => {
-    const fetch = responder(new Uint8Array([1, 2, 3]));
+    const fetch = responder(bytes(JPEG));
     vi.stubGlobal('fetch', fetch);
     const r = await new FotosGoogle().descargar(URL_OK);
     expect(r).toEqual({
-      contenido: Buffer.from([1, 2, 3]),
+      contenido: Buffer.from(JPEG),
       tipo: 'image/jpeg',
     });
     expect(fetch).toHaveBeenCalledWith(
@@ -67,7 +73,54 @@ describe('FotosGoogle.descargar', () => {
   });
 
   it('rechaza más de 2 MB', async () => {
-    vi.stubGlobal('fetch', responder(new Uint8Array(2 * 1024 * 1024 + 1)));
+    const grande = new Uint8Array(2 * 1024 * 1024 + 1);
+    grande.set(JPEG);
+    vi.stubGlobal('fetch', responder(grande));
+    expect(await new FotosGoogle().descargar(URL_OK)).toBeNull();
+  });
+
+  // T055: sin content-length, corta la lectura al pasar los 2 MB.
+  it('sin content-length deja de leer al pasar los 2 MB', async () => {
+    const trozo = new Uint8Array(256 * 1024);
+    trozo.set(JPEG);
+    let leidos = 0;
+    const infinito = new ReadableStream<Uint8Array>({
+      pull(c) {
+        leidos += trozo.length;
+        c.enqueue(trozo);
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(infinito, {
+            headers: { 'content-type': 'image/jpeg' },
+          }),
+      ),
+    );
+    expect(await new FotosGoogle().descargar(URL_OK)).toBeNull();
+    expect(leidos).toBeLessThanOrEqual(2 * 1024 * 1024 + 2 * trozo.length);
+  });
+
+  it.each([
+    ['image/png', PNG],
+    ['image/webp', WEBP],
+  ])('acepta %s con sus bytes iniciales', async (tipo, b) => {
+    vi.stubGlobal('fetch', responder(bytes(b), tipo));
+    expect(await new FotosGoogle().descargar(URL_OK)).toMatchObject({ tipo });
+  });
+
+  it.each([
+    ['texto con tipo de imagen', [0x3c, 0x68, 0x74, 0x6d, 0x6c], 'image/jpeg'],
+    ['un PNG declarado como JPEG', PNG, 'image/jpeg'],
+    [
+      'un RIFF que no es WebP',
+      [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x41, 0x56, 0x49, 0x20],
+      'image/webp',
+    ],
+  ])('rechaza %s', async (_n, b, tipo) => {
+    vi.stubGlobal('fetch', responder(bytes(b), tipo));
     expect(await new FotosGoogle().descargar(URL_OK)).toBeNull();
   });
 
