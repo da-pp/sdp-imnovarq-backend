@@ -24,7 +24,8 @@
     "db:migrar": "prisma migrate dev && prisma generate",
     "db:generar": "prisma generate",
     "postinstall": "prisma generate",
-    "openapi:exportar": "nest build && node dist/scripts/exportar-openapi.js"
+    "openapi:exportar": "nest build && node dist/scripts/exportar-openapi.js",
+    "bench:login": "nest build && tsx test/bench/login.ts"
   },
   "dependencies": {
     "@nestjs/bullmq": "^12.0.2",
@@ -57,6 +58,7 @@
     "@nestjs/testing": "^12.0.1",
     "@testcontainers/postgresql": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
+    "@types/autocannon": "^7.12.7",
     "@types/express": "^5.0.0",
     "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
@@ -64,6 +66,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
+    "autocannon": "^9.0.0",
     "dotenv": "^18.0.10",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
