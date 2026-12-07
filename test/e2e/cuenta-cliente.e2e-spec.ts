@@ -260,7 +260,13 @@ describe('Cuenta del cliente desde el presupuesto (RF-2)', () => {
           .send({ idToken, tokenPresupuesto: token });
       };
       const respuestas = await Promise.all([0, 1, 2].map(intento));
-      for (const r of respuestas) expect(r.status).toBeLessThan(500);
+      // T058: la que pierde recibe CUENTA_EXISTENTE (alta en carrera) o, si
+      // llega cuando la cuenta ya existe con otro Google, CREDENCIALES_INVALIDAS.
+      for (const r of respuestas.filter((x) => x.status !== 201))
+        expect([
+          [409, 'CUENTA_EXISTENTE'],
+          [401, 'CREDENCIALES_INVALIDAS'],
+        ]).toContainEqual([r.status, r.body.codigo]);
       expect(respuestas.filter((r) => r.status === 201)).toHaveLength(1);
       expect(await ctx.prisma.usuario.count({ where: { email } })).toBe(1);
     });

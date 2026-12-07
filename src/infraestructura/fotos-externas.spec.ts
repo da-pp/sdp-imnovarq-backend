@@ -135,4 +135,34 @@ describe('FotosGoogle.descargar', () => {
     );
     expect(await new FotosGoogle().descargar(URL_OK)).toBeNull();
   });
+
+  // T058 · N11: si descarta la respuesta sin leerla, cancela el cuerpo.
+  it.each([
+    ['un status de error', 404, 'image/jpeg', undefined],
+    ['un tipo no permitido', 200, 'text/html', undefined],
+    [
+      'un content-length mayor al tope',
+      200,
+      'image/jpeg',
+      String(3 * 1024 * 1024),
+    ],
+  ])('cancela el cuerpo ante %s', async (_n, status, tipo, largo) => {
+    let cancelado = false;
+    const cuerpo = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(bytes(JPEG));
+      },
+      cancel() {
+        cancelado = true;
+      },
+    });
+    const headers: Record<string, string> = { 'content-type': tipo };
+    if (largo) headers['content-length'] = largo;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(cuerpo, { status, headers })),
+    );
+    expect(await new FotosGoogle().descargar(URL_OK)).toBeNull();
+    expect(cancelado).toBe(true);
+  });
 });

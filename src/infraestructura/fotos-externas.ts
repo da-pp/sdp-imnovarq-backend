@@ -82,9 +82,15 @@ export class FotosGoogle implements FotosExternasPort {
         .split(';')[0]
         .trim()
         .toLowerCase();
-      if (!res.ok || !TIPOS.has(tipo)) return null;
-      if (Number(res.headers.get('content-length') ?? 0) > TOPE_BYTES)
+      if (
+        !res.ok ||
+        !TIPOS.has(tipo) ||
+        Number(res.headers.get('content-length') ?? 0) > TOPE_BYTES
+      ) {
+        // T058: libera la conexión en vez de esperar al GC o al timeout.
+        await res.body?.cancel().catch(() => undefined);
         return null;
+      }
       const contenido = await leerConTope(res);
       if (!contenido || !coincideConTipo(contenido, tipo)) return null;
       return { contenido, tipo };
