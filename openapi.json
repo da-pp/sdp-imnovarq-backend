@@ -1067,6 +1067,41 @@
       }
     },
     "/soporte/solicitudes": {
+      "get": {
+        "operationId": "SoporteController_listar",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Solicitudes de soporte: Sis ve todas; el usuario, las suyas",
+        "tags": [
+          "soporte"
+        ]
+      },
       "post": {
         "operationId": "SoporteController_solicitar",
         "parameters": [],
@@ -1102,6 +1137,30 @@
           }
         },
         "summary": "Sis pide acceso de soporte con un motivo (CA-11.1)",
+        "tags": [
+          "soporte"
+        ]
+      }
+    },
+    "/soporte/solicitudes/{id}": {
+      "get": {
+        "operationId": "SoporteController_obtener",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Una solicitud, con su motivo (Sis o el destinatario)",
         "tags": [
           "soporte"
         ]

@@ -150,6 +150,68 @@ describe('Modo soporte (RF-11)', () => {
     });
   });
 
+  describe('consulta de solicitudes', () => {
+    it('Sis lista las solicitudes, de la más nueva a la más vieja, con el usuario', async () => {
+      const { u, id } = await solicitud('Motivo para listar');
+      const res = await ctx
+        .http()
+        .get('/api/v1/soporte/solicitudes')
+        .set(sis.auth)
+        .expect(200);
+
+      expect(res.body.items[0]).toMatchObject({
+        id,
+        motivo: 'Motivo para listar',
+        estado: 'PENDIENTE',
+        usuario: { id: u.id, email: u.email },
+      });
+    });
+
+    it('el usuario ve solo sus solicitudes, con el motivo', async () => {
+      const { id, usuario } = await solicitud('Motivo propio');
+      await solicitud('De otro usuario');
+
+      const res = await ctx
+        .http()
+        .get('/api/v1/soporte/solicitudes')
+        .set(usuario.auth)
+        .expect(200);
+      expect(res.body.items).toHaveLength(1);
+      expect(res.body.items[0]).toMatchObject({ id, motivo: 'Motivo propio' });
+
+      const una = await ctx
+        .http()
+        .get(`/api/v1/soporte/solicitudes/${id}`)
+        .set(usuario.auth)
+        .expect(200);
+      expect(una.body).toMatchObject({ id, estado: 'PENDIENTE' });
+    });
+
+    it('otro usuario no ve una solicitud ajena', async () => {
+      const { id } = await solicitud();
+      const otro = await sesionComo(ctx, 'CLIENTE');
+      esProblema(
+        await ctx
+          .http()
+          .get(`/api/v1/soporte/solicitudes/${id}`)
+          .set(otro.auth),
+        404,
+        'NO_ENCONTRADO',
+      );
+    });
+
+    it('una solicitud aceptada y vencida figura como expirada', async () => {
+      const { id } = await accesoAceptado();
+      ctx.dobles.reloj.avanzar(61 * MINUTO);
+      const res = await ctx
+        .http()
+        .get(`/api/v1/soporte/solicitudes/${id}`)
+        .set(sis.auth)
+        .expect(200);
+      expect(res.body.estado).toBe('EXPIRADA');
+    });
+  });
+
   describe('auditoría (CA-11.3)', () => {
     it('registra cada request con quién, cuándo, qué pantalla y motivo', async () => {
       const { id, soporte } = await accesoAceptado();

@@ -1,9 +1,23 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
+import { PermisosService } from '../permisos/permisos.service.js';
 import { Requiere } from '../permisos/requiere.js';
 import { SoporteService } from './soporte.service.js';
+
+const listado = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.uuid().optional(),
+});
 
 const solicitud = z.object({
   usuarioId: z.uuid(),
@@ -13,7 +27,37 @@ const solicitud = z.object({
 @ApiTags('soporte')
 @Controller('soporte/solicitudes')
 export class SoporteController {
-  constructor(private readonly soporte: SoporteService) {}
+  constructor(
+    private readonly soporte: SoporteService,
+    private readonly permisos: PermisosService,
+  ) {}
+
+  /** Quien gestiona cuentas (Sis) ve todas las solicitudes. */
+  private async alcance(u: UsuarioActual) {
+    const verTodas =
+      !u.soporte &&
+      (await this.permisos.permite(u.perfil, 'cuentas-usuario', 'EDITAR'));
+    return { verTodas, usuarioId: u.id };
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'Solicitudes de soporte: Sis ve todas; el usuario, las suyas',
+  })
+  async listar(
+    @Query({ schema: listado }) q: z.infer<typeof listado>,
+    @Actual() u: UsuarioActual,
+  ) {
+    return this.soporte.listar({ ...(await this.alcance(u)), ...q });
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Una solicitud, con su motivo (Sis o el destinatario)',
+  })
+  async obtener(@Param('id') id: string, @Actual() u: UsuarioActual) {
+    return this.soporte.obtener(id, await this.alcance(u));
+  }
 
   @Post()
   @Requiere('cuentas-usuario', 'EDITAR')

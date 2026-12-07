@@ -7,13 +7,20 @@ import {
   RELOJ,
   type RelojPort,
 } from '../../common/puertos.js';
-import type { SolicitudSoporte } from '../../generated/prisma/client.js';
+import type {
+  SolicitudSoporte,
+  Usuario,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { TokensService } from '../auth/tokens.service.js';
 
 export const DURACION_SOPORTE_MS = 60 * 60_000; // CA-11.2
 
-const vista = (s: SolicitudSoporte) => ({
+const vista = (
+  s: SolicitudSoporte & {
+    usuario?: Pick<Usuario, 'id' | 'nombre' | 'apellido' | 'email'>;
+  },
+) => ({
   id: s.id,
   usuarioId: s.usuarioId,
   solicitanteId: s.solicitanteId,
@@ -22,7 +29,12 @@ const vista = (s: SolicitudSoporte) => ({
   inicio: s.inicio,
   fin: s.fin,
   createdAt: s.createdAt,
+  ...(s.usuario ? { usuario: s.usuario } : {}),
 });
+
+const DATOS_USUARIO = {
+  select: { id: true, nombre: true, apellido: true, email: true },
+} as const;
 
 /** RF-11: acceso de soporte con consentimiento, solo lectura y 60 minutos. */
 @Injectable()
@@ -33,6 +45,53 @@ export class SoporteService {
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
+
+  /** Sis ve todas; cualquier otro usuario, solo las dirigidas a él. */
+  async listar(q: {
+    verTodas: boolean;
+    usuarioId: string;
+    limit: number;
+    cursor?: string;
+  }) {
+    await this.expirarVencidas();
+    const filas = await this.prisma.solicitudSoporte.findMany({
+      where: {
+        ...(q.verTodas ? {} : { usuarioId: q.usuarioId }),
+        ...(q.cursor ? { id: { lt: q.cursor } } : {}),
+      },
+      include: { usuario: DATOS_USUARIO },
+      orderBy: { id: 'desc' },
+      take: q.limit + 1,
+    });
+    const items = filas.slice(0, q.limit);
+    return {
+      items: items.map(vista),
+      siguienteCursor:
+        filas.length > q.limit ? items[items.length - 1].id : null,
+    };
+  }
+
+  async obtener(id: string, q: { verTodas: boolean; usuarioId: string }) {
+    await this.expirarVencidas();
+    const s = z.uuid().safeParse(id).success
+      ? await this.prisma.solicitudSoporte.findUnique({
+          where: { id },
+          include: { usuario: DATOS_USUARIO },
+        })
+      : null;
+    // Una solicitud ajena responde igual que una inexistente.
+    if (!s || (!q.verTodas && s.usuarioId !== q.usuarioId))
+      throw new ErrorNegocio('NO_ENCONTRADO');
+    return vista(s);
+  }
+
+  /** Las aceptadas cuyo plazo terminó pasan a Expirada (CA-11.2). */
+  private async expirarVencidas(): Promise<void> {
+    await this.prisma.solicitudSoporte.updateMany({
+      where: { estado: 'ACEPTADA', fin: { lte: this.reloj.ahora() } },
+      data: { estado: 'EXPIRADA' },
+    });
+  }
 
   async solicitar(usuarioId: string, motivo: string, solicitanteId: string) {
     const usuario = await this.prisma.usuario.findUnique({
