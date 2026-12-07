@@ -1,0 +1,128 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import argon2 from 'argon2';
+import { PrismaClient } from '../../src/generated/prisma/client.js';
+import { filasDePermisos } from '../../src/modules/permisos/matriz-base.js';
+import { sembrar } from '../../src/semilla/sembrar.js';
+
+// T008: semilla de la matriz de permisos y de la cuenta inicial de Sis.
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+
+const SIS = {
+  email: 'sis@studioinnovarq.com',
+  nombre: 'Admin',
+  apellido: 'Sistema',
+  password: 'una-clave-larga-de-prueba',
+};
+
+beforeAll(async () => {
+  await prisma.permiso.deleteMany();
+});
+
+afterAll(async () => {
+  await prisma.permiso.deleteMany();
+  // La cuenta de Sis queda: tiene auditoría y la auditoría no se borra.
+  await prisma.$disconnect();
+});
+
+describe('Semilla (T008)', () => {
+  it('carga toda la matriz de base y la cuenta de Sis', async () => {
+    const resumen = await sembrar(prisma, { sis: SIS });
+
+    expect(await prisma.permiso.count()).toBe(filasDePermisos().length);
+    expect(resumen.permisosCreados).toBe(filasDePermisos().length);
+    expect(resumen.sis).toBe('creada');
+
+    const sis = await prisma.usuario.findUniqueOrThrow({
+      where: { email: SIS.email },
+    });
+    expect(sis).toMatchObject({
+      perfil: 'SISTEMA',
+      estado: 'ACTIVA',
+      dosfaMetodo: null,
+    });
+    expect(sis.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(await argon2.verify(sis.passwordHash!, SIS.password)).toBe(true);
+  });
+
+  it('registra el alta de Sis en la auditoría (CA-1.4)', async () => {
+    const sis = await prisma.usuario.findUniqueOrThrow({
+      where: { email: SIS.email },
+    });
+    const alta = await prisma.registroAuditoria.findFirst({
+      where: { accion: 'USUARIO_ALTA', entidadId: sis.id },
+    });
+    expect(alta?.detalle).toMatchObject({
+      perfil: 'SISTEMA',
+      origen: 'semilla',
+    });
+  });
+
+  it('es idempotente y respeta lo que Sis editó', async () => {
+    const editable = {
+      perfil: 'ADMINISTRACION',
+      recurso: 'reportes',
+      accion: 'EDITAR',
+    } as const;
+    await prisma.permiso.update({
+      where: { perfil_recurso_accion: editable },
+      data: { permitido: false },
+    });
+    const sis = await prisma.usuario.findUniqueOrThrow({
+      where: { email: SIS.email },
+    });
+
+    const resumen = await sembrar(prisma, {
+      sis: { ...SIS, password: 'otra-clave-distinta-123' },
+    });
+
+    expect(resumen.permisosCreados).toBe(0);
+    expect(resumen.sis).toBe('existente');
+    expect(
+      (
+        await prisma.permiso.findUniqueOrThrow({
+          where: { perfil_recurso_accion: editable },
+        })
+      ).permitido,
+    ).toBe(false);
+    // No cambia la contraseña de una cuenta existente.
+    const despues = await prisma.usuario.findUniqueOrThrow({
+      where: { email: SIS.email },
+    });
+    expect(despues.passwordHash).toBe(sis.passwordHash);
+  });
+
+  it('vuelve a imponer las restricciones duras si alguien las alteró', async () => {
+    const dura = {
+      perfil: 'CLIENTE',
+      recurso: 'presupuesto-costos',
+      accion: 'LEER',
+    } as const;
+    await prisma.permiso.update({
+      where: { perfil_recurso_accion: dura },
+      data: { permitido: true, editable: true },
+    });
+
+    const resumen = await sembrar(prisma, {});
+
+    expect(resumen.restriccionesRestablecidas).toBe(1);
+    expect(
+      await prisma.permiso.findUniqueOrThrow({
+        where: { perfil_recurso_accion: dura },
+      }),
+    ).toMatchObject({ permitido: false, editable: false });
+  });
+
+  it('sin datos de Sis no crea la cuenta', async () => {
+    expect((await sembrar(prisma, {})).sis).toBe('omitida');
+  });
+
+  it('rechaza una contraseña de Sis de menos de 10 caracteres (RNF)', async () => {
+    await expect(
+      sembrar(prisma, {
+        sis: { ...SIS, email: 'otro@studioinnovarq.com', password: 'corta' },
+      }),
+    ).rejects.toThrow(/10 caracteres/);
+  });
+});

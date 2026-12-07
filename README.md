@@ -11,6 +11,7 @@ API de Innovarq (NestJS 12, ESM). Las specs, planes y tareas viven en `sdp-imnov
 npm install            # también genera el cliente de Prisma
 npm run db:levantar    # PostgreSQL 17 y Redis 8 (docker-compose.yml)
 npx prisma migrate deploy
+npx prisma db seed     # matriz de permisos y cuenta de Sis (SEED_SIS_* en .env)
 npm run start:dev      # http://localhost:3001/api/v1
 ```
 
@@ -21,7 +22,8 @@ npm run start:dev      # http://localhost:3001/api/v1
 | `npm run test:e2e` | Tests e2e con Supertest contra PostgreSQL y Redis reales (Testcontainers, requiere Docker) |
 | `npm run lint` · `npm run typecheck` | oxlint y TypeScript |
 | `npm run build` | Compila a `dist/` |
-| `npm run db:migrar` | `prisma migrate dev` |
+| `npm run db:migrar` | `prisma migrate dev` y regenera el cliente |
+| `npx prisma db seed` | Carga la matriz de permisos de base y la cuenta inicial de Sis; se puede repetir |
 | `npm run openapi:exportar` | Escribe `openapi.json` (lo usa la web: `npm run api:generar`) |
 
 ## Convenciones
