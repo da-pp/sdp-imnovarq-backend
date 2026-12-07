@@ -66,8 +66,18 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         include: { usuario: true },
       });
       const ahora = this.reloj.ahora();
+      // T051: el usuario observado y el Sis que actúa tienen que seguir activos.
+      const actor = solicitud
+        ? await this.prisma.usuario.findUnique({
+            where: { id: payload.actor },
+            select: { estado: true },
+          })
+        : null;
       if (
         !solicitud ||
+        solicitud.usuario.estado !== 'ACTIVA' ||
+        actor?.estado !== 'ACTIVA' ||
+        solicitud.solicitanteId !== payload.actor ||
         solicitud.estado !== 'ACEPTADA' ||
         !solicitud.fin ||
         solicitud.fin <= ahora

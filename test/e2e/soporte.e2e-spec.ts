@@ -235,4 +235,67 @@ describe('Modo soporte (RF-11)', () => {
       });
     });
   });
+
+  // T051 · R7: el token es solo de quien pidió el acceso y exige cuentas activas.
+  describe('alcance del token de soporte (T051)', () => {
+    it('otro Sis no obtiene el token de una solicitud ajena', async () => {
+      const datos = await solicitud();
+      await responder(datos.id, datos.usuario, 'aceptar').expect(200);
+      const otroSis = await sesionComo(ctx, 'SISTEMA');
+      esProblema(
+        await ctx
+          .http()
+          .post(`/api/v1/soporte/solicitudes/${datos.id}/token`)
+          .set(otroSis.auth),
+        404,
+        'NO_ENCONTRADO',
+      );
+    });
+
+    it('si el usuario observado deja de estar activo, el token deja de valer', async () => {
+      const { u, soporte } = await accesoAceptado();
+      await ctx.http().get('/api/v1/yo').set(soporte).expect(200);
+      await ctx.prisma.usuario.update({
+        where: { id: u.id },
+        data: { estado: 'BLOQUEADA' },
+      });
+      esProblema(
+        await ctx.http().get('/api/v1/yo').set(soporte),
+        401,
+        'NO_AUTENTICADO',
+      );
+    });
+
+    it('si el Sis que pidió el acceso deja de estar activo, el token deja de valer', async () => {
+      const propio = await sesionComo(ctx, 'SISTEMA');
+      const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+      const usuario = await iniciarSesion(ctx, u.email);
+      const creada = await ctx
+        .http()
+        .post('/api/v1/soporte/solicitudes')
+        .set(propio.auth)
+        .send({ usuarioId: u.id, motivo: 'Revisar su perfil' })
+        .expect(201);
+      await responder(creada.body.id, usuario, 'aceptar').expect(200);
+      const token = (
+        await ctx
+          .http()
+          .post(`/api/v1/soporte/solicitudes/${creada.body.id}/token`)
+          .set(propio.auth)
+          .expect(200)
+      ).body.token as string;
+      const soporte = { Authorization: `Bearer ${token}` };
+      await ctx.http().get('/api/v1/yo').set(soporte).expect(200);
+
+      await ctx.prisma.usuario.update({
+        where: { id: propio.usuarioId },
+        data: { estado: 'BAJA' },
+      });
+      esProblema(
+        await ctx.http().get('/api/v1/yo').set(soporte),
+        401,
+        'NO_AUTENTICADO',
+      );
+    });
+  });
 });

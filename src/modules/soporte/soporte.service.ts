@@ -160,6 +160,9 @@ export class SoporteService {
   /** Token de solo lectura que vence con la solicitud; sin renovación (CA-11.2). */
   async token(id: string, actorId: string) {
     const solicitud = await this.buscar(id);
+    // T051: solo quien pidió el acceso; para otro Sis es como si no existiera.
+    if (solicitud.solicitanteId !== actorId)
+      throw new ErrorNegocio('NO_ENCONTRADO');
     const ahora = this.reloj.ahora();
     if (
       solicitud.estado === 'ACEPTADA' &&
