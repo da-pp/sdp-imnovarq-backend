@@ -1,0 +1,168 @@
+// T047 · CA-6.5: transferir el rol de Arquitecta en una sola operación.
+import {
+  type Contexto,
+  crearAppDePrueba,
+  esProblema,
+} from './apoyo/app-de-prueba.js';
+import { arquitecta, CLAVE, crearUsuario } from './apoyo/datos.js';
+import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
+
+describe('Transferir rol de Arquitecta (CA-6.5)', () => {
+  let ctx: Contexto;
+  let sis: Sesion;
+
+  beforeAll(async () => {
+    ctx = await crearAppDePrueba();
+    sis = await sesionComo(ctx, 'SISTEMA');
+  });
+
+  /** La base de pruebas comparte una sola Arquitecta: se la deja como estaba. */
+  async function restaurar() {
+    await ctx.prisma.usuario.updateMany({
+      where: {
+        perfil: 'ARQUITECTA',
+        estado: 'ACTIVA',
+        NOT: { email: 'arquitecta@pruebas.innovarq' },
+      },
+      data: { estado: 'BAJA' },
+    });
+    await arquitecta(ctx); // la reactiva
+  }
+
+  afterEach(restaurar);
+
+  afterAll(async () => {
+    await ctx.cerrar();
+  });
+
+  const transferir = (body: Record<string, unknown>, sesion: Sesion = sis) =>
+    ctx
+      .http()
+      .post('/api/v1/usuarios/transferir-arquitecta')
+      .set(sesion.auth)
+      .send(body);
+
+  it('la nueva pasa a Arquitecta y la anterior queda bloqueada, con auditoría y emails', async () => {
+    const anterior = await arquitecta(ctx);
+    const sesionAnterior = await iniciarSesion(ctx, anterior.email);
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    const sesionNueva = await iniciarSesion(ctx, nueva.email);
+
+    const res = await transferir({
+      nuevaId: nueva.id,
+      saliente: 'BLOQUEADA',
+    }).expect(200);
+    expect(res.body.anterior).toMatchObject({
+      id: anterior.id,
+      perfil: 'ARQUITECTA',
+      estado: 'BLOQUEADA',
+    });
+    expect(res.body.nueva).toMatchObject({
+      id: nueva.id,
+      perfil: 'ARQUITECTA',
+      estado: 'ACTIVA',
+    });
+
+    // Se cierran las sesiones de las dos.
+    for (const s of [sesionAnterior, sesionNueva]) {
+      esProblema(
+        await ctx
+          .http()
+          .post('/api/v1/auth/refresh')
+          .set('Cookie', s.cookieRefresh!),
+        401,
+        'NO_AUTENTICADO',
+      );
+    }
+
+    const registro = await ctx.prisma.registroAuditoria.findFirst({
+      where: { accion: 'ARQUITECTA_TRANSFERIDA', usuarioId: sis.usuarioId },
+      orderBy: { fecha: 'desc' },
+    });
+    expect(registro?.detalle).toMatchObject({
+      anterior: anterior.id,
+      nueva: nueva.id,
+      saliente: 'BLOQUEADA',
+      perfilAnteriorDeLaNueva: 'DISENADOR',
+    });
+
+    expect(
+      ctx.dobles.notificador.de(anterior.email, 'ARQUITECTA_TRANSFERIDA'),
+    ).toHaveLength(1);
+    expect(
+      ctx.dobles.notificador.de(nueva.email, 'ARQUITECTA_TRANSFERIDA'),
+    ).toHaveLength(1);
+  });
+
+  it('la nueva Arquitecta debe configurar el 2FA al entrar', async () => {
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    await transferir({ nuevaId: nueva.id, saliente: 'BAJA' }).expect(200);
+
+    const login = await ctx
+      .http()
+      .post('/api/v1/auth/login')
+      .send({ email: nueva.email, password: CLAVE });
+    esProblema(login, 401, 'DOSFA_REQUERIDO');
+    expect(login.body.configurar).toBe(true);
+  });
+
+  it.each([
+    ['un cliente', { perfil: 'CLIENTE' as const }],
+    ['un contacto', { perfil: 'CONTACTO' as const }],
+    [
+      'una cuenta invitada',
+      { perfil: 'DISENADOR' as const, estado: 'INVITADA' as const },
+    ],
+    [
+      'una cuenta bloqueada',
+      { perfil: 'DISENADOR' as const, estado: 'BLOQUEADA' as const },
+    ],
+  ])('no se transfiere a %s', async (_, datos) => {
+    const destino = await crearUsuario(ctx, datos);
+    esProblema(
+      await transferir({ nuevaId: destino.id, saliente: 'BLOQUEADA' }),
+      409,
+      'TRANSICION_INVALIDA',
+    );
+    expect((await arquitecta(ctx)).estado).toBe('ACTIVA');
+  });
+
+  it('no se transfiere a la Arquitecta actual', async () => {
+    const actual = await arquitecta(ctx);
+    esProblema(
+      await transferir({ nuevaId: actual.id, saliente: 'BLOQUEADA' }),
+      409,
+      'TRANSICION_INVALIDA',
+    );
+  });
+
+  it('un id inexistente da 404', async () => {
+    esProblema(
+      await transferir({
+        nuevaId: '00000000-0000-7000-8000-000000000000',
+        saliente: 'BAJA',
+      }),
+      404,
+      'NO_ENCONTRADO',
+    );
+  });
+
+  it('solo Sis puede transferir', async () => {
+    const arq = await sesionComo(ctx, 'ARQUITECTA');
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    esProblema(
+      await transferir({ nuevaId: nueva.id, saliente: 'BAJA' }, arq),
+      403,
+      'SIN_PERMISO',
+    );
+  });
+
+  it('valida el estado saliente', async () => {
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    esProblema(
+      await transferir({ nuevaId: nueva.id, saliente: 'ACTIVA' }),
+      400,
+      'VALIDACION',
+    );
+  });
+});

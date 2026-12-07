@@ -27,6 +27,12 @@ import { usuarioPublico } from './usuario-publico.js';
 
 export type AccionEstado = 'bloquear' | 'desbloquear' | 'baja';
 
+/** CA-6.5: perfiles internos que pueden recibir el rol de Arquitecta. */
+const PUEDEN_SER_ARQUITECTA: readonly Perfil[] = [
+  'DISENADOR',
+  'ADMINISTRACION',
+];
+
 const TRANSICIONES: Record<
   AccionEstado,
   { desde: EstadoUsuario[]; hacia: EstadoUsuario; auditoria: AccionAuditoria }
@@ -193,6 +199,89 @@ export class UsuariosService {
       .catch(siOtraArquitectaActiva);
     if (t.hacia !== 'ACTIVA') await this.tokens.revocarTodas(id);
     return usuarioPublico(actualizado);
+  }
+
+  /**
+   * CA-6.5 (T047): reemplaza a la Arquitecta en una transacción, así nunca hay
+   * dos activas (índice único parcial) ni ninguna (CA-6.4).
+   */
+  async transferirArquitecta(
+    nuevaId: string,
+    saliente: 'BLOQUEADA' | 'BAJA',
+    porId: string,
+    contexto: ContextoPeticion,
+  ) {
+    const nueva = await this.buscar(nuevaId);
+    const actual = await this.prisma.usuario.findFirst({
+      where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
+    });
+    if (!actual)
+      throw new ErrorNegocio(
+        'TRANSICION_INVALIDA',
+        'No hay una Arquitecta activa: dala de alta como cuenta nueva',
+      );
+    if (nueva.id === actual.id)
+      throw new ErrorNegocio('TRANSICION_INVALIDA', 'Ya es la Arquitecta');
+    if (!PUEDEN_SER_ARQUITECTA.includes(nueva.perfil))
+      throw new ErrorNegocio(
+        'TRANSICION_INVALIDA',
+        'Solo un diseñador o alguien de administración puede pasar a Arquitecta',
+      );
+    if (nueva.estado !== 'ACTIVA')
+      throw new ErrorNegocio(
+        'TRANSICION_INVALIDA',
+        'La cuenta que recibe el rol tiene que estar activa',
+      );
+
+    const [anterior, entrante] = await this.prisma
+      .$transaction(async (tx) => {
+        // Primero sale la actual: el índice único admite una sola activa.
+        const a = await tx.usuario.update({
+          where: { id: actual.id },
+          data: { estado: saliente },
+        });
+        const n = await tx.usuario.update({
+          where: { id: nueva.id },
+          data: { perfil: 'ARQUITECTA' },
+        });
+        await this.auditoria.registrar(
+          {
+            accion: 'ARQUITECTA_TRANSFERIDA',
+            usuarioId: porId,
+            contexto,
+            entidad: 'usuario',
+            entidadId: nueva.id,
+            detalle: {
+              anterior: actual.id,
+              nueva: nueva.id,
+              saliente,
+              perfilAnteriorDeLaNueva: nueva.perfil,
+            },
+          },
+          tx,
+        );
+        return [a, n] as const;
+      })
+      .catch(siOtraArquitectaActiva);
+
+    // La nueva vuelve a entrar con su perfil nuevo (y el 2FA obligatorio, CA-4.1).
+    await this.tokens.revocarTodas(actual.id);
+    await this.tokens.revocarTodas(nueva.id);
+    const nombreNueva = `${nueva.nombre} ${nueva.apellido}`;
+    await this.notificador.enviar({
+      tipo: 'ARQUITECTA_TRANSFERIDA',
+      para: nueva.email,
+      datos: { rol: 'ENTRANTE' },
+    });
+    await this.notificador.enviar({
+      tipo: 'ARQUITECTA_TRANSFERIDA',
+      para: actual.email,
+      datos: { rol: 'SALIENTE', nueva: nombreNueva },
+    });
+    return {
+      anterior: usuarioPublico(anterior),
+      nueva: usuarioPublico(entrante),
+    };
   }
 
   async resetearDosfa(id: string, porId: string, contexto: ContextoPeticion) {

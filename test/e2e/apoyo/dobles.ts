@@ -19,7 +19,8 @@ export type TipoMensaje =
   | 'CODIGO_DOSFA' // datos.codigo
   | 'DOSFA_RESETEADO'
   | 'PERMISO_CAMBIADO' // datos.cambios: [{ perfil, recurso, accion, antes, despues }], datos.por
-  | 'SOLICITUD_SOPORTE'; // datos.solicitudId, datos.motivo
+  | 'SOLICITUD_SOPORTE' // datos.solicitudId, datos.motivo
+  | 'ARQUITECTA_TRANSFERIDA'; // datos.rol: ENTRANTE | SALIENTE, datos.nueva
 
 export type Mensaje = {
   tipo: TipoMensaje;

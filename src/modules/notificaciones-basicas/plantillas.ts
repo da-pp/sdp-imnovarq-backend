@@ -114,6 +114,20 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         },
       );
     }
+    case 'ARQUITECTA_TRANSFERIDA':
+      return d.rol === 'ENTRANTE'
+        ? email(
+            'Ahora sos la Arquitecta del estudio en Innovarq',
+            [
+              'El administrador del sistema te transfirió el rol de Arquitecta.',
+              'Cerramos tus sesiones: al volver a entrar vas a configurar el doble factor si todavía no lo tenés.',
+            ],
+            { texto: 'Ingresar', url: `${webUrl}/login` },
+          )
+        : email('Transfirieron tu rol de Arquitecta', [
+            `El administrador del sistema transfirió el rol de Arquitecta a ${txt(d.nueva)}.`,
+            'Tu cuenta ya no tiene acceso. Si no lo esperabas, avisá al estudio.',
+          ]);
     case 'SOLICITUD_SOPORTE':
       return email(
         'Pedido de acceso de soporte',

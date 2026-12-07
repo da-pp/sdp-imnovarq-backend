@@ -20,7 +20,8 @@ export type TipoMensaje =
   | 'CODIGO_DOSFA'
   | 'DOSFA_RESETEADO'
   | 'PERMISO_CAMBIADO'
-  | 'SOLICITUD_SOPORTE';
+  | 'SOLICITUD_SOPORTE'
+  | 'ARQUITECTA_TRANSFERIDA';
 
 export type Mensaje = {
   tipo: TipoMensaje;

@@ -48,3 +48,9 @@ export const preferencias = esquema(
     }),
   ),
 );
+
+export const transferencia = esquema(
+  'TransferenciaArquitecta',
+  z.strictObject({ anterior: usuario, nueva: usuario }),
+  'Resultado de transferir el rol de Arquitecta (CA-6.5)',
+);

@@ -21,7 +21,8 @@ export type AccionAuditoria =
   | 'GOOGLE_DESVINCULADO'
   | 'DOSFA_DESACTIVADO'
   | 'DOSFA_FALLIDO'
-  | 'CONTRASENA_RESTABLECIDA';
+  | 'CONTRASENA_RESTABLECIDA'
+  | 'ARQUITECTA_TRANSFERIDA';
 
 export type Registro = {
   accion: AccionAuditoria;

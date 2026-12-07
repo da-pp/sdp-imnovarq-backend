@@ -48,6 +48,11 @@ const listado = z.object({
   estado: z.enum(['INVITADA', 'ACTIVA', 'BLOQUEADA', 'BAJA']).optional(),
 });
 
+const transferencia = z.object({
+  nuevaId: z.uuid(),
+  saliente: z.enum(['BLOQUEADA', 'BAJA']),
+});
+
 /** RF-1 y RF-6. Solo Sis edita cuentas (regla de negocio 1). */
 @ApiTags('usuarios')
 @Controller('usuarios')
@@ -126,6 +131,28 @@ export class UsuariosController {
     @Contexto() c: ContextoPeticion,
   ) {
     return this.usuarios.cambiarEstado(id, 'baja', actor(u), c);
+  }
+
+  @Post('transferir-arquitecta')
+  @HttpCode(200)
+  @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.transferencia)
+  @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA', 'ULTIMA_ARQUITECTA')
+  @ApiOperation({
+    summary:
+      'Transfiere el rol de Arquitecta a otro usuario interno activo; la anterior queda bloqueada o de baja (CA-6.5)',
+  })
+  transferirArquitecta(
+    @Body({ schema: transferencia }) datos: z.infer<typeof transferencia>,
+    @Actual() u: UsuarioActual,
+    @Contexto() c: ContextoPeticion,
+  ) {
+    return this.usuarios.transferirArquitecta(
+      datos.nuevaId,
+      datos.saliente,
+      actor(u),
+      c,
+    );
   }
 
   @Post(':id/resetear-2fa')
