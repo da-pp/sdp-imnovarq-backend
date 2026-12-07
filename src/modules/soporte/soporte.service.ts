@@ -120,14 +120,24 @@ export class SoporteService {
   }
 
   async solicitar(usuarioId: string, motivo: string, solicitanteId: string) {
-    const usuario = await this.prisma.usuario.findUnique({
-      where: { id: usuarioId },
-    });
-    if (!usuario || usuario.estado !== 'ACTIVA')
+    if (!z.uuid().safeParse(usuarioId).success)
       throw new ErrorNegocio('NO_ENCONTRADO');
-    const solicitud = await this.prisma.solicitudSoporte.create({
-      data: { usuarioId, motivo, solicitanteId },
-    });
+    // T063: la fila del usuario queda tomada hasta crear la solicitud, así un
+    // bloqueo simultáneo espera y la rechaza, o este pedido ve la cuenta bloqueada.
+    const { usuario, solicitud } = await this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
+        const usuario = await tx.usuario.findUnique({
+          where: { id: usuarioId },
+        });
+        if (!usuario || usuario.estado !== 'ACTIVA')
+          throw new ErrorNegocio('NO_ENCONTRADO');
+        const solicitud = await tx.solicitudSoporte.create({
+          data: { usuarioId, motivo, solicitanteId },
+        });
+        return { usuario, solicitud };
+      },
+    );
     await this.notificador.enviar({
       tipo: 'SOLICITUD_SOPORTE',
       para: usuario.email,
@@ -144,8 +154,9 @@ export class SoporteService {
     if (solicitud.estado !== 'PENDIENTE')
       throw new ErrorNegocio('TRANSICION_INVALIDA');
     const ahora = this.reloj.ahora();
-    const actualizada = await this.prisma.solicitudSoporte.update({
-      where: { id },
+    // T063: solo desde Pendiente, aunque otra operación la haya cambiado recién.
+    const { count } = await this.prisma.solicitudSoporte.updateMany({
+      where: { id, estado: 'PENDIENTE' },
       data: acepta
         ? {
             estado: 'ACEPTADA',
@@ -153,6 +164,10 @@ export class SoporteService {
             fin: new Date(ahora.getTime() + DURACION_SOPORTE_MS),
           }
         : { estado: 'RECHAZADA' },
+    });
+    if (count !== 1) throw new ErrorNegocio('TRANSICION_INVALIDA');
+    const actualizada = await this.prisma.solicitudSoporte.findUniqueOrThrow({
+      where: { id },
     });
     return vista(actualizada);
   }

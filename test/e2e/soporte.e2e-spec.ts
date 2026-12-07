@@ -464,4 +464,59 @@ describe('Modo soporte (RF-11)', () => {
       await expiradaAntes(id, 'USUARIO_INACTIVO');
     });
   });
+
+  // T063 · N21: responder y pedir son atómicos frente a otras operaciones.
+  describe('respuestas y pedidos simultáneos (T063)', () => {
+    const bloquear = (id: string) =>
+      ctx.http().post(`/api/v1/usuarios/${id}/bloquear`).set(sis.auth);
+
+    it('aceptar y rechazar a la vez: uno responde 200 y el otro 409', async () => {
+      for (let i = 0; i < 5; i++) {
+        const { id, usuario } = await solicitud();
+        const res = await Promise.all([
+          responder(id, usuario, 'aceptar'),
+          responder(id, usuario, 'rechazar'),
+        ]);
+        expect(res.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
+        const final = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+          where: { id },
+        });
+        expect(final.estado).toBe(
+          res.find((r) => r.status === 200)!.body.estado,
+        );
+      }
+    });
+
+    it('aceptar mientras bloquean al usuario nunca deja una solicitud aceptada', async () => {
+      for (let i = 0; i < 5; i++) {
+        const { id, u, usuario } = await solicitud();
+        await Promise.all([responder(id, usuario, 'aceptar'), bloquear(u.id)]);
+        const final = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+          where: { id },
+        });
+        expect(['RECHAZADA', 'EXPIRADA']).toContain(final.estado);
+      }
+    });
+
+    it('pedir acceso mientras bloquean al usuario nunca deja una pendiente', async () => {
+      for (let i = 0; i < 5; i++) {
+        const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+        await Promise.all([
+          ctx
+            .http()
+            .post('/api/v1/soporte/solicitudes')
+            .set(sis.auth)
+            .send({ usuarioId: u.id, motivo: 'Revisar su obra' }),
+          bloquear(u.id),
+        ]);
+        expect(
+          await ctx.prisma.solicitudSoporte.count({
+            where: { usuarioId: u.id, estado: 'PENDIENTE' },
+          }),
+        ).toBe(0);
+      }
+    });
+  });
 });

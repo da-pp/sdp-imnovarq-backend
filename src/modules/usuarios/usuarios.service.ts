@@ -210,18 +210,20 @@ export class UsuariosService {
           },
           tx,
         );
-        // T059: una cuenta que deja de estar activa cierra su modo soporte.
+        // T059 y T061: una cuenta que deja de estar activa rechaza sus
+        // solicitudes pendientes y cierra su modo soporte. T063: primero el
+        // rechazo; así una aceptación que se confirma en el medio ya es visible
+        // al buscar las aceptadas y también se cierra.
         if (t.hacia !== 'ACTIVA') {
+          await rechazarPendientesDe(tx, this.auditoria, {
+            cuentaId: id,
+            autorId: porId,
+            contexto,
+          });
           await expirarSolicitudesDe(tx, this.auditoria, {
             cuentaId: id,
             autorId: porId,
             ahora: this.reloj.ahora(),
-            contexto,
-          });
-          // T061: y sus solicitudes pendientes ya no se pueden aceptar.
-          await rechazarPendientesDe(tx, this.auditoria, {
-            cuentaId: id,
-            autorId: porId,
             contexto,
           });
         }
@@ -310,17 +312,17 @@ export class UsuariosService {
           },
           tx,
         );
-        // T059: la saliente deja de estar activa.
+        // T059: la saliente deja de estar activa (T063: primero el rechazo).
         const ahora = this.reloj.ahora();
+        await rechazarPendientesDe(tx, this.auditoria, {
+          cuentaId: actual.id,
+          autorId: porId,
+          contexto,
+        });
         await expirarSolicitudesDe(tx, this.auditoria, {
           cuentaId: actual.id,
           autorId: porId,
           ahora,
-          contexto,
-        });
-        await rechazarPendientesDe(tx, this.auditoria, {
-          cuentaId: actual.id,
-          autorId: porId,
           contexto,
         });
         // T060 · N18: la nueva cambia de perfil; su consentimiento no la cubre.
