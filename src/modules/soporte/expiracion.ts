@@ -78,3 +78,50 @@ export async function expirarSolicitudesDe(
   }
   return cerradas;
 }
+
+/**
+ * T061: Pendiente → Rechazada automático (estados.md) cuando la cuenta
+ * observada o el Sis solicitante dejan de estar activos; así una solicitud
+ * vieja no puede aceptarse tras un desbloqueo. Dentro de la misma transacción.
+ */
+export async function rechazarPendientesDe(
+  tx: Prisma.TransactionClient,
+  auditoria: AuditoriaService,
+  datos: { cuentaId: string; autorId: string; contexto: ContextoPeticion },
+): Promise<number> {
+  const { cuentaId, autorId, contexto } = datos;
+  const pendientes = await tx.solicitudSoporte.findMany({
+    where: {
+      estado: 'PENDIENTE',
+      OR: [{ usuarioId: cuentaId }, { solicitanteId: cuentaId }],
+    },
+    select: { id: true, usuarioId: true, solicitanteId: true },
+  });
+  let rechazadas = 0;
+  for (const s of pendientes) {
+    const { count } = await tx.solicitudSoporte.updateMany({
+      where: { id: s.id, estado: 'PENDIENTE' },
+      data: { estado: 'RECHAZADA' },
+    });
+    if (count !== 1) continue;
+    rechazadas++;
+    await auditoria.registrar(
+      {
+        accion: 'SOPORTE_RECHAZADA',
+        usuarioId: autorId,
+        contexto,
+        entidad: 'solicitud_soporte',
+        entidadId: s.id,
+        detalle: {
+          motivo:
+            s.usuarioId === cuentaId ? 'USUARIO_INACTIVO' : 'SIS_INACTIVO',
+          usuarioObservado: s.usuarioId,
+          solicitante: s.solicitanteId,
+          automatica: true,
+        },
+      },
+      tx,
+    );
+  }
+  return rechazadas;
+}

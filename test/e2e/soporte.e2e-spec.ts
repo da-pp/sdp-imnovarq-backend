@@ -363,12 +363,11 @@ describe('Modo soporte (RF-11)', () => {
       await expiradaAntes(creada.body.id as string, 'SIS_INACTIVO');
     });
 
-    it('una solicitud pendiente o ajena a la cuenta no cambia', async () => {
+    it('las solicitudes de otras cuentas no cambian', async () => {
       const pendiente = await solicitud();
       const otra = await accesoAceptado();
       const tercero = await crearUsuario(ctx, { perfil: 'CLIENTE' });
       await accion(sis, tercero.id, 'bloquear').expect(200);
-      await accion(sis, pendiente.u.id, 'bloquear').expect(200);
 
       const [p, o] = await Promise.all(
         [pendiente.id, otra.id].map((id) =>
@@ -377,6 +376,52 @@ describe('Modo soporte (RF-11)', () => {
       );
       expect(p.estado).toBe('PENDIENTE');
       expect(o.estado).toBe('ACEPTADA');
+    });
+
+    // T061 · N19: una pendiente no puede aceptarse después de un desbloqueo.
+    const rechazadaSola = async (id: string, motivo: string) => {
+      const s = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+        where: { id },
+      });
+      expect(s.estado).toBe('RECHAZADA');
+      const registros = await ctx.prisma.registroAuditoria.findMany({
+        where: { accion: 'SOPORTE_RECHAZADA', entidadId: id },
+      });
+      expect(registros).toHaveLength(1);
+      expect(registros[0]!.usuarioId).toBe(sis.usuarioId);
+      expect(registros[0]!.detalle).toMatchObject({ motivo, automatica: true });
+    };
+
+    it('bloquear al usuario observado rechaza sus solicitudes pendientes', async () => {
+      const { u, id } = await solicitud();
+      await accion(sis, u.id, 'bloquear').expect(200);
+      await rechazadaSola(id, 'USUARIO_INACTIVO');
+
+      // Desbloqueado, ya no puede aceptar la solicitud vieja.
+      await ctx
+        .http()
+        .post(`/api/v1/usuarios/${u.id}/desbloquear`)
+        .set(sis.auth)
+        .expect(200);
+      const otraSesion = await iniciarSesion(ctx, u.email);
+      esProblema(
+        await responder(id, otraSesion, 'aceptar'),
+        409,
+        'TRANSICION_INVALIDA',
+      );
+    });
+
+    it('dar de baja al Sis solicitante rechaza sus solicitudes pendientes', async () => {
+      const propio = await sesionComo(ctx, 'SISTEMA');
+      const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+      const creada = await ctx
+        .http()
+        .post('/api/v1/soporte/solicitudes')
+        .set(propio.auth)
+        .send({ usuarioId: u.id, motivo: 'Revisar su perfil' })
+        .expect(201);
+      await accion(sis, propio.usuarioId, 'baja').expect(200);
+      await rechazadaSola(creada.body.id as string, 'SIS_INACTIVO');
     });
   });
 

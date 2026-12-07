@@ -281,4 +281,31 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
     expect(registros).toHaveLength(1);
     expect(registros[0]!.detalle).toMatchObject({ motivo: 'PERFIL_CAMBIADO' });
   });
+
+  // T061: las solicitudes pendientes sobre la saliente quedan rechazadas.
+  it('rechaza las solicitudes pendientes sobre la Arquitecta saliente', async () => {
+    const actual = await arquitecta(ctx);
+    const sol = await ctx.prisma.solicitudSoporte.create({
+      data: {
+        solicitanteId: sis.usuarioId,
+        usuarioId: actual.id,
+        motivo: 'Revisar su firma',
+      },
+    });
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    await transferir({ nuevaId: nueva.id, saliente: 'BLOQUEADA' }).expect(200);
+
+    expect(
+      (
+        await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+          where: { id: sol.id },
+        })
+      ).estado,
+    ).toBe('RECHAZADA');
+    expect(
+      await ctx.prisma.registroAuditoria.count({
+        where: { accion: 'SOPORTE_RECHAZADA', entidadId: sol.id },
+      }),
+    ).toBe(1);
+  });
 });

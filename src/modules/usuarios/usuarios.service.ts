@@ -25,7 +25,10 @@ import {
 import { DosfaService } from '../auth/dosfa.service.js';
 import { RecuperacionService } from '../auth/recuperacion.service.js';
 import { TokensService } from '../auth/tokens.service.js';
-import { expirarSolicitudesDe } from '../soporte/expiracion.js';
+import {
+  expirarSolicitudesDe,
+  rechazarPendientesDe,
+} from '../soporte/expiracion.js';
 import { usuarioPublico } from './usuario-publico.js';
 
 export type AccionEstado = 'bloquear' | 'desbloquear' | 'baja';
@@ -199,13 +202,20 @@ export class UsuariosService {
           tx,
         );
         // T059: una cuenta que deja de estar activa cierra su modo soporte.
-        if (t.hacia !== 'ACTIVA')
+        if (t.hacia !== 'ACTIVA') {
           await expirarSolicitudesDe(tx, this.auditoria, {
             cuentaId: id,
             autorId: porId,
             ahora: this.reloj.ahora(),
             contexto,
           });
+          // T061: y sus solicitudes pendientes ya no se pueden aceptar.
+          await rechazarPendientesDe(tx, this.auditoria, {
+            cuentaId: id,
+            autorId: porId,
+            contexto,
+          });
+        }
         return u;
       })
       .catch(siOtraArquitectaActiva);
@@ -297,6 +307,11 @@ export class UsuariosService {
           cuentaId: actual.id,
           autorId: porId,
           ahora,
+          contexto,
+        });
+        await rechazarPendientesDe(tx, this.auditoria, {
+          cuentaId: actual.id,
+          autorId: porId,
           contexto,
         });
         // T060 · N18: la nueva cambia de perfil; su consentimiento no la cubre.
