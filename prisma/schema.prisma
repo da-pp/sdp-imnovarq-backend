@@ -1,0 +1,13 @@
+// Esquema de Innovarq. Los modelos se agregan por spec (001: T007).
+// Ver sdp-imnovarq-sdd/docs/plan-tecnico/modelo-datos.md.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

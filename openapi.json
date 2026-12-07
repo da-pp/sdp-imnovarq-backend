@@ -1,0 +1,134 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/salud": {
+      "get": {
+        "operationId": "SaludController_verificar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "estado": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "estado"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Chequeo de vida para Docker y el proxy inverso",
+        "tags": [
+          "salud"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "API Innovarq",
+    "description": "API REST de Innovarq. Errores en formato RFC 9457 (`application/problem+json`) con `codigo` estable.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "CodigoError": {
+        "type": "string",
+        "enum": [
+          "VALIDACION",
+          "SOLICITUD_INVALIDA",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO",
+          "NO_ENCONTRADO",
+          "CONFLICTO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO"
+        ]
+      },
+      "ErrorDeCampo": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "type": "string",
+            "example": "email"
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Invalid email address"
+          }
+        },
+        "required": [
+          "campo",
+          "mensaje"
+        ]
+      },
+      "Problema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "urn:innovarq:error:VALIDACION"
+          },
+          "title": {
+            "type": "string",
+            "example": "Datos inválidos"
+          },
+          "status": {
+            "type": "number",
+            "example": 400
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "example": "/api/v1/usuarios"
+          },
+          "codigo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodigoError"
+              }
+            ]
+          },
+          "errores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDeCampo"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "codigo"
+        ]
+      }
+    }
+  }
+}

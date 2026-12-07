@@ -1,0 +1,94 @@
+import { validarEntorno } from './entorno.js';
+
+const SECRETO = 'x'.repeat(32);
+
+const base = {
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/innovarq',
+  REDIS_URL: 'redis://localhost:6379',
+  JWT_ACCESS_SECRET: SECRETO,
+};
+
+const produccion = {
+  ...base,
+  NODE_ENV: 'production',
+  RESEND_API_KEY: 're_123',
+  EMAIL_REMITENTE: 'Innovarq <no-responder@studioinnovarq.com>',
+  GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com',
+  WEB_URL: 'https://app.studioinnovarq.com',
+};
+
+describe('validarEntorno', () => {
+  it('aplica valores por defecto en desarrollo', () => {
+    const cfg = validarEntorno(base);
+    expect(cfg.NODE_ENV).toBe('development');
+    expect(cfg.PORT).toBe(3001);
+    expect(cfg.JWT_ACCESS_TTL_MIN).toBe(15);
+    expect(cfg.JWT_REFRESH_TTL_DIAS).toBe(30);
+    expect(cfg.WEB_URL).toBe('http://localhost:3000');
+  });
+
+  it('convierte los números que llegan como texto', () => {
+    const cfg = validarEntorno({
+      ...base,
+      PORT: '4000',
+      JWT_ACCESS_TTL_MIN: '10',
+    });
+    expect(cfg.PORT).toBe(4000);
+    expect(cfg.JWT_ACCESS_TTL_MIN).toBe(10);
+  });
+
+  it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_ACCESS_SECRET'])(
+    'falla al arrancar si falta %s',
+    (clave) => {
+      const env: Record<string, string> = { ...base };
+      delete env[clave];
+      expect(() => validarEntorno(env)).toThrow(clave);
+    },
+  );
+
+  it('trata las variables vacías como ausentes', () => {
+    const cfg = validarEntorno({
+      ...base,
+      RESEND_API_KEY: '',
+      GOOGLE_CLIENT_ID: '  ',
+    });
+    expect(cfg.RESEND_API_KEY).toBeUndefined();
+    expect(cfg.GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(() => validarEntorno({ ...base, DATABASE_URL: '' })).toThrow(
+      'DATABASE_URL: falta',
+    );
+  });
+
+  it('rechaza una URL de base que no es PostgreSQL', () => {
+    expect(() =>
+      validarEntorno({ ...base, DATABASE_URL: 'mysql://u@h/db' }),
+    ).toThrow('DATABASE_URL');
+  });
+
+  it('exige un secreto JWT de al menos 32 caracteres', () => {
+    expect(() =>
+      validarEntorno({ ...base, JWT_ACCESS_SECRET: 'corto' }),
+    ).toThrow('JWT_ACCESS_SECRET: debe tener al menos 32 caracteres');
+  });
+
+  it('acepta producción con Resend, remitente, Google y URL de la web', () => {
+    expect(validarEntorno(produccion).NODE_ENV).toBe('production');
+  });
+
+  it.each(['RESEND_API_KEY', 'EMAIL_REMITENTE', 'GOOGLE_CLIENT_ID', 'WEB_URL'])(
+    'en producción exige %s',
+    (clave) => {
+      const env: Record<string, string> = { ...produccion };
+      delete env[clave];
+      expect(() => validarEntorno(env)).toThrow(clave);
+    },
+  );
+
+  it('no muestra valores secretos en el error', () => {
+    try {
+      validarEntorno({ ...base, JWT_ACCESS_SECRET: 'secreto-corto' });
+    } catch (e) {
+      expect((e as Error).message).not.toContain('secreto-corto');
+    }
+  });
+});
