@@ -71,7 +71,8 @@ describe('Cuenta del cliente desde el presupuesto (RF-2)', () => {
   it('acepta los datos fiscales en el mismo paso (CA-2.3)', async () => {
     const { token } = presupuestoAceptado();
     const datosFiscales = {
-      cuit: '20-12345678-9',
+      tipoDocumento: 'CUIT',
+      numero: '20-12345678-6',
       condicionIva: 'MONOTRIBUTO',
       razonSocial: 'Ruiz SRL',
     };
@@ -87,8 +88,48 @@ describe('Cuenta del cliente desde el presupuesto (RF-2)', () => {
     });
 
     expect(res.status).toBe(201);
-    expect(ctx.dobles.clientes.llamadas.at(-1)?.datosFiscales).toEqual(
+    expect(ctx.dobles.clientes.llamadas.at(-1)?.datosFiscales).toEqual({
+      ...datosFiscales,
+      numero: '20123456786', // normalizado a dígitos
+    });
+  });
+
+  // T046: DNI o CUIT con validación de formato.
+  it('acepta el DNI y lo pasa normalizado', async () => {
+    const { token } = presupuestoAceptado();
+    const res = await registro({
+      tokenPresupuesto: token,
+      nombre: 'Carla',
+      apellido: 'Ruiz',
+      email: emailUnico('cli'),
+      telefono: '+5491100000000',
+      password: CLAVE,
+      datosFiscales: { tipoDocumento: 'DNI', numero: '12.345.678' },
+    });
+    expect(res.status).toBe(201);
+    expect(ctx.dobles.clientes.llamadas.at(-1)?.datosFiscales).toEqual({
+      tipoDocumento: 'DNI',
+      numero: '12345678',
+    });
+  });
+
+  it.each([
+    [{ tipoDocumento: 'DNI', numero: '123' }],
+    [{ tipoDocumento: 'CUIT', numero: '20-12345678-9' }],
+  ])('rechaza un documento mal formado: %j', async (datosFiscales) => {
+    const { token } = presupuestoAceptado();
+    const res = await registro({
+      tokenPresupuesto: token,
+      nombre: 'Carla',
+      apellido: 'Ruiz',
+      email: emailUnico('cli'),
+      telefono: '+5491100000000',
+      password: CLAVE,
       datosFiscales,
+    });
+    esProblema(res, 400, 'VALIDACION');
+    expect(res.body.errores).toContainEqual(
+      expect.objectContaining({ campo: 'datosFiscales.numero' }),
     );
   });
 

@@ -14,6 +14,7 @@ import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import { hashContrasena } from '../auth/contrasenas.js';
 import { contrasena } from '../auth/esquemas.js';
+import { datosFiscales } from '../../common/validacion/documento.js';
 import { responderSesion } from '../auth/respuesta-sesion.js';
 import { Publico } from '../auth/sesion-actual.js';
 import { Devuelve, Errores } from '../../common/openapi/documentar.js';
@@ -26,8 +27,8 @@ const registro = z.object({
   email: z.email().max(254),
   telefono: z.string().trim().min(5).max(30),
   password: contrasena,
-  // CA-2.3: opcionales; la ficha fiscal es de la spec 002.
-  datosFiscales: z.record(z.string(), z.unknown()).optional(),
+  // CA-2.3: opcionales (T046: DNI o CUIT validado); la ficha fiscal es de la spec 002.
+  datosFiscales: datosFiscales.optional(),
 });
 
 /** RF-2: cuenta del cliente desde el link del presupuesto aceptado. */

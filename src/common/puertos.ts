@@ -1,3 +1,4 @@
+import type { DatosFiscales } from './validacion/documento.js';
 /**
  * Puertos de la spec 001 (plan §6.1). El token de inyección es el nombre del
  * puerto; las specs posteriores reemplazan las implementaciones por defecto.
@@ -61,7 +62,7 @@ export interface ClientesPort {
     usuarioId: string;
     presupuestoId: string;
     telefono?: string;
-    datosFiscales?: Record<string, unknown>;
+    datosFiscales?: DatosFiscales;
   }): Promise<{ clienteId: string }>;
 }
 

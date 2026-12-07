@@ -2828,7 +2828,34 @@
                   },
                   "datosFiscales": {
                     "type": "object",
-                    "additionalProperties": {}
+                    "properties": {
+                      "tipoDocumento": {
+                        "type": "string",
+                        "enum": [
+                          "DNI",
+                          "CUIT"
+                        ]
+                      },
+                      "numero": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "condicionIva": {
+                        "type": "string",
+                        "enum": [
+                          "CONSUMIDOR_FINAL",
+                          "MONOTRIBUTO",
+                          "RESPONSABLE_INSCRIPTO",
+                          "EXENTO"
+                        ]
+                      },
+                      "razonSocial": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [

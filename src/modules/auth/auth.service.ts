@@ -1,3 +1,4 @@
+import type { DatosFiscales } from '../../common/validacion/documento.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
@@ -245,7 +246,7 @@ export class AuthService {
   async vincularPresupuesto(
     usuario: Usuario,
     presupuestoId: string,
-    extra: { telefono?: string; datosFiscales?: Record<string, unknown> } = {},
+    extra: { telefono?: string; datosFiscales?: DatosFiscales } = {},
   ): Promise<void> {
     await this.presupuestos.vincularCuenta(presupuestoId, usuario.id);
     await this.clientes.crearOVincular({
