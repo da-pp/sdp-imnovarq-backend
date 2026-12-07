@@ -32,7 +32,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx prettier --check "src/**/*.ts" "test/**/*.ts"
+      - run: npx prettier --check .
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
