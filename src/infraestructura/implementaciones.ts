@@ -91,8 +91,11 @@ export class SinTareasAbiertas implements TareasAbiertasPort {
 /** Disco local (VPS) hasta el módulo común de la spec 002. */
 @Injectable()
 export class AlmacenamientoLocal implements AlmacenamientoPort {
-  private readonly raiz =
-    process.env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento');
+  private readonly raiz: string;
+
+  constructor(config: ConfigService) {
+    this.raiz = tipar(config).get('ALMACENAMIENTO_DIR', { infer: true });
+  }
 
   async guardar(archivo: {
     nombre: string;

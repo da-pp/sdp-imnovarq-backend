@@ -1,3 +1,4 @@
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 
 const texto = z.string().trim().min(1);
@@ -10,6 +11,10 @@ const OBLIGATORIAS_EN_PRODUCCION = [
   'GOOGLE_CLIENT_ID',
   'WEB_URL',
   'CIFRADO_CLAVE',
+  // R1 (T042): sin proxy de confianza, el límite por IP es global y la auditoría guarda la IP del proxy.
+  // Si de verdad no hay proxy delante, declararlo con TRUST_PROXY=false.
+  'TRUST_PROXY',
+  'ALMACENAMIENTO_DIR',
 ] as const;
 
 const esquema = z
@@ -48,6 +53,11 @@ const esquema = z
     THROTTLE_LIMITE_AUTH: z.coerce.number().int().positive().default(20),
     // Proxies de confianza para leer la IP real (X-Forwarded-For): false, true, un número de saltos o IPs/subredes.
     TRUST_PROXY: texto.optional(),
+
+    // Archivos (firma, fotos) en disco hasta el módulo común de la spec 002. Ruta absoluta.
+    ALMACENAMIENTO_DIR: texto
+      .refine(isAbsolute, 'debe ser una ruta absoluta')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -65,6 +75,8 @@ const esquema = z
     ...env,
     WEB_URL: env.WEB_URL ?? 'http://localhost:3000',
     TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
+    ALMACENAMIENTO_DIR:
+      env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento'),
   }));
 
 /** Valor de Express para 'trust proxy': booleano, saltos o lista de IPs/subredes. */
