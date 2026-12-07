@@ -15,7 +15,13 @@ export type AccionAuditoria =
   | 'USUARIO_DESBLOQUEO'
   | 'USUARIO_BAJA'
   | 'PERMISO_CAMBIADO'
-  | 'SOPORTE_ACCESO';
+  | 'SOPORTE_ACCESO'
+  | 'CLIENTE_ALTA'
+  | 'GOOGLE_VINCULADO'
+  | 'GOOGLE_DESVINCULADO'
+  | 'DOSFA_DESACTIVADO'
+  | 'DOSFA_FALLIDO'
+  | 'CONTRASENA_RESTABLECIDA';
 
 export type Registro = {
   accion: AccionAuditoria;

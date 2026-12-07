@@ -148,6 +148,141 @@ describe('Auditoría (RF-10)', () => {
     });
   });
 
+  // T041: acciones que faltaban según la verificación de la 001.
+  describe('más acciones registradas (CA-10.1, T041)', () => {
+    const acciones = async (usuarioId: string) =>
+      (await consultar({ usuarioId, limit: 100 }).expect(200)).body.items.map(
+        (r: Registro) => r.accion,
+      );
+
+    it('alta del cliente por registro (CLIENTE_ALTA, metodo PASSWORD)', async () => {
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID());
+      const email = emailUnico('cli');
+      const res = await ctx
+        .http()
+        .post('/api/v1/auth/registro-cliente')
+        .send({
+          tokenPresupuesto: token,
+          nombre: 'C',
+          apellido: 'L',
+          email,
+          telefono: '1155554444',
+          password: CLAVE,
+        })
+        .expect(201);
+      const id = res.body.usuario.id;
+      const r = await consultar({ usuarioId: id, accion: 'CLIENTE_ALTA' });
+      expect(r.body.items).toHaveLength(1);
+      expect(r.body.items[0].detalle).toMatchObject({ metodo: 'PASSWORD' });
+    });
+
+    it('alta del cliente con Google (CLIENTE_ALTA, metodo GOOGLE)', async () => {
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID());
+      const email = emailUnico('cli-g');
+      ctx.dobles.google.registrar('idt-' + token, {
+        sub: randomUUID(),
+        email,
+        emailVerificado: true,
+        nombre: 'G',
+        apellido: 'O',
+      });
+      const res = await ctx
+        .http()
+        .post('/api/v1/auth/google')
+        .send({ idToken: 'idt-' + token, tokenPresupuesto: token })
+        .expect(201);
+      const r = await consultar({
+        usuarioId: res.body.usuario.id,
+        accion: 'CLIENTE_ALTA',
+      });
+      expect(r.body.items[0].detalle).toMatchObject({ metodo: 'GOOGLE' });
+    });
+
+    it('vincular y desvincular Google', async () => {
+      const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+      const s = await iniciarSesion(ctx, u.email);
+      ctx.dobles.google.registrar('idt-v-' + u.id, {
+        sub: randomUUID(),
+        email: u.email,
+        emailVerificado: true,
+        nombre: 'N',
+        apellido: 'A',
+      });
+      await ctx
+        .http()
+        .post('/api/v1/yo/vincular-google')
+        .set(s.auth)
+        .send({ idToken: 'idt-v-' + u.id })
+        .expect(200);
+      await ctx
+        .http()
+        .delete('/api/v1/yo/vincular-google')
+        .set(s.auth)
+        .expect(204);
+      expect(await acciones(u.id)).toEqual(
+        expect.arrayContaining(['GOOGLE_VINCULADO', 'GOOGLE_DESVINCULADO']),
+      );
+    });
+
+    it('desactivar el 2FA', async () => {
+      const u = await crearUsuario(ctx, {
+        perfil: 'CLIENTE',
+        dosfaEmail: true,
+      });
+      const s = await iniciarSesion(ctx, u.email);
+      await ctx.http().delete('/api/v1/yo/2fa').set(s.auth).expect(204);
+      expect(await acciones(u.id)).toContain('DOSFA_DESACTIVADO');
+    });
+
+    it('código 2FA fallido, sin guardar el código', async () => {
+      const u = await crearUsuario(ctx, {
+        perfil: 'DISENADOR',
+        dosfaEmail: true,
+      });
+      const login = await ctx
+        .http()
+        .post('/api/v1/auth/login')
+        .send({ email: u.email, password: CLAVE });
+      esProblema(login, 401, 'DOSFA_REQUERIDO');
+      esProblema(
+        await ctx
+          .http()
+          .post('/api/v1/auth/2fa/verificar')
+          .send({ desafio: login.body.desafio, codigo: '000000' }),
+        401,
+        'CODIGO_INVALIDO',
+      );
+      const r = await consultar({ usuarioId: u.id, accion: 'DOSFA_FALLIDO' });
+      expect(r.body.items).toHaveLength(1);
+      expect(JSON.stringify(r.body.items[0])).not.toContain('000000');
+    });
+
+    it('restablecimiento de contraseña', async () => {
+      const u = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+      await ctx
+        .http()
+        .post('/api/v1/auth/recuperar')
+        .send({ email: u.email })
+        .expect(202);
+      const token = ctx.dobles.notificador.ultimo(u.email, 'RECUPERACION').datos
+        .token;
+      await ctx
+        .http()
+        .post('/api/v1/auth/restablecer')
+        .set('User-Agent', 'pruebas-restablecer')
+        .send({ token, password: 'otra-clave-nueva-123' })
+        .expect(204);
+      const r = await consultar({
+        usuarioId: u.id,
+        accion: 'CONTRASENA_RESTABLECIDA',
+      });
+      expect(r.body.items).toHaveLength(1);
+      expect(r.body.items[0].userAgent).toBe('pruebas-restablecer');
+    });
+  });
+
   describe('filtros (CA-10.2)', () => {
     it('por obra', async () => {
       const obraId = randomUUID();

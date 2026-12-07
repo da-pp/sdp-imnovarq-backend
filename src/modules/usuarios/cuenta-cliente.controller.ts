@@ -89,6 +89,7 @@ export class CuentaClienteController {
           throw new ErrorNegocio('CUENTA_EXISTENTE');
         throw e;
       });
+    await this.auth.auditarAltaCliente(usuario.id, 'PASSWORD', contexto);
     await this.auth.vincularPresupuesto(usuario, presupuesto.presupuestoId, {
       telefono: datos.telefono,
       datosFiscales: datos.datosFiscales,

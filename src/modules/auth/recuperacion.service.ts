@@ -1,3 +1,5 @@
+import type { ContextoPeticion } from '../../common/contexto.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ErrorNegocio,
@@ -28,6 +30,7 @@ export class RecuperacionService {
     private readonly tokens: TokensService,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /** Crea el token de activación dentro de la transacción del alta; devuelve el token en claro. */
@@ -75,13 +78,22 @@ export class RecuperacionService {
   }
 
   /** CA-5.2: un solo uso, 1 hora, y cierra las demás sesiones. */
-  async restablecer(token: string, password: string): Promise<void> {
+  async restablecer(
+    token: string,
+    password: string,
+    contexto: ContextoPeticion,
+  ): Promise<void> {
     const codigo = await this.consumir(token, 'RECUPERACION');
     await this.prisma.usuario.update({
       where: { id: codigo.usuarioId },
       data: { passwordHash: await hashContrasena(password) },
     });
     await this.tokens.revocarTodas(codigo.usuarioId);
+    await this.auditoria.registrar({
+      accion: 'CONTRASENA_RESTABLECIDA',
+      usuarioId: codigo.usuarioId,
+      contexto,
+    });
   }
 
   private async crearCodigo(

@@ -136,8 +136,11 @@ export class YoController {
   @ApiOperation({
     summary: 'Desactiva el 2FA (no para perfiles con 2FA obligatorio)',
   })
-  async desactivarDosfa(@Actual() u: UsuarioActual): Promise<void> {
-    await this.dosfa.desactivar(u.id);
+  async desactivarDosfa(
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ): Promise<void> {
+    await this.dosfa.desactivar(u.id, contexto);
   }
 
   @Post('vincular-google')
@@ -148,8 +151,11 @@ export class YoController {
   async vincularGoogle(
     @Body({ schema: vincular }) datos: z.infer<typeof vincular>,
     @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
   ) {
-    return usuarioPublico(await this.auth.vincularGoogle(u.id, datos.idToken));
+    return usuarioPublico(
+      await this.auth.vincularGoogle(u.id, datos.idToken, contexto),
+    );
   }
 
   @Delete('vincular-google')
@@ -158,7 +164,10 @@ export class YoController {
   @ApiOperation({
     summary: 'Desvincula Google si queda otro método de ingreso (CA-3.6)',
   })
-  async desvincularGoogle(@Actual() u: UsuarioActual): Promise<void> {
-    await this.auth.desvincularGoogle(u.id);
+  async desvincularGoogle(
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ): Promise<void> {
+    await this.auth.desvincularGoogle(u.id, contexto);
   }
 }

@@ -77,7 +77,10 @@ export class DosfaService {
     const payload = await this.tokens.leerDesafio(desafio);
     const usuario = await this.usuarioDelDesafio(desafio);
     const metodo = await this.comprobarCodigo(usuario, codigo);
-    if (!metodo) throw new ErrorNegocio('CODIGO_INVALIDO');
+    if (!metodo) {
+      await this.auditarFallido(usuario.id, 'INGRESO', contexto);
+      throw new ErrorNegocio('CODIGO_INVALIDO');
+    }
     const actualizado = usuario.dosfaMetodo
       ? usuario
       : await this.activar(usuario, metodo, contexto);
@@ -105,13 +108,31 @@ export class DosfaService {
         codigo,
       )) !== 'TOTP'
     ) {
+      await this.auditarFallido(usuario.id, 'PERFIL', contexto);
       throw new ErrorNegocio('CODIGO_INVALIDO');
     }
     await this.activar(usuario, 'TOTP', contexto);
     return { metodo: 'TOTP', activo: true };
   }
 
-  async desactivar(usuarioId: string): Promise<void> {
+  /** CA-10.1: código 2FA fallido (no se guarda el código). */
+  private async auditarFallido(
+    usuarioId: string,
+    etapa: 'INGRESO' | 'PERFIL',
+    contexto: ContextoPeticion,
+  ): Promise<void> {
+    await this.auditoria.registrar({
+      accion: 'DOSFA_FALLIDO',
+      usuarioId,
+      contexto,
+      detalle: { etapa },
+    });
+  }
+
+  async desactivar(
+    usuarioId: string,
+    contexto: ContextoPeticion,
+  ): Promise<void> {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
     });
@@ -124,6 +145,11 @@ export class DosfaService {
     await this.prisma.usuario.update({
       where: { id: usuarioId },
       data: { dosfaMetodo: null, totpSecret: null },
+    });
+    await this.auditoria.registrar({
+      accion: 'DOSFA_DESACTIVADO',
+      usuarioId,
+      contexto,
     });
   }
 

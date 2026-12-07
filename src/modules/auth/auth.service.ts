@@ -98,12 +98,20 @@ export class AuthService {
       if (existente.googleSub && existente.googleSub !== perfil.sub) {
         throw new ErrorNegocio('CREDENCIALES_INVALIDAS');
       }
-      const usuario = existente.googleSub
-        ? existente
-        : await this.prisma.usuario.update({
-            where: { id: existente.id },
-            data: { googleSub: perfil.sub },
-          });
+      let usuario = existente;
+      if (!existente.googleSub) {
+        usuario = await this.prisma.usuario.update({
+          where: { id: existente.id },
+          data: { googleSub: perfil.sub },
+        });
+        // Plan §9: la vinculación por email verificado queda en la auditoría.
+        await this.auditoria.registrar({
+          accion: 'GOOGLE_VINCULADO',
+          usuarioId: usuario.id,
+          contexto,
+          detalle: { origen: 'LOGIN' },
+        });
+      }
       return this.continuarIngreso(usuario, contexto, datos.tokenPresupuesto);
     }
 
@@ -122,6 +130,7 @@ export class AuthService {
         googleSub: perfil.sub,
       },
     });
+    await this.auditarAltaCliente(usuario.id, 'GOOGLE', contexto);
     await this.vincularPresupuesto(usuario, presupuesto.presupuestoId);
     return { ...(await this.sesion(usuario, contexto)), creada: true };
   }
@@ -219,8 +228,28 @@ export class AuthService {
       await this.auditoria.registrar({ accion: 'LOGOUT', usuarioId, contexto });
   }
 
+  /** CA-10.1: alta de la cuenta del cliente (registro o Google). */
+  async auditarAltaCliente(
+    usuarioId: string,
+    metodo: 'PASSWORD' | 'GOOGLE',
+    contexto: ContextoPeticion,
+  ): Promise<void> {
+    await this.auditoria.registrar({
+      accion: 'CLIENTE_ALTA',
+      usuarioId,
+      contexto,
+      entidad: 'usuario',
+      entidadId: usuarioId,
+      detalle: { metodo },
+    });
+  }
+
   /** CA-3.6: vincular Google desde Mi perfil. */
-  async vincularGoogle(usuarioId: string, idToken: string): Promise<Usuario> {
+  async vincularGoogle(
+    usuarioId: string,
+    idToken: string,
+    contexto: ContextoPeticion,
+  ): Promise<Usuario> {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
     });
@@ -237,14 +266,24 @@ export class AuthService {
         'CREDENCIALES_INVALIDAS',
         'Esa cuenta de Google ya está vinculada',
       );
-    return this.prisma.usuario.update({
+    const actualizado = await this.prisma.usuario.update({
       where: { id: usuarioId },
       data: { googleSub: perfil.sub },
     });
+    await this.auditoria.registrar({
+      accion: 'GOOGLE_VINCULADO',
+      usuarioId,
+      contexto,
+      detalle: { origen: 'PERFIL' },
+    });
+    return actualizado;
   }
 
   /** CA-3.6: no se puede quedar sin método de ingreso. */
-  async desvincularGoogle(usuarioId: string): Promise<void> {
+  async desvincularGoogle(
+    usuarioId: string,
+    contexto: ContextoPeticion,
+  ): Promise<void> {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
     });
@@ -252,6 +291,11 @@ export class AuthService {
     await this.prisma.usuario.update({
       where: { id: usuarioId },
       data: { googleSub: null },
+    });
+    await this.auditoria.registrar({
+      accion: 'GOOGLE_DESVINCULADO',
+      usuarioId,
+      contexto,
     });
   }
 }

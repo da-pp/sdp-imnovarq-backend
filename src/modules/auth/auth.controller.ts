@@ -193,7 +193,8 @@ export class AuthController {
   async restablecer(
     @Body({ schema: esquemas.restablecer })
     datos: z.infer<typeof esquemas.restablecer>,
+    @Contexto() contexto: ContextoPeticion,
   ): Promise<void> {
-    await this.recuperacion.restablecer(datos.token, datos.password);
+    await this.recuperacion.restablecer(datos.token, datos.password, contexto);
   }
 }
