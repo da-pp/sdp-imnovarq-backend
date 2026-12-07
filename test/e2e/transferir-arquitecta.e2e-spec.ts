@@ -264,6 +264,9 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
     const soporte = { Authorization: `Bearer ${token}` };
     await ctx.http().get('/api/v1/yo').set(soporte).expect(200);
 
+    // T064: el cierre fija fin en el momento de la transferencia.
+    ctx.dobles.reloj.avanzar(10 * 60_000);
+    const transferencia = ctx.dobles.reloj.ahora();
     await transferir({ nuevaId: nueva.id, saliente: 'BLOQUEADA' }).expect(200);
 
     esProblema(
@@ -275,6 +278,13 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
       where: { id: sol.id },
     });
     expect(despues.estado).toBe('EXPIRADA');
+    // El reloj de pruebas sigue corriendo: fin cae entre el inicio y el fin de la transferencia.
+    expect(despues.fin!.getTime()).toBeGreaterThanOrEqual(
+      transferencia.getTime(),
+    );
+    expect(despues.fin!.getTime()).toBeLessThanOrEqual(
+      ctx.dobles.reloj.ahora().getTime(),
+    );
     const registros = await ctx.prisma.registroAuditoria.findMany({
       where: { accion: 'SOPORTE_EXPIRADA', entidadId: sol.id },
     });

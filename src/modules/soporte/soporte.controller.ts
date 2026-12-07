@@ -1,3 +1,4 @@
+import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
 import {
   Body,
   Controller,
@@ -79,8 +80,14 @@ export class SoporteController {
   solicitar(
     @Body({ schema: solicitud }) datos: z.infer<typeof solicitud>,
     @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
   ) {
-    return this.soporte.solicitar(datos.usuarioId, datos.motivo, actor(u));
+    return this.soporte.solicitar(
+      datos.usuarioId,
+      datos.motivo,
+      actor(u),
+      contexto,
+    );
   }
 
   @Post(':id/aceptar')
@@ -90,8 +97,12 @@ export class SoporteController {
   @ApiOperation({
     summary: 'El usuario acepta: da 60 minutos de acceso de solo lectura',
   })
-  aceptar(@Param('id') id: string, @Actual() u: UsuarioActual) {
-    return this.soporte.responder(id, u.id, true);
+  aceptar(
+    @Param('id') id: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.soporte.responder(id, u.id, true, contexto);
   }
 
   @Post(':id/rechazar')
@@ -99,8 +110,12 @@ export class SoporteController {
   @Devuelve(respuestas.solicitudSoporte)
   @Errores('NO_ENCONTRADO', 'SIN_PERMISO', 'TRANSICION_INVALIDA')
   @ApiOperation({ summary: 'El usuario rechaza la solicitud' })
-  rechazar(@Param('id') id: string, @Actual() u: UsuarioActual) {
-    return this.soporte.responder(id, u.id, false);
+  rechazar(
+    @Param('id') id: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.soporte.responder(id, u.id, false, contexto);
   }
 
   @Post(':id/token')

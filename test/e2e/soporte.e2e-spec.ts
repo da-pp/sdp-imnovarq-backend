@@ -519,4 +519,84 @@ describe('Modo soporte (RF-11)', () => {
       }
     });
   });
+
+  // T064 · N22: todo el ciclo de la solicitud queda en la auditoría.
+  describe('auditoría del ciclo de la solicitud (T064)', () => {
+    const registrosDe = (id: string) =>
+      ctx.prisma.registroAuditoria.findMany({
+        where: { entidad: 'solicitud_soporte', entidadId: id },
+        orderBy: { fecha: 'asc' },
+      });
+
+    it('pedir acceso audita SOPORTE_SOLICITADA a nombre del Sis, con IP y User-Agent', async () => {
+      const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+      const res = await ctx
+        .http()
+        .post('/api/v1/soporte/solicitudes')
+        .set(sis.auth)
+        .set('User-Agent', 'auditoria-t064')
+        .send({ usuarioId: u.id, motivo: 'Revisar su obra' })
+        .expect(201);
+      const registros = await registrosDe(res.body.id as string);
+      expect(registros).toHaveLength(1);
+      expect(registros[0]).toMatchObject({
+        accion: 'SOPORTE_SOLICITADA',
+        usuarioId: sis.usuarioId,
+        userAgent: 'auditoria-t064',
+        detalle: {
+          usuarioObservado: u.id,
+          solicitante: sis.usuarioId,
+          motivo: 'Revisar su obra',
+        },
+      });
+    });
+
+    it('aceptar audita SOPORTE_ACEPTADA a nombre del usuario, con el fin del acceso', async () => {
+      const { id, u, usuario } = await solicitud();
+      const res = await responder(id, usuario, 'aceptar').expect(200);
+      const registros = await registrosDe(id);
+      expect(registros.map((r) => r.accion)).toEqual([
+        'SOPORTE_SOLICITADA',
+        'SOPORTE_ACEPTADA',
+      ]);
+      expect(registros[1]).toMatchObject({
+        usuarioId: u.id,
+        detalle: {
+          usuarioObservado: u.id,
+          solicitante: sis.usuarioId,
+          fin: res.body.fin,
+        },
+      });
+    });
+
+    it('rechazar audita SOPORTE_RECHAZADA manual (automatica: false)', async () => {
+      const { id, u, usuario } = await solicitud();
+      await responder(id, usuario, 'rechazar').expect(200);
+      const registros = await registrosDe(id);
+      expect(registros.map((r) => r.accion)).toEqual([
+        'SOPORTE_SOLICITADA',
+        'SOPORTE_RECHAZADA',
+      ]);
+      expect(registros[1]).toMatchObject({
+        usuarioId: u.id,
+        detalle: {
+          usuarioObservado: u.id,
+          solicitante: sis.usuarioId,
+          automatica: false,
+        },
+      });
+    });
+
+    it('una respuesta rechazada con 409 no deja registro', async () => {
+      const { id, usuario } = await solicitud();
+      await Promise.all([
+        responder(id, usuario, 'aceptar'),
+        responder(id, usuario, 'rechazar'),
+      ]);
+      const respuestas = (await registrosDe(id)).filter(
+        (r) => r.accion !== 'SOPORTE_SOLICITADA',
+      );
+      expect(respuestas).toHaveLength(1);
+    });
+  });
 });

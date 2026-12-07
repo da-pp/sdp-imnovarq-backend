@@ -15,6 +15,8 @@ import type { Perfil } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { protegerContacto } from '../../common/privacidad/enmascarar.js';
 import { TokensService } from '../auth/tokens.service.js';
+import type { ContextoPeticion } from '../../common/contexto.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
 
 export const DURACION_SOPORTE_MS = 60 * 60_000; // CA-11.2
 
@@ -62,6 +64,7 @@ export class SoporteService {
     private readonly tokens: TokensService,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /** Sis ve todas; cualquier otro usuario, solo las dirigidas a él. */
@@ -119,7 +122,12 @@ export class SoporteService {
     });
   }
 
-  async solicitar(usuarioId: string, motivo: string, solicitanteId: string) {
+  async solicitar(
+    usuarioId: string,
+    motivo: string,
+    solicitanteId: string,
+    contexto?: ContextoPeticion,
+  ) {
     if (!z.uuid().safeParse(usuarioId).success)
       throw new ErrorNegocio('NO_ENCONTRADO');
     // T063: la fila del usuario queda tomada hasta crear la solicitud, así un
@@ -135,6 +143,22 @@ export class SoporteService {
         const solicitud = await tx.solicitudSoporte.create({
           data: { usuarioId, motivo, solicitanteId },
         });
+        // T064: todo el ciclo de la solicitud queda en la auditoría.
+        await this.auditoria.registrar(
+          {
+            accion: 'SOPORTE_SOLICITADA',
+            usuarioId: solicitanteId,
+            contexto,
+            entidad: 'solicitud_soporte',
+            entidadId: solicitud.id,
+            detalle: {
+              usuarioObservado: usuarioId,
+              solicitante: solicitanteId,
+              motivo,
+            },
+          },
+          tx,
+        );
         return { usuario, solicitud };
       },
     );
@@ -147,27 +171,50 @@ export class SoporteService {
   }
 
   /** CA-11.1: solo el destinatario acepta o rechaza, y solo una vez. */
-  async responder(id: string, usuarioId: string, acepta: boolean) {
+  async responder(
+    id: string,
+    usuarioId: string,
+    acepta: boolean,
+    contexto?: ContextoPeticion,
+  ) {
     const solicitud = await this.buscar(id);
     if (solicitud.usuarioId !== usuarioId)
       throw new ErrorNegocio('SIN_PERMISO');
     if (solicitud.estado !== 'PENDIENTE')
       throw new ErrorNegocio('TRANSICION_INVALIDA');
     const ahora = this.reloj.ahora();
-    // T063: solo desde Pendiente, aunque otra operación la haya cambiado recién.
-    const { count } = await this.prisma.solicitudSoporte.updateMany({
-      where: { id, estado: 'PENDIENTE' },
-      data: acepta
-        ? {
-            estado: 'ACEPTADA',
-            inicio: ahora,
-            fin: new Date(ahora.getTime() + DURACION_SOPORTE_MS),
-          }
-        : { estado: 'RECHAZADA' },
-    });
-    if (count !== 1) throw new ErrorNegocio('TRANSICION_INVALIDA');
-    const actualizada = await this.prisma.solicitudSoporte.findUniqueOrThrow({
-      where: { id },
+    const fin = new Date(ahora.getTime() + DURACION_SOPORTE_MS);
+    const actualizada = await this.prisma.$transaction(async (tx) => {
+      // T063: solo desde Pendiente, aunque otra operación la haya cambiado recién.
+      const { count } = await tx.solicitudSoporte.updateMany({
+        where: { id, estado: 'PENDIENTE' },
+        data: acepta
+          ? { estado: 'ACEPTADA', inicio: ahora, fin }
+          : { estado: 'RECHAZADA' },
+      });
+      if (count !== 1) throw new ErrorNegocio('TRANSICION_INVALIDA');
+      await this.auditoria.registrar(
+        {
+          accion: acepta ? 'SOPORTE_ACEPTADA' : 'SOPORTE_RECHAZADA',
+          usuarioId,
+          contexto,
+          entidad: 'solicitud_soporte',
+          entidadId: id,
+          detalle: acepta
+            ? {
+                usuarioObservado: solicitud.usuarioId,
+                solicitante: solicitud.solicitanteId,
+                fin: fin.toISOString(),
+              }
+            : {
+                usuarioObservado: solicitud.usuarioId,
+                solicitante: solicitud.solicitanteId,
+                automatica: false,
+              },
+        },
+        tx,
+      );
+      return tx.solicitudSoporte.findUniqueOrThrow({ where: { id } });
     });
     return vista(actualizada);
   }
