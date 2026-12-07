@@ -78,7 +78,10 @@ export class EnvioEmails extends WorkerHost {
         text: email.texto,
       }),
     });
-    if (!res.ok)
-      throw new Error(`Resend respondió ${res.status}: ${await res.text()}`);
+    if (!res.ok) {
+      // T066 · R2: solo el status; el cuerpo puede repetir el destinatario.
+      await res.body?.cancel().catch(() => undefined);
+      throw new Error(`Resend respondió ${res.status}`);
+    }
   }
 }
