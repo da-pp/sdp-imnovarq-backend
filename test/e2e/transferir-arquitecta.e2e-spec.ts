@@ -237,4 +237,48 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
       }),
     ).toBe(1);
   });
+
+  // T060 · N18: el consentimiento se dio con otro perfil: la transferencia
+  // cierra el modo soporte sobre la nueva Arquitecta.
+  it('cierra el modo soporte sobre la nueva Arquitecta y su token deja de valer', async () => {
+    await arquitecta(ctx);
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    const ahora = ctx.dobles.reloj.ahora();
+    const sol = await ctx.prisma.solicitudSoporte.create({
+      data: {
+        solicitanteId: sis.usuarioId,
+        usuarioId: nueva.id,
+        motivo: 'Revisar su tablero',
+        estado: 'ACEPTADA',
+        inicio: ahora,
+        fin: new Date(ahora.getTime() + 60 * 60_000),
+      },
+    });
+    const token = (
+      await ctx
+        .http()
+        .post(`/api/v1/soporte/solicitudes/${sol.id}/token`)
+        .set(sis.auth)
+        .expect(200)
+    ).body.token as string;
+    const soporte = { Authorization: `Bearer ${token}` };
+    await ctx.http().get('/api/v1/yo').set(soporte).expect(200);
+
+    await transferir({ nuevaId: nueva.id, saliente: 'BLOQUEADA' }).expect(200);
+
+    esProblema(
+      await ctx.http().get('/api/v1/yo').set(soporte),
+      401,
+      'NO_AUTENTICADO',
+    );
+    const despues = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+      where: { id: sol.id },
+    });
+    expect(despues.estado).toBe('EXPIRADA');
+    const registros = await ctx.prisma.registroAuditoria.findMany({
+      where: { accion: 'SOPORTE_EXPIRADA', entidadId: sol.id },
+    });
+    expect(registros).toHaveLength(1);
+    expect(registros[0]!.detalle).toMatchObject({ motivo: 'PERFIL_CAMBIADO' });
+  });
 });

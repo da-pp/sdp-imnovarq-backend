@@ -292,11 +292,20 @@ export class UsuariosService {
           tx,
         );
         // T059: la saliente deja de estar activa.
+        const ahora = this.reloj.ahora();
         await expirarSolicitudesDe(tx, this.auditoria, {
           cuentaId: actual.id,
           autorId: porId,
-          ahora: this.reloj.ahora(),
+          ahora,
           contexto,
+        });
+        // T060 · N18: la nueva cambia de perfil; su consentimiento no la cubre.
+        await expirarSolicitudesDe(tx, this.auditoria, {
+          cuentaId: nueva.id,
+          autorId: porId,
+          ahora,
+          contexto,
+          comoObservada: 'PERFIL_CAMBIADO',
         });
         return [a, n] as const;
       })

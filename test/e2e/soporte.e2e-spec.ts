@@ -379,4 +379,44 @@ describe('Modo soporte (RF-11)', () => {
       expect(o.estado).toBe('ACEPTADA');
     });
   });
+
+  // T060 · N17 y N15: correcciones de la expiración anticipada.
+  describe('expiración anticipada: casos borde (T060)', () => {
+    it('una solicitud que ya venció no cambia su fin ni se audita al bloquear', async () => {
+      const { u, id } = await accesoAceptado();
+      const antes = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+        where: { id },
+      });
+      ctx.dobles.reloj.avanzar(3 * 24 * 60 * MINUTO);
+      await ctx
+        .http()
+        .post(`/api/v1/usuarios/${u.id}/bloquear`)
+        .set(sis.auth)
+        .expect(200);
+
+      const despues = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+        where: { id },
+      });
+      expect(despues.estado).toBe('EXPIRADA');
+      expect(despues.fin).toEqual(antes.fin);
+      expect(
+        await ctx.prisma.registroAuditoria.count({
+          where: { accion: 'SOPORTE_EXPIRADA', entidadId: id },
+        }),
+      ).toBe(0);
+    });
+
+    it('requests en paralelo por la red de seguridad: un solo SOPORTE_EXPIRADA', async () => {
+      const { u, id, soporte } = await accesoAceptado();
+      await ctx.prisma.usuario.update({
+        where: { id: u.id },
+        data: { estado: 'BLOQUEADA' },
+      });
+      const respuestas = await Promise.all(
+        [0, 1, 2].map(() => ctx.http().get('/api/v1/yo').set(soporte)),
+      );
+      for (const r of respuestas) esProblema(r, 401, 'NO_AUTENTICADO');
+      await expiradaAntes(id, 'USUARIO_INACTIVO');
+    });
+  });
 });
