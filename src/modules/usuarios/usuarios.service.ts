@@ -161,16 +161,6 @@ export class UsuariosService {
         `No se puede ${accion} una cuenta ${usuario.estado}`,
       );
     }
-    if (
-      usuario.perfil === 'ARQUITECTA' &&
-      usuario.estado === 'ACTIVA' &&
-      t.hacia !== 'ACTIVA'
-    ) {
-      const otras = await this.prisma.usuario.count({
-        where: { perfil: 'ARQUITECTA', estado: 'ACTIVA', id: { not: id } },
-      });
-      if (otras === 0) throw new ErrorNegocio('ULTIMA_ARQUITECTA');
-    }
     if (accion === 'baja' && usuario.perfil === 'CONTRATISTA') {
       const tareas = await this.tareas.deContratista(id);
       if (tareas.length > 0) {
@@ -186,10 +176,29 @@ export class UsuariosService {
 
     const actualizado = await this.prisma
       .$transaction(async (tx) => {
-        const u = await tx.usuario.update({
-          where: { id },
+        if (
+          usuario.perfil === 'ARQUITECTA' &&
+          usuario.estado === 'ACTIVA' &&
+          t.hacia !== 'ACTIVA'
+        ) {
+          const otras = await tx.usuario.count({
+            where: { perfil: 'ARQUITECTA', estado: 'ACTIVA', id: { not: id } },
+          });
+          if (otras === 0) throw new ErrorNegocio('ULTIMA_ARQUITECTA');
+        }
+        // T062: solo si nadie cambió la cuenta desde que la leímos; así un
+        // doble clic no duplica la auditoría y una baja no se revierte.
+        const { count } = await tx.usuario.updateMany({
+          where: { id, estado: usuario.estado, perfil: usuario.perfil },
           data: { estado: t.hacia },
         });
+        if (count !== 1) {
+          throw new ErrorNegocio(
+            'TRANSICION_INVALIDA',
+            'La cuenta cambió mientras se procesaba el pedido',
+          );
+        }
+        const u = await tx.usuario.findUniqueOrThrow({ where: { id } });
         await this.auditoria.registrar(
           {
             accion: t.auditoria,

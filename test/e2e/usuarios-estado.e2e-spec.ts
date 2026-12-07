@@ -150,4 +150,56 @@ describe('Bloqueo y baja (RF-6)', () => {
       'USUARIO_BAJA',
     ]);
   });
+
+  // T062 (N20): el cambio de estado es atómico frente a requests simultáneos.
+  describe('cambios de estado simultáneos', () => {
+    const auditados = async (id: string) =>
+      (
+        await ctx.prisma.registroAuditoria.findMany({
+          where: { entidadId: id, accion: { startsWith: 'USUARIO_' } },
+        })
+      ).map((r) => r.accion);
+
+    it('un doble bloqueo deja un solo USUARIO_BLOQUEO y el otro recibe 409', async () => {
+      for (let i = 0; i < 5; i++) {
+        const u = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+        const res = await Promise.all([
+          accion(u.id, 'bloquear'),
+          accion(u.id, 'bloquear'),
+        ]);
+        expect(res.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
+        expect(res.find((r) => r.status === 409)?.body.codigo).toBe(
+          'TRANSICION_INVALIDA',
+        );
+        expect(await auditados(u.id)).toEqual(['USUARIO_BLOQUEO']);
+      }
+    });
+
+    it('una baja simultánea con un desbloqueo nunca revive la cuenta', async () => {
+      for (let i = 0; i < 5; i++) {
+        const u = await crearUsuario(ctx, {
+          perfil: 'DISENADOR',
+          estado: 'BLOQUEADA',
+        });
+        const res = await Promise.all([
+          accion(u.id, 'baja'),
+          accion(u.id, 'desbloquear'),
+        ]);
+        expect(res.every((r) => [200, 409].includes(r.status))).toBe(true);
+        const final = await ctx.prisma.usuario.findUniqueOrThrow({
+          where: { id: u.id },
+        });
+        const acciones = await auditados(u.id);
+        // Cada respuesta 200 dejó un registro, y la baja (si ocurrió) es final.
+        expect(acciones).toHaveLength(
+          res.filter((r) => r.status === 200).length,
+        );
+        if (acciones.includes('USUARIO_BAJA'))
+          expect(final.estado).toBe('BAJA');
+        else expect(final.estado).toBe('ACTIVA');
+      }
+    });
+  });
 });
