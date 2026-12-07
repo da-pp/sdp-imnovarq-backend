@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaPg } from '@prisma/adapter-pg';
 import request from 'supertest';
@@ -17,9 +17,14 @@ export type Contexto = {
 };
 
 /** Levanta la app completa con los puertos reemplazados por dobles. */
-export async function crearAppDePrueba(): Promise<Contexto> {
+export async function crearAppDePrueba(
+  opciones: { controladores?: Type[] } = {},
+): Promise<Contexto> {
   const dobles = crearDobles();
-  let constructor = Test.createTestingModule({ imports: [AppModule] });
+  let constructor = Test.createTestingModule({
+    imports: [AppModule],
+    controllers: opciones.controladores ?? [],
+  });
   for (const [clave, token] of Object.entries(PUERTOS)) {
     constructor = constructor
       .overrideProvider(token)

@@ -7,7 +7,11 @@ import {
   type RelojPort,
 } from '../../common/puertos.js';
 import type { ContextoPeticion } from '../../common/contexto.js';
-import type { AccionPermiso, Perfil } from '../../generated/prisma/enums.js';
+import type {
+  AccionPermiso,
+  Perfil,
+  PermisoContacto,
+} from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import {
@@ -55,6 +59,34 @@ export class PermisosService {
         });
     }
     return [...filas.values()];
+  }
+
+  /**
+   * Permiso de un contacto adicional para el guard (RF-8). Si es contacto de
+   * varios clientes rige el más amplio; cada módulo recorta por cliente con
+   * `permisoDeContactoPara`. Sin cliente vinculado: null (no accede a nada).
+   */
+  async permisoDeContacto(usuarioId: string): Promise<PermisoContacto | null> {
+    const filas = await this.prisma.contactoAdicional.findMany({
+      where: { usuarioId },
+      select: { permiso: true },
+    });
+    if (filas.length === 0) return null;
+    return filas.some((f) => f.permiso === 'COMPLETO')
+      ? 'COMPLETO'
+      : 'SOLO_LECTURA';
+  }
+
+  /** Permiso del contacto sobre un cliente puntual (lo usan los módulos de la spec 002 en adelante). */
+  async permisoDeContactoPara(
+    usuarioId: string,
+    clienteId: string,
+  ): Promise<PermisoContacto | null> {
+    const fila = await this.prisma.contactoAdicional.findUnique({
+      where: { usuarioId_clienteId: { usuarioId, clienteId } },
+      select: { permiso: true },
+    });
+    return fila?.permiso ?? null;
   }
 
   /**
