@@ -318,4 +318,47 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
       }),
     ).toBe(1);
   });
+
+  // T067 · N25: aceptar durante la transferencia queda antes o después, nunca
+  // aceptada con el perfil anterior sobre la cuenta ya Arquitecta.
+  it('una aceptación simultánea con la transferencia queda cerrada o con el perfil nuevo', async () => {
+    for (let i = 0; i < 20; i++) {
+      await restaurar();
+      const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+      const sesionNueva = await iniciarSesion(ctx, nueva.email);
+      const id = (
+        await ctx
+          .http()
+          .post('/api/v1/soporte/solicitudes')
+          .set(sis.auth)
+          .send({ usuarioId: nueva.id, motivo: 'Revisar su tablero' })
+          .expect(201)
+      ).body.id as string;
+
+      const [t, a] = await Promise.all([
+        transferir({ nuevaId: nueva.id, saliente: 'BLOQUEADA' }),
+        ctx
+          .http()
+          .post(`/api/v1/soporte/solicitudes/${id}/aceptar`)
+          .set(sesionNueva.auth),
+      ]);
+      expect(t.status).toBe(200);
+      if (a.status !== 200) continue; // la sesión vieja ya no vale: nada que revisar
+      const final = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+        where: { id },
+      });
+      const aceptada = await ctx.prisma.registroAuditoria.findFirstOrThrow({
+        where: { accion: 'SOPORTE_ACEPTADA', entidadId: id },
+      });
+      const perfil = (aceptada.detalle as { perfil?: string }).perfil;
+      if (final.estado === 'ACEPTADA') {
+        // Aceptó ya como Arquitecta: el consentimiento cubre el perfil nuevo.
+        expect(perfil).toBe('ARQUITECTA');
+      } else {
+        // Aceptó como Diseñadora: la transferencia la cerró.
+        expect(final.estado).toBe('EXPIRADA');
+        expect(perfil).toBe('DISENADOR');
+      }
+    }
+  });
 });

@@ -134,7 +134,14 @@ export class SoporteService {
     // bloqueo simultáneo espera y la rechaza, o este pedido ve la cuenta bloqueada.
     const { usuario, solicitud } = await this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT 1 FROM usuarios WHERE id = ${usuarioId}::uuid FOR UPDATE`;
+        // T067 · N24: también la del Sis solicitante. Un solo SELECT ordenado
+        // por id, en modo compartido, para no trabar dos pedidos cruzados.
+        await tx.$queryRaw`SELECT 1 FROM usuarios WHERE id IN (${usuarioId}::uuid, ${solicitanteId}::uuid) ORDER BY id FOR SHARE`;
+        const solicitante = await tx.usuario.findUnique({
+          where: { id: solicitanteId },
+        });
+        if (solicitante?.estado !== 'ACTIVA')
+          throw new ErrorNegocio('NO_AUTENTICADO');
         const usuario = await tx.usuario.findUnique({
           where: { id: usuarioId },
         });
@@ -185,6 +192,14 @@ export class SoporteService {
     const ahora = this.reloj.ahora();
     const fin = new Date(ahora.getTime() + DURACION_SOPORTE_MS);
     const actualizada = await this.prisma.$transaction(async (tx) => {
+      // T067 · N25: la fila del usuario queda tomada; una transferencia o un
+      // bloqueo simultáneos esperan y ven la respuesta, o esta ve su resultado.
+      await tx.$queryRaw`SELECT 1 FROM usuarios WHERE id = ${usuarioId}::uuid FOR SHARE`;
+      const usuario = await tx.usuario.findUniqueOrThrow({
+        where: { id: usuarioId },
+      });
+      if (usuario.estado !== 'ACTIVA')
+        throw new ErrorNegocio('TRANSICION_INVALIDA');
       // T063: solo desde Pendiente, aunque otra operación la haya cambiado recién.
       const { count } = await tx.solicitudSoporte.updateMany({
         where: { id, estado: 'PENDIENTE' },
@@ -205,6 +220,8 @@ export class SoporteService {
                 usuarioObservado: solicitud.usuarioId,
                 solicitante: solicitud.solicitanteId,
                 fin: fin.toISOString(),
+                // El consentimiento cubre este perfil (si cambia, se cierra).
+                perfil: usuario.perfil,
               }
             : {
                 usuarioObservado: solicitud.usuarioId,
@@ -231,8 +248,8 @@ export class SoporteService {
       solicitud.fin &&
       solicitud.fin <= ahora
     ) {
-      await this.prisma.solicitudSoporte.update({
-        where: { id },
+      await this.prisma.solicitudSoporte.updateMany({
+        where: { id, estado: 'ACEPTADA' },
         data: { estado: 'EXPIRADA' },
       });
       throw new ErrorNegocio(

@@ -599,4 +599,33 @@ describe('Modo soporte (RF-11)', () => {
       expect(respuestas).toHaveLength(1);
     });
   });
+
+  // T067 · N24: pedir acceso se serializa con el bloqueo del Sis solicitante.
+  describe('carreras residuales del modo soporte (T067)', () => {
+    it('un Sis que pide acceso mientras lo bloquean no deja una pendiente viva', async () => {
+      for (let i = 0; i < 10; i++) {
+        const otro = await crearUsuario(ctx, { perfil: 'SISTEMA' });
+        const sesionOtro = await iniciarSesion(ctx, otro.email);
+        const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+        const [pedido] = await Promise.all([
+          ctx
+            .http()
+            .post('/api/v1/soporte/solicitudes')
+            .set(sesionOtro.auth)
+            .send({ usuarioId: u.id, motivo: 'Revisar su obra' }),
+          ctx
+            .http()
+            .post(`/api/v1/usuarios/${otro.id}/bloquear`)
+            .set(sis.auth)
+            .expect(200),
+        ]);
+        expect([201, 401]).toContain(pedido.status);
+        expect(
+          await ctx.prisma.solicitudSoporte.count({
+            where: { solicitanteId: otro.id, estado: 'PENDIENTE' },
+          }),
+        ).toBe(0);
+      }
+    });
+  });
 });
