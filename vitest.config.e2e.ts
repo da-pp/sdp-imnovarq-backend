@@ -6,11 +6,12 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
-    // Entorno mínimo válido para levantar la app; los e2e con base real usan Testcontainers.
+    // PostgreSQL y Redis reales con Testcontainers (requiere Docker).
+    globalSetup: ['./test/e2e/contenedores.ts'],
+    setupFiles: ['./test/e2e/entorno.ts'],
+    hookTimeout: 120_000,
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: 'postgresql://innovarq:innovarq@localhost:5432/innovarq',
-      REDIS_URL: 'redis://localhost:6379',
       JWT_ACCESS_SECRET: 'secreto-de-tests-con-al-menos-32-caracteres',
     },
   },

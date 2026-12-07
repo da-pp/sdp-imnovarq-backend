@@ -18,7 +18,7 @@ npm run start:dev      # http://localhost:3001/api/v1
 | Comando | Qué hace |
 |---|---|
 | `npm test` | Tests unitarios (Vitest, `src/**/*.spec.ts`) |
-| `npm run test:e2e` | Tests e2e con Supertest (`test/e2e/`) |
+| `npm run test:e2e` | Tests e2e con Supertest contra PostgreSQL y Redis reales (Testcontainers, requiere Docker) |
 | `npm run lint` · `npm run typecheck` | oxlint y TypeScript |
 | `npm run build` | Compila a `dist/` |
 | `npm run db:migrar` | `prisma migrate dev` |
@@ -29,3 +29,6 @@ npm run start:dev      # http://localhost:3001/api/v1
 - Errores RFC 9457 (`application/problem+json`) con `codigo` estable. Los códigos están en `src/common/errores/codigos.ts`; para un error de negocio se lanza `new ErrorNegocio('CODIGO', 'detalle')`.
 - Validación con Zod: `@Body({ schema })`. Si falla, responde 400 `VALIDACION` con `errores: [{ campo, mensaje }]`.
 - Configuración validada al arrancar (`src/config/entorno.ts`): si falta una variable, la API no levanta.
+
+## CI
+`.github/workflows/ci.yml`: formato, lint, tipos, unitarios y build. También falla si `openapi.json` no coincide con el código (hay que correr `npm run openapi:exportar` y commitear). Los e2e corren en un job aparte con Testcontainers.

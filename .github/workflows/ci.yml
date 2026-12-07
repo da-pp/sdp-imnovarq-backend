@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Entorno mínimo válido para que la app arranque (src/config/entorno.ts).
+# Los e2e reemplazan DATABASE_URL y REDIS_URL por los de Testcontainers.
+env:
+  NODE_ENV: test
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  REDIS_URL: redis://localhost:6379
+  JWT_ACCESS_SECRET: secreto-de-ci-con-al-menos-32-caracteres
+
+jobs:
+  calidad:
+    name: Lint, tipos, unitarios, build y contrato
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx prettier --check "src/**/*.ts" "test/**/*.ts"
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build y contrato OpenAPI al día
+        run: |
+          npm run openapi:exportar
+          git diff --exit-code openapi.json || {
+            echo "::error file=openapi.json::openapi.json no coincide con el código. Corré 'npm run openapi:exportar' y commiteá el resultado."
+            exit 1
+          }
+
+  e2e:
+    name: e2e (PostgreSQL y Redis con Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e
