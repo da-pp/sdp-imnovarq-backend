@@ -14,6 +14,7 @@ import type { Usuario } from '../../generated/prisma/client.js';
 import type { MetodoDosFa } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
+import { IntentosService } from './intentos.service.js';
 import { DOSFA_OBLIGATORIO } from './politicas.js';
 import { Cifrador } from './cifrado.js';
 import { codigoNumerico, sha256 } from './hash.js';
@@ -30,6 +31,7 @@ export class DosfaService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokensService,
     private readonly auditoria: AuditoriaService,
+    private readonly intentos: IntentosService,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
     config: ConfigService,
@@ -76,11 +78,24 @@ export class DosfaService {
   async verificar(desafio: string, codigo: string, contexto: ContextoPeticion) {
     const payload = await this.tokens.leerDesafio(desafio);
     const usuario = await this.usuarioDelDesafio(desafio);
+    // T043: desafío agotado o cuenta bloqueada por intentos → ni se mira el código.
+    if (await this.intentos.desafioAgotado(desafio))
+      throw new ErrorNegocio('CODIGO_INVALIDO');
+    const bloqueadaHasta = await this.intentos.bloqueadoHasta(usuario.email);
+    if (bloqueadaHasta) {
+      throw new ErrorNegocio(
+        'CUENTA_BLOQUEADA',
+        'Demasiados intentos. Probá de nuevo más tarde.',
+        { bloqueadaHasta: bloqueadaHasta.toISOString() },
+      );
+    }
     const metodo = await this.comprobarCodigo(usuario, codigo);
     if (!metodo) {
+      await this.intentos.registrarFalloDeCodigo(desafio, usuario.email);
       await this.auditarFallido(usuario.id, 'INGRESO', contexto);
       throw new ErrorNegocio('CODIGO_INVALIDO');
     }
+    await this.intentos.limpiar(usuario.email);
     const actualizado = usuario.dosfaMetodo
       ? usuario
       : await this.activar(usuario, metodo, contexto);

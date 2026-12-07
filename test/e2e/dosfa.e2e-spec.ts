@@ -254,4 +254,66 @@ describe('Doble factor (RF-4)', () => {
       );
     });
   });
+
+  // T043 · R4: tope de códigos fallidos por desafío y bloqueo por usuario.
+  describe('tope de intentos del código (T043)', () => {
+    const verificar = (desafio: string, codigo: string) =>
+      ctx.http().post('/api/v1/auth/2fa/verificar').send({ desafio, codigo });
+
+    async function desafioDe(email: string): Promise<string> {
+      const res = await login(email);
+      esProblema(res, 401, 'DOSFA_REQUERIDO');
+      return res.body.desafio;
+    }
+
+    const codigoDe = (email: string) =>
+      String(ctx.dobles.notificador.ultimo(email, 'CODIGO_DOSFA').datos.codigo);
+
+    it('con 4 fallos todavía acepta el código correcto', async () => {
+      const u = await crearUsuario(ctx, {
+        perfil: 'DISENADOR',
+        dosfaEmail: true,
+      });
+      const desafio = await desafioDe(u.email);
+      for (let i = 0; i < 4; i++)
+        esProblema(await verificar(desafio, '000000'), 401, 'CODIGO_INVALIDO');
+      await verificar(desafio, codigoDe(u.email)).expect(200);
+    });
+
+    it('a los 5 fallos el desafío se invalida, aunque después llegue el código correcto', async () => {
+      const u = await crearUsuario(ctx, {
+        perfil: 'DISENADOR',
+        dosfaEmail: true,
+      });
+      const desafio = await desafioDe(u.email);
+      for (let i = 0; i < 5; i++)
+        esProblema(await verificar(desafio, '000000'), 401, 'CODIGO_INVALIDO');
+      esProblema(
+        await verificar(desafio, codigoDe(u.email)),
+        401,
+        'CODIGO_INVALIDO',
+      );
+    });
+
+    it('5 fallos de código en 15 minutos bloquean la cuenta 15 minutos, como CA-3.2', async () => {
+      const u = await crearUsuario(ctx, {
+        perfil: 'DISENADOR',
+        dosfaEmail: true,
+      });
+      // repartidos en varios desafíos: el tope por desafío no alcanza
+      for (let i = 0; i < 5; i++) {
+        const desafio = await desafioDe(u.email);
+        esProblema(await verificar(desafio, '000000'), 401, 'CODIGO_INVALIDO');
+      }
+      esProblema(await login(u.email), 423, 'CUENTA_BLOQUEADA');
+
+      ctx.dobles.reloj.avanzar(16 * MINUTO);
+      try {
+        const desafio = await desafioDe(u.email);
+        await verificar(desafio, codigoDe(u.email)).expect(200);
+      } finally {
+        ctx.dobles.reloj.avanzar(-16 * MINUTO);
+      }
+    });
+  });
 });

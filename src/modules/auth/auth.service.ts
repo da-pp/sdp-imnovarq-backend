@@ -71,8 +71,15 @@ export class AuthService {
       });
       throw new ErrorNegocio('CREDENCIALES_INVALIDAS');
     }
+    // Se limpia recién con el ingreso completo: si falta el 2FA, sus fallos
+    // siguen sumando al mismo bloqueo (T043); DosfaService limpia al verificar.
+    const sesion = await this.continuarIngreso(
+      usuario,
+      contexto,
+      datos.tokenPresupuesto,
+    );
     await this.intentos.limpiar(email);
-    return this.continuarIngreso(usuario, contexto, datos.tokenPresupuesto);
+    return sesion;
   }
 
   /** CA-3.5: login con Google para clientes y contactos. */
