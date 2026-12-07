@@ -7,6 +7,7 @@ import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../common/puertos.js';
 import { tipar } from '../../config/configuracion.module.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
+import { expirarSolicitudesDe } from '../soporte/expiracion.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import type { UsuarioActual } from './sesion-actual.js';
 import type { PayloadAcceso, PayloadSoporte } from './tokens.service.js';
@@ -90,19 +91,22 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         throw new ErrorNegocio('NO_AUTENTICADO');
       }
       if (solicitud.usuario.estado !== 'ACTIVA' || actor?.estado !== 'ACTIVA') {
-        // T057: expiración anticipada (estados.md), con fin = ahora y auditada.
-        await this.expirarAntes(
-          solicitud.id,
-          payload.actor,
-          solicitud.usuarioId,
-          solicitud.usuario.estado !== 'ACTIVA'
-            ? 'USUARIO_INACTIVO'
-            : 'SIS_INACTIVO',
-          ahora,
-          {
-            ip: req.ip ?? null,
-            userAgent: req.get('user-agent') ?? null,
-          },
+        // T057: red de seguridad por si la cuenta cambió de estado por otra
+        // vía; lo normal es que T059 ya la haya cerrado al bloquear o dar de baja.
+        await this.prisma.$transaction((tx) =>
+          expirarSolicitudesDe(tx, this.auditoria, {
+            cuentaId:
+              solicitud.usuario.estado !== 'ACTIVA'
+                ? solicitud.usuarioId
+                : payload.actor,
+            autorId: payload.actor,
+            ahora,
+            contexto: {
+              ip: req.ip ?? null,
+              userAgent: req.get('user-agent') ?? null,
+            },
+            solicitudId: solicitud.id,
+          }),
         );
         throw new ErrorNegocio('NO_AUTENTICADO');
       }
@@ -137,34 +141,5 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     throw new ErrorNegocio('NO_AUTENTICADO');
-  }
-
-  /** Aceptada → Expirada anticipada: una sola vez aunque lleguen requests en paralelo. */
-  private async expirarAntes(
-    solicitudId: string,
-    actorId: string,
-    usuarioObservado: string,
-    motivo: 'USUARIO_INACTIVO' | 'SIS_INACTIVO',
-    ahora: Date,
-    contexto: { ip: string | null; userAgent: string | null },
-  ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.solicitudSoporte.updateMany({
-        where: { id: solicitudId, estado: 'ACEPTADA' },
-        data: { estado: 'EXPIRADA', fin: ahora },
-      });
-      if (count !== 1) return;
-      await this.auditoria.registrar(
-        {
-          accion: 'SOPORTE_EXPIRADA',
-          usuarioId: actorId,
-          contexto,
-          entidad: 'solicitud_soporte',
-          entidadId: solicitudId,
-          detalle: { motivo, usuarioObservado },
-        },
-        tx,
-      );
-    });
   }
 }

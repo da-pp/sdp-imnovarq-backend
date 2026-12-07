@@ -10,6 +10,8 @@ import {
   type LegajosPort,
   NOTIFICADOR,
   type NotificadorPort,
+  RELOJ,
+  type RelojPort,
   TAREAS_ABIERTAS,
   type TareasAbiertasPort,
 } from '../../common/puertos.js';
@@ -23,6 +25,7 @@ import {
 import { DosfaService } from '../auth/dosfa.service.js';
 import { RecuperacionService } from '../auth/recuperacion.service.js';
 import { TokensService } from '../auth/tokens.service.js';
+import { expirarSolicitudesDe } from '../soporte/expiracion.js';
 import { usuarioPublico } from './usuario-publico.js';
 
 export type AccionEstado = 'bloquear' | 'desbloquear' | 'baja';
@@ -68,6 +71,7 @@ export class UsuariosService {
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     @Inject(LEGAJOS) private readonly legajos: LegajosPort,
     @Inject(TAREAS_ABIERTAS) private readonly tareas: TareasAbiertasPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
   async listar(q: {
@@ -194,6 +198,14 @@ export class UsuariosService {
           },
           tx,
         );
+        // T059: una cuenta que deja de estar activa cierra su modo soporte.
+        if (t.hacia !== 'ACTIVA')
+          await expirarSolicitudesDe(tx, this.auditoria, {
+            cuentaId: id,
+            autorId: porId,
+            ahora: this.reloj.ahora(),
+            contexto,
+          });
         return u;
       })
       .catch(siOtraArquitectaActiva);
@@ -279,6 +291,13 @@ export class UsuariosService {
           },
           tx,
         );
+        // T059: la saliente deja de estar activa.
+        await expirarSolicitudesDe(tx, this.auditoria, {
+          cuentaId: actual.id,
+          autorId: porId,
+          ahora: this.reloj.ahora(),
+          contexto,
+        });
         return [a, n] as const;
       })
       .catch(siOtraArquitectaActiva);

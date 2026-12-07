@@ -208,4 +208,33 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
       }),
     ).toBe(1);
   });
+
+  // T059: si la Arquitecta saliente estaba siendo observada en modo soporte,
+  // la transferencia cierra esa solicitud.
+  it('cierra el modo soporte sobre la Arquitecta saliente', async () => {
+    const actual = await arquitecta(ctx);
+    const ahora = ctx.dobles.reloj.ahora();
+    const sol = await ctx.prisma.solicitudSoporte.create({
+      data: {
+        solicitanteId: sis.usuarioId,
+        usuarioId: actual.id,
+        motivo: 'Revisar su firma',
+        estado: 'ACEPTADA',
+        inicio: ahora,
+        fin: new Date(ahora.getTime() + 60 * 60_000),
+      },
+    });
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    await transferir({ nuevaId: nueva.id, saliente: 'BAJA' }).expect(200);
+
+    const despues = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+      where: { id: sol.id },
+    });
+    expect(despues.estado).toBe('EXPIRADA');
+    expect(
+      await ctx.prisma.registroAuditoria.count({
+        where: { accion: 'SOPORTE_EXPIRADA', entidadId: sol.id },
+      }),
+    ).toBe(1);
+  });
 });

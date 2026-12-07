@@ -316,4 +316,67 @@ describe('Modo soporte (RF-11)', () => {
       await expiradaAntes(creada.body.id as string, 'SIS_INACTIVO');
     });
   });
+
+  // T059 · N13: la solicitud se cierra en la misma operación que bloquea o da
+  // de baja, sin esperar a que el Sis vuelva a usar el token.
+  describe('cierre del modo soporte al cambiar el estado de una cuenta (T059)', () => {
+    const accion = (s: Sesion, id: string, que: 'bloquear' | 'baja') =>
+      ctx.http().post(`/api/v1/usuarios/${id}/${que}`).set(s.auth);
+
+    it('bloquear al usuario observado cierra la solicitud en el acto, una sola vez', async () => {
+      const { u, id, soporte } = await accesoAceptado();
+      await accion(sis, u.id, 'bloquear').expect(200);
+
+      await expiradaAntes(id, 'USUARIO_INACTIVO');
+      const registro = await ctx.prisma.registroAuditoria.findFirstOrThrow({
+        where: { accion: 'SOPORTE_EXPIRADA', entidadId: id },
+      });
+      expect(registro.usuarioId).toBe(sis.usuarioId);
+      expect(registro.detalle).toMatchObject({
+        usuarioObservado: u.id,
+        solicitante: sis.usuarioId,
+      });
+
+      // El token ya no vale y no se vuelve a auditar el cierre.
+      for (let i = 0; i < 2; i++)
+        esProblema(
+          await ctx.http().get('/api/v1/yo').set(soporte),
+          401,
+          'NO_AUTENTICADO',
+        );
+      await expiradaAntes(id, 'USUARIO_INACTIVO');
+    });
+
+    it('dar de baja al Sis solicitante cierra sus solicitudes aceptadas', async () => {
+      const propio = await sesionComo(ctx, 'SISTEMA');
+      const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+      const usuario = await iniciarSesion(ctx, u.email);
+      const creada = await ctx
+        .http()
+        .post('/api/v1/soporte/solicitudes')
+        .set(propio.auth)
+        .send({ usuarioId: u.id, motivo: 'Revisar su perfil' })
+        .expect(201);
+      await responder(creada.body.id, usuario, 'aceptar').expect(200);
+
+      await accion(sis, propio.usuarioId, 'baja').expect(200);
+      await expiradaAntes(creada.body.id as string, 'SIS_INACTIVO');
+    });
+
+    it('una solicitud pendiente o ajena a la cuenta no cambia', async () => {
+      const pendiente = await solicitud();
+      const otra = await accesoAceptado();
+      const tercero = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+      await accion(sis, tercero.id, 'bloquear').expect(200);
+      await accion(sis, pendiente.u.id, 'bloquear').expect(200);
+
+      const [p, o] = await Promise.all(
+        [pendiente.id, otra.id].map((id) =>
+          ctx.prisma.solicitudSoporte.findUniqueOrThrow({ where: { id } }),
+        ),
+      );
+      expect(p.estado).toBe('PENDIENTE');
+      expect(o.estado).toBe('ACEPTADA');
+    });
+  });
 });
