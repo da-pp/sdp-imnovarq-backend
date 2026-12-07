@@ -10,3 +10,4 @@ coverage/
 
 /generated/prisma
 src/generated/
+.almacenamiento/

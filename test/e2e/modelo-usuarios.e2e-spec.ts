@@ -73,20 +73,31 @@ describe('Modelo de usuarios (spec 001)', () => {
     await expect(usuario({ googleSub: 'google-123' })).rejects.toThrow();
   });
 
+  // La base es compartida: otros e2e dejan una Arquitecta activa.
+  async function arquitectaActiva() {
+    return (
+      (await prisma.usuario.findFirst({
+        where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
+      })) ?? (await usuario({ perfil: 'ARQUITECTA', estado: 'ACTIVA' }))
+    );
+  }
+
   it('solo puede haber una Arquitecta activa (CA-6.4, regla 2)', async () => {
-    await usuario({ perfil: 'ARQUITECTA', estado: 'ACTIVA' });
+    await arquitectaActiva();
     await expect(
       usuario({ perfil: 'ARQUITECTA', estado: 'ACTIVA' }),
     ).rejects.toThrow();
   });
 
   it('una Arquitecta dada de baja o invitada no cuenta como activa', async () => {
-    await usuario({ perfil: 'ARQUITECTA', estado: 'ACTIVA' });
+    await arquitectaActiva();
     await usuario({ perfil: 'ARQUITECTA', estado: 'BAJA' });
     await usuario({ perfil: 'ARQUITECTA', estado: 'INVITADA' });
     expect(
-      await prisma.usuario.count({ where: { perfil: 'ARQUITECTA' } }),
-    ).toBe(3);
+      await prisma.usuario.count({
+        where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
+      }),
+    ).toBe(1);
   });
 
   it('guarda sesiones, códigos, historial, contactos y solicitudes de soporte', async () => {

@@ -1,8 +1,33 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfiguracionModule } from './config/configuracion.module.js';
+import { InfraestructuraModule } from './infraestructura/infraestructura.module.js';
+import { AuditoriaModule } from './modules/auditoria/auditoria.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { AutenticacionGuard } from './modules/auth/autenticacion.guard.js';
+import { NotificacionesBasicasModule } from './modules/notificaciones-basicas/notificaciones-basicas.module.js';
+import { PermisosGuard } from './modules/permisos/permisos.guard.js';
+import { PermisosModule } from './modules/permisos/permisos.module.js';
 import { SaludModule } from './modules/salud/salud.module.js';
+import { SoporteModule } from './modules/soporte/soporte.module.js';
+import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
 
 @Module({
-  imports: [ConfiguracionModule, SaludModule],
+  imports: [
+    ConfiguracionModule,
+    InfraestructuraModule,
+    NotificacionesBasicasModule,
+    AuditoriaModule,
+    PermisosModule,
+    AuthModule,
+    UsuariosModule,
+    SoporteModule,
+    SaludModule,
+  ],
+  // Orden: primero la sesión (401), después el permiso de la matriz (403).
+  providers: [
+    { provide: APP_GUARD, useExisting: AutenticacionGuard },
+    { provide: APP_GUARD, useExisting: PermisosGuard },
+  ],
 })
 export class AppModule {}

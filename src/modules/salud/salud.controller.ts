@@ -1,7 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Publico } from '../auth/sesion-actual.js';
 
 @ApiTags('salud')
+@Publico()
 @Controller('salud')
 export class SaludController {
   @Get()

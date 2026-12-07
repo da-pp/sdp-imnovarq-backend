@@ -1,0 +1,53 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client.js';
+import type { ContextoPeticion } from '../../common/contexto.js';
+import { PrismaService } from '../../infraestructura/prisma.service.js';
+
+/** Acciones registradas (plan §6.1). */
+export type AccionAuditoria =
+  | 'LOGIN'
+  | 'LOGIN_FALLIDO'
+  | 'LOGOUT'
+  | 'DOSFA_CONFIGURADO'
+  | 'DOSFA_RESETEADO'
+  | 'USUARIO_ALTA'
+  | 'USUARIO_BLOQUEO'
+  | 'USUARIO_DESBLOQUEO'
+  | 'USUARIO_BAJA'
+  | 'PERMISO_CAMBIADO'
+  | 'SOPORTE_ACCESO';
+
+export type Registro = {
+  accion: AccionAuditoria;
+  usuarioId?: string | null;
+  contexto?: ContextoPeticion;
+  entidad?: string;
+  entidadId?: string;
+  obraId?: string;
+  detalle?: Prisma.InputJsonValue;
+};
+
+type Cliente =
+  Pick<PrismaService, 'registroAuditoria'> | Prisma.TransactionClient;
+
+/** Escritura append-only en registro_auditoria (RF-10). */
+@Injectable()
+export class AuditoriaService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Registra una acción; dentro de una transacción, pasarla como `tx`. */
+  async registrar(r: Registro, tx: Cliente = this.prisma): Promise<void> {
+    await tx.registroAuditoria.create({
+      data: {
+        accion: r.accion,
+        usuarioId: r.usuarioId ?? null,
+        ip: r.contexto?.ip ?? null,
+        userAgent: r.contexto?.userAgent ?? null,
+        entidad: r.entidad,
+        entidadId: r.entidadId,
+        obraId: r.obraId,
+        detalle: r.detalle,
+      },
+    });
+  }
+}

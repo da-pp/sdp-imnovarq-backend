@@ -29,7 +29,17 @@ describe('OpenAPI (e2e)', () => {
     // Rutas relativas al servidor /api/v1, como en docs/plan-tecnico/api.md;
     // el cliente de la web usa /api/v1 como base.
     expect(res.body.servers).toEqual([{ url: '/api/v1' }]);
-    expect(Object.keys(res.body.paths)).toEqual(['/salud']);
+    expect(Object.keys(res.body.paths)).toEqual(
+      expect.arrayContaining([
+        '/salud',
+        '/auth/login',
+        '/usuarios',
+        '/yo',
+        '/permisos',
+        '/auditoria',
+        '/soporte/solicitudes',
+      ]),
+    );
     expect(res.body.components.securitySchemes.bearer).toMatchObject({
       type: 'http',
       scheme: 'bearer',

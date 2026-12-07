@@ -1,0 +1,128 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
+import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
+import { Requiere } from '../permisos/requiere.js';
+import { UsuariosService } from './usuarios.service.js';
+
+const PERFILES_INTERNOS = [
+  'ARQUITECTA',
+  'ADMINISTRACION',
+  'DISENADOR',
+  'CONTRATISTA',
+] as const;
+
+const alta = z.object({
+  nombre: z.string().trim().min(1).max(100),
+  apellido: z.string().trim().min(1).max(100),
+  email: z.email().max(254),
+  // Clientes y contactos se crean desde el presupuesto; Sis se crea por semilla.
+  perfil: z.enum(PERFILES_INTERNOS),
+});
+
+const listado = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.uuid().optional(),
+  perfil: z
+    .enum([
+      'ARQUITECTA',
+      'DISENADOR',
+      'CLIENTE',
+      'CONTACTO',
+      'ADMINISTRACION',
+      'CONTRATISTA',
+      'SISTEMA',
+    ])
+    .optional(),
+  estado: z.enum(['INVITADA', 'ACTIVA', 'BLOQUEADA', 'BAJA']).optional(),
+});
+
+/** RF-1 y RF-6. Solo Sis edita cuentas (regla de negocio 1). */
+@ApiTags('usuarios')
+@Controller('usuarios')
+export class UsuariosController {
+  constructor(private readonly usuarios: UsuariosService) {}
+
+  @Get()
+  @Requiere('cuentas-usuario', 'LEER')
+  @ApiOperation({
+    summary: 'Lista las cuentas, de la más nueva a la más vieja',
+  })
+  listar(@Query({ schema: listado }) q: z.infer<typeof listado>) {
+    return this.usuarios.listar(q);
+  }
+
+  @Post()
+  @Requiere('cuentas-usuario', 'EDITAR')
+  @ApiOperation({
+    summary: 'Da de alta una cuenta interna en estado Invitada (RF-1)',
+  })
+  crear(
+    @Body({ schema: alta }) datos: z.infer<typeof alta>,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.usuarios.alta(datos, actor(u), contexto);
+  }
+
+  @Post(':id/bloquear')
+  @HttpCode(200)
+  @Requiere('cuentas-usuario', 'EDITAR')
+  @ApiOperation({ summary: 'Bloquea la cuenta y cierra sus sesiones (CA-6.1)' })
+  bloquear(
+    @Param('id') id: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() c: ContextoPeticion,
+  ) {
+    return this.usuarios.cambiarEstado(id, 'bloquear', actor(u), c);
+  }
+
+  @Post(':id/desbloquear')
+  @HttpCode(200)
+  @Requiere('cuentas-usuario', 'EDITAR')
+  @ApiOperation({ summary: 'Desbloquea la cuenta (CA-6.1)' })
+  desbloquear(
+    @Param('id') id: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() c: ContextoPeticion,
+  ) {
+    return this.usuarios.cambiarEstado(id, 'desbloquear', actor(u), c);
+  }
+
+  @Post(':id/baja')
+  @HttpCode(200)
+  @Requiere('cuentas-usuario', 'EDITAR')
+  @ApiOperation({
+    summary: 'Baja lógica: conserva el registro (CA-6.2, CA-6.3, CA-6.4)',
+  })
+  baja(
+    @Param('id') id: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() c: ContextoPeticion,
+  ) {
+    return this.usuarios.cambiarEstado(id, 'baja', actor(u), c);
+  }
+
+  @Post(':id/resetear-2fa')
+  @HttpCode(200)
+  @Requiere('cuentas-usuario', 'EDITAR')
+  @ApiOperation({
+    summary: 'Resetea el 2FA del usuario y le avisa por email (CA-4.3)',
+  })
+  resetearDosfa(
+    @Param('id') id: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() c: ContextoPeticion,
+  ) {
+    return this.usuarios.resetearDosfa(id, actor(u), c);
+  }
+}

@@ -1,6 +1,1184 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/auditoria": {
+      "get": {
+        "operationId": "AuditoriaController_listar",
+        "parameters": [
+          {
+            "name": "usuarioId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "accion",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "entidad",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "entidadId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "obraId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "desde",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "hasta",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Registros de auditoría con filtros, de lo más nuevo a lo más viejo (CA-10.2)",
+        "tags": [
+          "auditoria"
+        ]
+      }
+    },
+    "/permisos": {
+      "get": {
+        "operationId": "PermisosController_matriz",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Matriz vigente, con las restricciones duras marcadas como no editables",
+        "tags": [
+          "permisos"
+        ]
+      },
+      "put": {
+        "operationId": "PermisosController_cambiar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "minItems": 1,
+                "maxItems": 1000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "perfil": {
+                      "type": "string",
+                      "enum": [
+                        "ARQUITECTA",
+                        "DISENADOR",
+                        "CLIENTE",
+                        "CONTACTO",
+                        "ADMINISTRACION",
+                        "CONTRATISTA",
+                        "SISTEMA"
+                      ]
+                    },
+                    "recurso": {
+                      "type": "string",
+                      "enum": [
+                        "cuentas-usuario",
+                        "contactos-adicionales",
+                        "legajos",
+                        "calificacion-contratistas",
+                        "credencial-qr",
+                        "clientes-citas-relevamiento",
+                        "catalogo-trabajos-plantillas",
+                        "presupuesto-costos",
+                        "presupuesto-cliente",
+                        "presupuesto-sin-precios",
+                        "plan-cuotas",
+                        "comprobantes-recibos",
+                        "obra-ficha-tecnica",
+                        "checklist-cliente",
+                        "cronograma-gantt",
+                        "cronograma-etapas-hitos",
+                        "tareas",
+                        "evidencias",
+                        "diseno",
+                        "pedidos-material",
+                        "entregas",
+                        "pagos-contratistas",
+                        "caja-chica",
+                        "gastos-cliente",
+                        "catalogo-estudio-ventas",
+                        "encargos-terceros",
+                        "adicionales",
+                        "incidencias-internas",
+                        "reclamos-cliente",
+                        "acta-entrega-garantia",
+                        "reportes",
+                        "dashboard-global",
+                        "auditoria",
+                        "configuracion",
+                        "chat-cliente-contratista"
+                      ]
+                    },
+                    "accion": {
+                      "type": "string",
+                      "enum": [
+                        "LEER",
+                        "EDITAR",
+                        "APROBAR"
+                      ]
+                    },
+                    "permitido": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "perfil",
+                    "recurso",
+                    "accion",
+                    "permitido"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aplica un lote de cambios de forma atómica (CA-9.1, CA-9.2)",
+        "tags": [
+          "permisos"
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "tokenPresupuesto": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Login con email y contraseña (RF-3)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/google": {
+      "post": {
+        "operationId": "AuthController_google",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idToken": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tokenPresupuesto": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "idToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Login con Google para clientes y contactos (CA-3.5)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Renueva la sesión rotando el refresh token (CA-3.4)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Cierra la sesión del refresh token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/2fa/configurar": {
+      "post": {
+        "operationId": "AuthController_configurar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "desafio": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "metodo": {
+                    "type": "string",
+                    "enum": [
+                      "TOTP",
+                      "EMAIL"
+                    ]
+                  }
+                },
+                "required": [
+                  "desafio",
+                  "metodo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Primer ingreso: elige el método de 2FA (CA-4.1)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/2fa/verificar": {
+      "post": {
+        "operationId": "AuthController_verificar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "desafio": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "codigo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10
+                  }
+                },
+                "required": [
+                  "desafio",
+                  "codigo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Verifica el código del segundo factor y emite la sesión",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/activar": {
+      "post": {
+        "operationId": "AuthController_activar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Activa una invitación eligiendo la contraseña (CA-1.1)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/recuperar": {
+      "post": {
+        "operationId": "AuthController_recuperar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "summary": "Pide el link de recuperación; responde igual exista o no la cuenta (CA-5.1)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/restablecer": {
+      "post": {
+        "operationId": "AuthController_restablecer",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Elige una contraseña nueva con el link y cierra las demás sesiones (CA-5.2)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/usuarios": {
+      "get": {
+        "operationId": "UsuariosController_listar",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "perfil",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ARQUITECTA",
+                "DISENADOR",
+                "CLIENTE",
+                "CONTACTO",
+                "ADMINISTRACION",
+                "CONTRATISTA",
+                "SISTEMA"
+              ]
+            }
+          },
+          {
+            "name": "estado",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INVITADA",
+                "ACTIVA",
+                "BLOQUEADA",
+                "BAJA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Lista las cuentas, de la más nueva a la más vieja",
+        "tags": [
+          "usuarios"
+        ]
+      },
+      "post": {
+        "operationId": "UsuariosController_crear",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "apellido": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "perfil": {
+                    "type": "string",
+                    "enum": [
+                      "ARQUITECTA",
+                      "ADMINISTRACION",
+                      "DISENADOR",
+                      "CONTRATISTA"
+                    ]
+                  }
+                },
+                "required": [
+                  "nombre",
+                  "apellido",
+                  "email",
+                  "perfil"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Da de alta una cuenta interna en estado Invitada (RF-1)",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/bloquear": {
+      "post": {
+        "operationId": "UsuariosController_bloquear",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Bloquea la cuenta y cierra sus sesiones (CA-6.1)",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/desbloquear": {
+      "post": {
+        "operationId": "UsuariosController_desbloquear",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Desbloquea la cuenta (CA-6.1)",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/baja": {
+      "post": {
+        "operationId": "UsuariosController_baja",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Baja lógica: conserva el registro (CA-6.2, CA-6.3, CA-6.4)",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/usuarios/{id}/resetear-2fa": {
+      "post": {
+        "operationId": "UsuariosController_resetearDosfa",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Resetea el 2FA del usuario y le avisa por email (CA-4.3)",
+        "tags": [
+          "usuarios"
+        ]
+      }
+    },
+    "/yo": {
+      "get": {
+        "operationId": "YoController_obtener",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Datos propios, sin secretos",
+        "tags": [
+          "yo"
+        ]
+      },
+      "patch": {
+        "operationId": "YoController_editar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Edita los datos permitidos para el perfil (CA-7.1, CA-7.2)",
+        "tags": [
+          "yo"
+        ]
+      }
+    },
+    "/yo/firma": {
+      "put": {
+        "operationId": "YoController_subirFirma",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma digitalizada de la Arquitecta, PNG o JPG (CA-7.3)",
+        "tags": [
+          "yo"
+        ]
+      }
+    },
+    "/yo/notificaciones": {
+      "get": {
+        "operationId": "YoController_notificaciones",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Preferencias de notificación, con las obligatorias marcadas (CA-7.4)",
+        "tags": [
+          "yo"
+        ]
+      },
+      "put": {
+        "operationId": "YoController_guardarNotificaciones",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "minItems": 1,
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "PAGOS",
+                        "INCIDENCIAS_CRITICAS",
+                        "TAREAS_ASIGNADAS",
+                        "CAMBIOS_PERMISOS",
+                        "MENSAJES",
+                        "AVANCES_OBRA",
+                        "APROBACIONES",
+                        "RECORDATORIOS"
+                      ]
+                    },
+                    "email": {
+                      "type": "boolean"
+                    },
+                    "push": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "email",
+                    "push"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Guarda preferencias; las obligatorias no se desactivan (CA-7.4)",
+        "tags": [
+          "yo"
+        ]
+      }
+    },
+    "/yo/2fa": {
+      "post": {
+        "operationId": "YoController_activarDosfa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metodo": {
+                    "type": "string",
+                    "enum": [
+                      "TOTP",
+                      "EMAIL"
+                    ]
+                  },
+                  "codigo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10
+                  }
+                },
+                "required": [
+                  "metodo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Activa el 2FA; TOTP se confirma con un código de la app (CA-4.2)",
+        "tags": [
+          "yo"
+        ]
+      },
+      "delete": {
+        "operationId": "YoController_desactivarDosfa",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Desactiva el 2FA (no para perfiles con 2FA obligatorio)",
+        "tags": [
+          "yo"
+        ]
+      }
+    },
+    "/yo/vincular-google": {
+      "post": {
+        "operationId": "YoController_vincularGoogle",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idToken": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "idToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Vincula una cuenta de Google (CA-3.6)",
+        "tags": [
+          "yo"
+        ]
+      },
+      "delete": {
+        "operationId": "YoController_desvincularGoogle",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Desvincula Google si queda otro método de ingreso (CA-3.6)",
+        "tags": [
+          "yo"
+        ]
+      }
+    },
+    "/auth/registro-cliente": {
+      "post": {
+        "operationId": "CuentaClienteController_registrar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tokenPresupuesto": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "apellido": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "telefono": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 30
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  },
+                  "datosFiscales": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "tokenPresupuesto",
+                  "nombre",
+                  "apellido",
+                  "email",
+                  "telefono",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Crea la cuenta del cliente vinculada al presupuesto y abre la sesión (CA-2.1)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/soporte/solicitudes": {
+      "post": {
+        "operationId": "SoporteController_solicitar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "usuarioId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "usuarioId",
+                  "motivo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Sis pide acceso de soporte con un motivo (CA-11.1)",
+        "tags": [
+          "soporte"
+        ]
+      }
+    },
+    "/soporte/solicitudes/{id}/aceptar": {
+      "post": {
+        "operationId": "SoporteController_aceptar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "El usuario acepta: da 60 minutos de acceso de solo lectura",
+        "tags": [
+          "soporte"
+        ]
+      }
+    },
+    "/soporte/solicitudes/{id}/rechazar": {
+      "post": {
+        "operationId": "SoporteController_rechazar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "El usuario rechaza la solicitud",
+        "tags": [
+          "soporte"
+        ]
+      }
+    },
+    "/soporte/solicitudes/{id}/token": {
+      "post": {
+        "operationId": "SoporteController_token",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Token de solo lectura de una solicitud aceptada y vigente (CA-11.2)",
+        "tags": [
+          "soporte"
+        ]
+      }
+    },
     "/salud": {
       "get": {
         "operationId": "SaludController_verificar",
@@ -66,7 +1244,22 @@
           "NO_ENCONTRADO",
           "CONFLICTO",
           "DEMASIADOS_INTENTOS",
-          "ERROR_INTERNO"
+          "ERROR_INTERNO",
+          "CREDENCIALES_INVALIDAS",
+          "DOSFA_REQUERIDO",
+          "CODIGO_INVALIDO",
+          "CUENTA_INHABILITADA",
+          "SOPORTE_SOLO_LECTURA",
+          "CUENTA_BLOQUEADA",
+          "TOKEN_INVALIDO",
+          "EMAIL_DUPLICADO",
+          "CUENTA_EXISTENTE",
+          "ULTIMA_ARQUITECTA",
+          "CONTRATISTA_CON_TAREAS",
+          "TRANSICION_INVALIDA",
+          "PERMISO_NO_EDITABLE",
+          "METODO_INGRESO_UNICO",
+          "NOTIFICACION_OBLIGATORIA"
         ]
       },
       "ErrorDeCampo": {

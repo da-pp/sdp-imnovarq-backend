@@ -105,6 +105,7 @@ model Usuario {
   solicitudesRecibidas SolicitudSoporte[]     @relation("soporte_usuario")
   solicitudesHechas    SolicitudSoporte[]     @relation("soporte_solicitante")
   registrosAuditoria   RegistroAuditoria[]
+  preferencias         PreferenciaNotificacion[]
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -236,4 +237,17 @@ model SolicitudSoporte {
 
   @@index([usuarioId, estado])
   @@map("solicitudes_soporte")
+}
+
+/// Preferencias de notificación por tipo (CA-7.4). Sin fila = valores por defecto (todo activo).
+model PreferenciaNotificacion {
+  usuarioId String  @map("usuario_id") @db.Uuid
+  tipo      String
+  email     Boolean
+  push      Boolean
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@id([usuarioId, tipo])
+  @@map("preferencias_notificacion")
 }

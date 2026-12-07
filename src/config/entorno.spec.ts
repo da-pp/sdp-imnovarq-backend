@@ -15,6 +15,7 @@ const produccion = {
   EMAIL_REMITENTE: 'Innovarq <no-responder@studioinnovarq.com>',
   GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com',
   WEB_URL: 'https://app.studioinnovarq.com',
+  CIFRADO_CLAVE: 'c'.repeat(32),
 };
 
 describe('validarEntorno', () => {
@@ -75,14 +76,17 @@ describe('validarEntorno', () => {
     expect(validarEntorno(produccion).NODE_ENV).toBe('production');
   });
 
-  it.each(['RESEND_API_KEY', 'EMAIL_REMITENTE', 'GOOGLE_CLIENT_ID', 'WEB_URL'])(
-    'en producción exige %s',
-    (clave) => {
-      const env: Record<string, string> = { ...produccion };
-      delete env[clave];
-      expect(() => validarEntorno(env)).toThrow(clave);
-    },
-  );
+  it.each([
+    'RESEND_API_KEY',
+    'EMAIL_REMITENTE',
+    'GOOGLE_CLIENT_ID',
+    'WEB_URL',
+    'CIFRADO_CLAVE',
+  ])('en producción exige %s', (clave) => {
+    const env: Record<string, string> = { ...produccion };
+    delete env[clave];
+    expect(() => validarEntorno(env)).toThrow(clave);
+  });
 
   it('no muestra valores secretos en el error', () => {
     try {

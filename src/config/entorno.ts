@@ -9,6 +9,7 @@ const OBLIGATORIAS_EN_PRODUCCION = [
   'EMAIL_REMITENTE',
   'GOOGLE_CLIENT_ID',
   'WEB_URL',
+  'CIFRADO_CLAVE',
 ] as const;
 
 const esquema = z
@@ -26,6 +27,11 @@ const esquema = z
     JWT_ACCESS_SECRET: texto.min(32, 'debe tener al menos 32 caracteres'),
     JWT_ACCESS_TTL_MIN: z.coerce.number().int().positive().default(15),
     JWT_REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(30),
+
+    // Clave para cifrar secretos en la base (TOTP). Fuera de producción se deriva de JWT_ACCESS_SECRET.
+    CIFRADO_CLAVE: texto
+      .min(32, 'debe tener al menos 32 caracteres')
+      .optional(),
 
     // Email transaccional con Resend (D-012).
     RESEND_API_KEY: opcional,

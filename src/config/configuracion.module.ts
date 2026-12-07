@@ -15,3 +15,7 @@ export type ConfigTipada = ConfigService<Entorno, true>;
   ],
 })
 export class ConfiguracionModule {}
+
+/** Vista tipada del ConfigService inyectado por clase. */
+export const tipar = (config: ConfigService): ConfigTipada =>
+  config as unknown as ConfigTipada;

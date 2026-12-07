@@ -19,3 +19,20 @@ export class ErrorNegocio extends HttpException {
     );
   }
 }
+
+/** Traduce el índice único parcial de Arquitecta activa (regla 2) a un 409. */
+export function siOtraArquitectaActiva(e: unknown): never {
+  const err = e as { code?: string; meta?: unknown; message?: string };
+  if (
+    err.code === 'P2002' &&
+    JSON.stringify(err.meta ?? err.message ?? '').includes(
+      'una_arquitecta_activa',
+    )
+  ) {
+    throw new ErrorNegocio(
+      'TRANSICION_INVALIDA',
+      'Ya hay una Arquitecta activa',
+    );
+  }
+  throw e;
+}
