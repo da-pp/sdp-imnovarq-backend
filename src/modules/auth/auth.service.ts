@@ -15,6 +15,7 @@ import {
   type VerificadorGooglePort,
 } from '../../common/puertos.js';
 import type { Usuario } from '../../generated/prisma/client.js';
+import { sha256 } from './hash.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import { hashContrasena, verificarContrasena } from './contrasenas.js';
@@ -74,7 +75,8 @@ export class AuthService {
         accion: 'LOGIN_FALLIDO',
         usuarioId: usuario?.id,
         contexto,
-        detalle: { email },
+        // T050: hash para correlacionar intentos; el email no queda a la vista (Constitución II).
+        detalle: { emailHash: sha256(email) },
       });
       throw new ErrorNegocio('CREDENCIALES_INVALIDAS');
     }

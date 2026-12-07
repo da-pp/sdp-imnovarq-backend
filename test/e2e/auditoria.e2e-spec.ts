@@ -1,5 +1,5 @@
 // T019 · RF-10: auditoría.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -69,11 +69,15 @@ describe('Auditoría (RF-10)', () => {
         .post('/api/v1/auth/login')
         .send({ email, password: 'clave-secreta-mala' });
 
+      // T050: se guarda un hash del email (para correlacionar), nunca el email.
+      const emailHash = createHash('sha256').update(email).digest('hex');
       const res = await consultar({ accion: 'LOGIN_FALLIDO' }).expect(200);
-      const registro: Registro = res.body.items.find((r: Registro) =>
-        JSON.stringify(r.detalle).includes(email),
+      const registro: Registro = res.body.items.find(
+        (r: Registro) =>
+          (r.detalle as { emailHash?: string } | null)?.emailHash === emailHash,
       );
       expect(registro).toBeDefined();
+      expect(JSON.stringify(res.body)).not.toContain(email);
       expect(JSON.stringify(registro)).not.toContain('clave-secreta-mala');
     });
 
