@@ -13,6 +13,14 @@ import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
 import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { Requiere } from '../permisos/requiere.js';
 import { UsuariosService } from './usuarios.service.js';
+import { protegerContacto } from '../../common/privacidad/enmascarar.js';
+import type { UsuarioPublico } from './usuario-publico.js';
+
+/** CA-1.5: lo que ve quien pide (Sis ve enmascarados a clientes y contactos). */
+const para =
+  (lector: UsuarioActual) =>
+  (u: UsuarioPublico): UsuarioPublico =>
+    protegerContacto(u, lector);
 import { Devuelve, Errores } from '../../common/openapi/documentar.js';
 import * as respuestas from './respuestas.js';
 
@@ -65,8 +73,12 @@ export class UsuariosController {
   @ApiOperation({
     summary: 'Lista las cuentas, de la más nueva a la más vieja',
   })
-  listar(@Query({ schema: listado }) q: z.infer<typeof listado>) {
-    return this.usuarios.listar(q);
+  async listar(
+    @Query({ schema: listado }) q: z.infer<typeof listado>,
+    @Actual() u: UsuarioActual,
+  ) {
+    const pagina = await this.usuarios.listar(q);
+    return { ...pagina, items: pagina.items.map(para(u)) };
   }
 
   @Post()
@@ -90,12 +102,14 @@ export class UsuariosController {
   @Devuelve(respuestas.usuario)
   @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA', 'ULTIMA_ARQUITECTA')
   @ApiOperation({ summary: 'Bloquea la cuenta y cierra sus sesiones (CA-6.1)' })
-  bloquear(
+  async bloquear(
     @Param('id') id: string,
     @Actual() u: UsuarioActual,
     @Contexto() c: ContextoPeticion,
   ) {
-    return this.usuarios.cambiarEstado(id, 'bloquear', actor(u), c);
+    return para(u)(
+      await this.usuarios.cambiarEstado(id, 'bloquear', actor(u), c),
+    );
   }
 
   @Post(':id/desbloquear')
@@ -104,12 +118,14 @@ export class UsuariosController {
   @Devuelve(respuestas.usuario)
   @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA')
   @ApiOperation({ summary: 'Desbloquea la cuenta (CA-6.1)' })
-  desbloquear(
+  async desbloquear(
     @Param('id') id: string,
     @Actual() u: UsuarioActual,
     @Contexto() c: ContextoPeticion,
   ) {
-    return this.usuarios.cambiarEstado(id, 'desbloquear', actor(u), c);
+    return para(u)(
+      await this.usuarios.cambiarEstado(id, 'desbloquear', actor(u), c),
+    );
   }
 
   @Post(':id/baja')
@@ -125,12 +141,12 @@ export class UsuariosController {
   @ApiOperation({
     summary: 'Baja lógica: conserva el registro (CA-6.2, CA-6.3, CA-6.4)',
   })
-  baja(
+  async baja(
     @Param('id') id: string,
     @Actual() u: UsuarioActual,
     @Contexto() c: ContextoPeticion,
   ) {
-    return this.usuarios.cambiarEstado(id, 'baja', actor(u), c);
+    return para(u)(await this.usuarios.cambiarEstado(id, 'baja', actor(u), c));
   }
 
   @Post('transferir-arquitecta')
@@ -163,11 +179,11 @@ export class UsuariosController {
   @ApiOperation({
     summary: 'Resetea el 2FA del usuario y le avisa por email (CA-4.3)',
   })
-  resetearDosfa(
+  async resetearDosfa(
     @Param('id') id: string,
     @Actual() u: UsuarioActual,
     @Contexto() c: ContextoPeticion,
   ) {
-    return this.usuarios.resetearDosfa(id, actor(u), c);
+    return para(u)(await this.usuarios.resetearDosfa(id, actor(u), c));
   }
 }

@@ -11,15 +11,18 @@ import type {
   SolicitudSoporte,
   Usuario,
 } from '../../generated/prisma/client.js';
+import type { Perfil } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
+import { protegerContacto } from '../../common/privacidad/enmascarar.js';
 import { TokensService } from '../auth/tokens.service.js';
 
 export const DURACION_SOPORTE_MS = 60 * 60_000; // CA-11.2
 
 const vista = (
   s: SolicitudSoporte & {
-    usuario?: Pick<Usuario, 'id' | 'nombre' | 'apellido' | 'email'>;
+    usuario?: Pick<Usuario, 'id' | 'nombre' | 'apellido' | 'email' | 'perfil'>;
   },
+  lector?: { id: string; perfil: Perfil },
 ) => ({
   id: s.id,
   usuarioId: s.usuarioId,
@@ -29,11 +32,26 @@ const vista = (
   inicio: s.inicio,
   fin: s.fin,
   createdAt: s.createdAt,
-  ...(s.usuario ? { usuario: s.usuario } : {}),
+  ...(s.usuario ? { usuario: usuarioDeSolicitud(s.usuario, lector) } : {}),
 });
 
+/** CA-1.5: Sis ve enmascarado el email de clientes y contactos; el destinatario, el suyo. */
+function usuarioDeSolicitud(
+  u: Pick<Usuario, 'id' | 'nombre' | 'apellido' | 'email' | 'perfil'>,
+  lector?: { id: string; perfil: Perfil },
+) {
+  const visible =
+    lector && lector.id !== u.id ? protegerContacto(u, lector) : u;
+  return {
+    id: visible.id,
+    nombre: visible.nombre,
+    apellido: visible.apellido,
+    email: visible.email,
+  };
+}
+
 const DATOS_USUARIO = {
-  select: { id: true, nombre: true, apellido: true, email: true },
+  select: { id: true, nombre: true, apellido: true, email: true, perfil: true },
 } as const;
 
 /** RF-11: acceso de soporte con consentimiento, solo lectura y 60 minutos. */
@@ -50,6 +68,7 @@ export class SoporteService {
   async listar(q: {
     verTodas: boolean;
     usuarioId: string;
+    lector: { id: string; perfil: Perfil };
     limit: number;
     cursor?: string;
   }) {
@@ -65,13 +84,20 @@ export class SoporteService {
     });
     const items = filas.slice(0, q.limit);
     return {
-      items: items.map(vista),
+      items: items.map((s) => vista(s, q.lector)),
       siguienteCursor:
         filas.length > q.limit ? items[items.length - 1].id : null,
     };
   }
 
-  async obtener(id: string, q: { verTodas: boolean; usuarioId: string }) {
+  async obtener(
+    id: string,
+    q: {
+      verTodas: boolean;
+      usuarioId: string;
+      lector: { id: string; perfil: Perfil };
+    },
+  ) {
     await this.expirarVencidas();
     const s = z.uuid().safeParse(id).success
       ? await this.prisma.solicitudSoporte.findUnique({
@@ -82,7 +108,7 @@ export class SoporteService {
     // Una solicitud ajena responde igual que una inexistente.
     if (!s || (!q.verTodas && s.usuarioId !== q.usuarioId))
       throw new ErrorNegocio('NO_ENCONTRADO');
-    return vista(s);
+    return vista(s, q.lector);
   }
 
   /** Las aceptadas cuyo plazo terminó pasan a Expirada (CA-11.2). */

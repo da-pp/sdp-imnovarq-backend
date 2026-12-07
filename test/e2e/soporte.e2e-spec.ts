@@ -163,7 +163,8 @@ describe('Modo soporte (RF-11)', () => {
         id,
         motivo: 'Motivo para listar',
         estado: 'PENDIENTE',
-        usuario: { id: u.id, email: u.email },
+        // CA-1.5 (T048): para Sis, el email del cliente viene enmascarado.
+        usuario: { id: u.id, email: `${u.email[0]}***@prueba.com` },
       });
     });
 

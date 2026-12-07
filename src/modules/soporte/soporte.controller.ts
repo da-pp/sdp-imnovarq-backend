@@ -39,7 +39,12 @@ export class SoporteController {
     const verTodas =
       !u.soporte &&
       (await this.permisos.permite(u.perfil, 'cuentas-usuario', 'EDITAR'));
-    return { verTodas, usuarioId: u.id };
+    // En modo soporte `u` es el usuario observado: no se enmascara lo suyo.
+    return {
+      verTodas,
+      usuarioId: u.id,
+      lector: { id: u.id, perfil: u.perfil },
+    };
   }
 
   @Get()

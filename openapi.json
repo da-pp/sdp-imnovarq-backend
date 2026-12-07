@@ -4304,8 +4304,7 @@
               },
               "email": {
                 "type": "string",
-                "format": "email",
-                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                "description": "Para Sis, el de clientes y contactos viene enmascarado (CA-1.5)"
               }
             },
             "required": [
@@ -4380,8 +4379,7 @@
           },
           "email": {
             "type": "string",
-            "format": "email",
-            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            "description": "Para Sis, el de clientes y contactos viene enmascarado (CA-1.5), por ejemplo j***@gmail.com"
           },
           "nombre": {
             "type": "string"
@@ -4391,6 +4389,7 @@
           },
           "telefono": {
             "nullable": true,
+            "description": "Para Sis, el de clientes y contactos viene enmascarado (***4521)",
             "type": "string"
           },
           "perfil": {

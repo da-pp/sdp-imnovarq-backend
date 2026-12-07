@@ -12,10 +12,19 @@ export const usuario = esquema(
   'Usuario',
   z.strictObject({
     id: z.uuid(),
-    email: z.email(),
+    email: z
+      .string()
+      .describe(
+        'Para Sis, el de clientes y contactos viene enmascarado (CA-1.5), por ejemplo j***@gmail.com',
+      ),
     nombre: z.string(),
     apellido: z.string(),
-    telefono: z.string().nullable(),
+    telefono: z
+      .string()
+      .nullable()
+      .describe(
+        'Para Sis, el de clientes y contactos viene enmascarado (***4521)',
+      ),
     perfil,
     estado: estadoUsuario,
     matricula: z.string().nullable(),

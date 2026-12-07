@@ -18,7 +18,11 @@ export const solicitudSoporte = esquema(
         id: z.uuid(),
         nombre: z.string(),
         apellido: z.string(),
-        email: z.email(),
+        email: z
+          .string()
+          .describe(
+            'Para Sis, el de clientes y contactos viene enmascarado (CA-1.5)',
+          ),
       })
       .optional()
       .describe('Destinatario de la solicitud'),
