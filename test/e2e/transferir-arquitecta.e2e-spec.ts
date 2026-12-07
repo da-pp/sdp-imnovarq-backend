@@ -83,6 +83,7 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
       anterior: anterior.id,
       nueva: nueva.id,
       saliente: 'BLOQUEADA',
+      estadoAnterior: 'ACTIVA',
       perfilAnteriorDeLaNueva: 'DISENADOR',
     });
 
@@ -164,5 +165,47 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
       400,
       'VALIDACION',
     );
+  });
+
+  // T053: 2FA de la nueva (CA-6.5) y transferencias simultáneas.
+  it('si la nueva ya tiene 2FA lo conserva: entra con su código, sin configurar', async () => {
+    const nueva = await crearUsuario(ctx, {
+      perfil: 'ADMINISTRACION',
+      dosfaEmail: true,
+    });
+    await transferir({ nuevaId: nueva.id, saliente: 'BAJA' }).expect(200);
+
+    const login = await ctx
+      .http()
+      .post('/api/v1/auth/login')
+      .send({ email: nueva.email, password: CLAVE });
+    esProblema(login, 401, 'DOSFA_REQUERIDO');
+    expect(login.body.configurar).toBeFalsy();
+    expect(login.body.metodo).toBe('EMAIL');
+  });
+
+  it('dos transferencias simultáneas: nunca un 500 y siempre una sola Arquitecta activa', async () => {
+    // Si el servidor las intercala, la segunda falla con TRANSICION_INVALIDA
+    // (actualización con condición de estado); si las atiende en serie, la
+    // segunda transfiere desde la recién nombrada. En los dos casos, una sola activa.
+    await arquitecta(ctx);
+    const [a, b] = await Promise.all([
+      crearUsuario(ctx, { perfil: 'DISENADOR' }),
+      crearUsuario(ctx, { perfil: 'DISENADOR' }),
+    ]);
+    const respuestas = await Promise.all([
+      transferir({ nuevaId: a.id, saliente: 'BLOQUEADA' }),
+      transferir({ nuevaId: b.id, saliente: 'BLOQUEADA' }),
+    ]);
+    for (const r of respuestas) {
+      expect([200, 409]).toContain(r.status);
+      if (r.status === 409) expect(r.body.codigo).toBe('TRANSICION_INVALIDA');
+    }
+    expect(respuestas.some((r) => r.status === 200)).toBe(true);
+    expect(
+      await ctx.prisma.usuario.count({
+        where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
+      }),
+    ).toBe(1);
   });
 });

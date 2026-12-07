@@ -236,13 +236,31 @@ export class UsuariosService {
     const [anterior, entrante] = await this.prisma
       .$transaction(async (tx) => {
         // Primero sale la actual: el índice único admite una sola activa.
-        const a = await tx.usuario.update({
-          where: { id: actual.id },
+        // T053: con condición de estado, por si otra operación cambió algo
+        // entre la lectura y la transacción (otra transferencia, un bloqueo).
+        const sale = await tx.usuario.updateMany({
+          where: { id: actual.id, perfil: 'ARQUITECTA', estado: 'ACTIVA' },
           data: { estado: saliente },
         });
-        const n = await tx.usuario.update({
-          where: { id: nueva.id },
+        const entra = await tx.usuario.updateMany({
+          where: {
+            id: nueva.id,
+            perfil: { in: [...PUEDEN_SER_ARQUITECTA] },
+            estado: 'ACTIVA',
+          },
+          // CA-6.5: conserva su 2FA si ya lo tenía; si no, lo configura al entrar.
           data: { perfil: 'ARQUITECTA' },
+        });
+        if (sale.count !== 1 || entra.count !== 1)
+          throw new ErrorNegocio(
+            'TRANSICION_INVALIDA',
+            'Las cuentas cambiaron mientras se transfería el rol: volvé a intentarlo',
+          );
+        const a = await tx.usuario.findUniqueOrThrow({
+          where: { id: actual.id },
+        });
+        const n = await tx.usuario.findUniqueOrThrow({
+          where: { id: nueva.id },
         });
         await this.auditoria.registrar(
           {
@@ -255,6 +273,7 @@ export class UsuariosService {
               anterior: actual.id,
               nueva: nueva.id,
               saliente,
+              estadoAnterior: 'ACTIVA',
               perfilAnteriorDeLaNueva: nueva.perfil,
             },
           },
