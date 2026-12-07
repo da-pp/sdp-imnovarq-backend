@@ -75,19 +75,35 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         : null;
       if (
         !solicitud ||
-        solicitud.usuario.estado !== 'ACTIVA' ||
-        actor?.estado !== 'ACTIVA' ||
         solicitud.solicitanteId !== payload.actor ||
         solicitud.estado !== 'ACEPTADA' ||
-        !solicitud.fin ||
-        solicitud.fin <= ahora
+        !solicitud.fin
       ) {
-        if (solicitud?.estado === 'ACEPTADA') {
-          await this.prisma.solicitudSoporte.update({
-            where: { id: solicitud.id },
-            data: { estado: 'EXPIRADA' },
-          });
-        }
+        throw new ErrorNegocio('NO_AUTENTICADO');
+      }
+      if (solicitud.fin <= ahora) {
+        // Vencimiento a los 60 minutos (CA-11.2).
+        await this.prisma.solicitudSoporte.updateMany({
+          where: { id: solicitud.id, estado: 'ACEPTADA' },
+          data: { estado: 'EXPIRADA' },
+        });
+        throw new ErrorNegocio('NO_AUTENTICADO');
+      }
+      if (solicitud.usuario.estado !== 'ACTIVA' || actor?.estado !== 'ACTIVA') {
+        // T057: expiración anticipada (estados.md), con fin = ahora y auditada.
+        await this.expirarAntes(
+          solicitud.id,
+          payload.actor,
+          solicitud.usuarioId,
+          solicitud.usuario.estado !== 'ACTIVA'
+            ? 'USUARIO_INACTIVO'
+            : 'SIS_INACTIVO',
+          ahora,
+          {
+            ip: req.ip ?? null,
+            userAgent: req.get('user-agent') ?? null,
+          },
+        );
         throw new ErrorNegocio('NO_AUTENTICADO');
       }
       await this.auditoria.registrar({
@@ -121,5 +137,34 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     throw new ErrorNegocio('NO_AUTENTICADO');
+  }
+
+  /** Aceptada → Expirada anticipada: una sola vez aunque lleguen requests en paralelo. */
+  private async expirarAntes(
+    solicitudId: string,
+    actorId: string,
+    usuarioObservado: string,
+    motivo: 'USUARIO_INACTIVO' | 'SIS_INACTIVO',
+    ahora: Date,
+    contexto: { ip: string | null; userAgent: string | null },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.solicitudSoporte.updateMany({
+        where: { id: solicitudId, estado: 'ACEPTADA' },
+        data: { estado: 'EXPIRADA', fin: ahora },
+      });
+      if (count !== 1) return;
+      await this.auditoria.registrar(
+        {
+          accion: 'SOPORTE_EXPIRADA',
+          usuarioId: actorId,
+          contexto,
+          entidad: 'solicitud_soporte',
+          entidadId: solicitudId,
+          detalle: { motivo, usuarioObservado },
+        },
+        tx,
+      );
+    });
   }
 }

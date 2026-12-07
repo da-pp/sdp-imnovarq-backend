@@ -236,6 +236,22 @@ describe('Modo soporte (RF-11)', () => {
     });
   });
 
+  // T057: la expiración anticipada fija `fin` y queda en la auditoría.
+  async function expiradaAntes(id: string, motivo: string) {
+    const s = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(s.estado).toBe('EXPIRADA');
+    expect(s.fin!.getTime()).toBeLessThanOrEqual(
+      ctx.dobles.reloj.ahora().getTime(),
+    );
+    const registros = await ctx.prisma.registroAuditoria.findMany({
+      where: { accion: 'SOPORTE_EXPIRADA', entidadId: id },
+    });
+    expect(registros).toHaveLength(1);
+    expect(registros[0]!.detalle).toMatchObject({ motivo });
+  }
+
   // T051 · R7: el token es solo de quien pidió el acceso y exige cuentas activas.
   describe('alcance del token de soporte (T051)', () => {
     it('otro Sis no obtiene el token de una solicitud ajena', async () => {
@@ -253,7 +269,7 @@ describe('Modo soporte (RF-11)', () => {
     });
 
     it('si el usuario observado deja de estar activo, el token deja de valer', async () => {
-      const { u, soporte } = await accesoAceptado();
+      const { u, id, soporte } = await accesoAceptado();
       await ctx.http().get('/api/v1/yo').set(soporte).expect(200);
       await ctx.prisma.usuario.update({
         where: { id: u.id },
@@ -264,6 +280,7 @@ describe('Modo soporte (RF-11)', () => {
         401,
         'NO_AUTENTICADO',
       );
+      await expiradaAntes(id, 'USUARIO_INACTIVO');
     });
 
     it('si el Sis que pidió el acceso deja de estar activo, el token deja de valer', async () => {
@@ -296,6 +313,7 @@ describe('Modo soporte (RF-11)', () => {
         401,
         'NO_AUTENTICADO',
       );
+      await expiradaAntes(creada.body.id as string, 'SIS_INACTIVO');
     });
   });
 });
