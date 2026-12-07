@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
-import { NOTIFICADOR, type NotificadorPort } from '../../common/puertos.js';
+import {
+  NOTIFICADOR,
+  RELOJ,
+  type NotificadorPort,
+  type RelojPort,
+} from '../../common/puertos.js';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import type { AccionPermiso, Perfil } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
@@ -34,6 +39,7 @@ export class PermisosService {
     private readonly prisma: PrismaService,
     private readonly auditoria: AuditoriaService,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
   async matriz(): Promise<FilaPermiso[]> {
@@ -143,13 +149,18 @@ export class PermisosService {
         where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
         select: { email: true },
       });
+      const por = await this.prisma.usuario.findUnique({
+        where: { id: porId },
+        select: { nombre: true, apellido: true },
+      });
       if (arquitecta) {
         await this.notificador.enviar({
           tipo: 'PERMISO_CAMBIADO',
           para: arquitecta.email,
           datos: {
             por: porId,
-            fecha: new Date().toISOString(),
+            porNombre: por ? `${por.nombre} ${por.apellido}` : undefined,
+            fecha: this.reloj.ahora().toISOString(),
             cambios: aplicados.map(
               ({ perfil, recurso, accion, antes, despues }) => ({
                 perfil,

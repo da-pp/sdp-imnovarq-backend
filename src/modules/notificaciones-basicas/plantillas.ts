@@ -37,6 +37,21 @@ function email(
   return { asunto, html, texto };
 }
 
+/** Fecha y hora del estudio (Argentina), por ejemplo 07/12/2026 12:30. */
+const fechaHora = (v: unknown) => {
+  const d = new Date(txt(v));
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+};
+
 /** Emails mínimos hasta la spec 018 (plan §4, notificación mínima). */
 export function plantilla(m: Mensaje, webUrl: string): Email {
   const d = m.datos;
@@ -87,7 +102,7 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
       return email(
         'Cambiaron permisos de la matriz',
         [
-          `Fecha: ${txt(d.fecha)}`,
+          `Cambio hecho por ${txt(d.porNombre) || 'el administrador del sistema'} el ${fechaHora(d.fecha)}.`,
           ...cambios.map(
             (c) =>
               `${c.perfil} · ${c.recurso} · ${c.accion}: ${si(c.antes)} → ${si(c.despues)}`,
@@ -95,7 +110,7 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         {
           texto: 'Ver en la auditoría',
-          url: `${webUrl}/auditoria?accion=PERMISO_CAMBIADO`,
+          url: `${webUrl}/sistema/auditoria?accion=PERMISO_CAMBIADO`,
         },
       );
     }

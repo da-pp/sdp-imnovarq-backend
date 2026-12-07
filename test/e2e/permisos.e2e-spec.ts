@@ -124,13 +124,25 @@ describe('Permisos editables (RF-9)', () => {
 
   it('notifica de inmediato a la Arquitecta con quién, qué y antes → después (CA-9.3)', async () => {
     const arq = await arquitecta(ctx);
-    await cambiar([{ ...EDITABLE, permitido: false }]).expect(200);
+    const desfase = 5 * 60_000; // la fecha sale de RelojPort, no de new Date()
+    ctx.dobles.reloj.avanzar(desfase);
+    try {
+      await cambiar([{ ...EDITABLE, permitido: false }]).expect(200);
+    } finally {
+      ctx.dobles.reloj.avanzar(-desfase);
+    }
 
     const aviso = ctx.dobles.notificador.ultimo(arq.email, 'PERMISO_CAMBIADO');
+    const autor = await ctx.prisma.usuario.findUniqueOrThrow({
+      where: { id: sis.usuarioId },
+    });
     expect(aviso.datos).toMatchObject({
       por: sis.usuarioId,
+      porNombre: `${autor.nombre} ${autor.apellido}`,
       cambios: [{ ...EDITABLE, antes: true, despues: false }],
     });
+    const fecha = new Date(String(aviso.datos.fecha)).getTime();
+    expect(fecha).toBeGreaterThan(Date.now() + desfase - 60_000);
   });
 
   it('cada cambio queda en la auditoría', async () => {
