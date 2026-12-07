@@ -55,6 +55,27 @@ describe('Mi perfil (RF-7)', () => {
     });
   });
 
+  // T054 · CA-3.5: el teléfono es obligatorio para clientes y contactos.
+  it.each(['CLIENTE', 'CONTACTO'] as const)(
+    'un %s no puede dejar el teléfono vacío',
+    async (perfil) => {
+      const s = await sesionComo(ctx, perfil);
+      await editar(s, { telefono: '+5491133333333' }).expect(200);
+      const res = await editar(s, { telefono: null });
+      esProblema(res, 400, 'VALIDACION');
+      expect(res.body.errores).toContainEqual(
+        expect.objectContaining({ campo: 'telefono' }),
+      );
+    },
+  );
+
+  it('un usuario interno sí puede borrar su teléfono', async () => {
+    const s = await sesionComo(ctx, 'DISENADOR');
+    await editar(s, { telefono: '+5491133333333' }).expect(200);
+    const res = await editar(s, { telefono: null }).expect(200);
+    expect(res.body.telefono).toBeNull();
+  });
+
   it('no puede cambiar su email, perfil ni estado', async () => {
     const s = await sesionComo(ctx, 'DISENADOR');
     for (const campo of [

@@ -25,6 +25,9 @@ const CAMPOS = {
 } as const;
 type Campo = keyof typeof CAMPOS;
 
+/** Perfiles que no pueden quedarse sin teléfono (CA-3.5, T054). */
+const TELEFONO_OBLIGATORIO: readonly Perfil[] = ['CLIENTE', 'CONTACTO'];
+
 /** Cuerpo de PATCH /yo para el contrato; la validación por perfil la hace editar(). */
 export const edicionPerfil = esquema(
   'EdicionPerfil',
@@ -95,6 +98,15 @@ export class YoService {
     for (const [campo, valor] of Object.entries(cuerpo)) {
       if (!permitidos.includes(campo as Campo)) {
         errores.push({ campo, mensaje: 'no se puede editar desde Mi perfil' });
+        continue;
+      }
+      // T054 · CA-3.5: para clientes y contactos el teléfono es obligatorio.
+      if (
+        campo === 'telefono' &&
+        valor === null &&
+        TELEFONO_OBLIGATORIO.includes(perfil)
+      ) {
+        errores.push({ campo, mensaje: 'el teléfono es obligatorio' });
         continue;
       }
       const r = CAMPOS[campo as Campo].safeParse(valor);
