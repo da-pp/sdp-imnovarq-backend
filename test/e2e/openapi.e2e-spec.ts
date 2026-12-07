@@ -62,4 +62,118 @@ describe('OpenAPI (e2e)', () => {
       expect.arrayContaining(['VALIDACION', 'NO_AUTENTICADO', 'ERROR_INTERNO']),
     );
   });
+
+  describe('respuestas y errores de cada ruta (T038)', () => {
+    type Respuesta = {
+      description: string;
+      content?: Record<string, { schema: { $ref?: string } }>;
+    };
+    type Op = {
+      security?: unknown[];
+      requestBody?: {
+        content: Record<string, { schema: Record<string, unknown> }>;
+      };
+      description?: string;
+      responses: Record<string, Respuesta>;
+      'x-codigos-error': string[];
+    };
+    let doc: {
+      paths: Record<string, Record<string, Op>>;
+      components: { schemas: Record<string, unknown> };
+    };
+    const op = (ruta: string, metodo: string) => doc.paths[ruta][metodo];
+    const codigos = (ruta: string, metodo: string, status: number) =>
+      op(ruta, metodo).responses[status]?.description ?? '';
+
+    beforeAll(async () => {
+      doc = (await request(app.getHttpServer()).get('/api/openapi.json')).body;
+    });
+
+    it('cada respuesta exitosa con cuerpo apunta a un esquema publicado', () => {
+      const faltantes: string[] = [];
+      for (const [ruta, metodos] of Object.entries(doc.paths)) {
+        for (const [metodo, o] of Object.entries(metodos)) {
+          const exitos = Object.entries(o.responses).filter(
+            ([c]) => Number(c) >= 200 && Number(c) < 300,
+          );
+          if (exitos.length === 0) faltantes.push(`${metodo} ${ruta}: sin 2xx`);
+          for (const [c, r] of exitos) {
+            if (c === '204' || c === '202') continue;
+            const ref = r.content?.['application/json']?.schema.$ref;
+            const nombre = ref?.split('/').pop();
+            if (!nombre || !doc.components.schemas[nombre])
+              faltantes.push(`${metodo} ${ruta} ${c}`);
+          }
+        }
+      }
+      expect(faltantes).toEqual([]);
+    });
+
+    it('cada ruta documenta sus errores como Problema, con la lista de códigos', () => {
+      for (const metodos of Object.values(doc.paths)) {
+        for (const o of Object.values(metodos)) {
+          expect(o['x-codigos-error']).toContain('ERROR_INTERNO');
+          const errores = Object.entries(o.responses).filter(
+            ([c]) => Number(c) >= 400,
+          );
+          for (const [, r] of errores) {
+            expect(r.content?.['application/problem+json']?.schema.$ref).toBe(
+              '#/components/schemas/Problema',
+            );
+          }
+        }
+      }
+    });
+
+    it('marca las rutas que piden sesión y el permiso que exigen', () => {
+      expect(op('/yo', 'get').security).toEqual([{ bearer: [] }]);
+      expect(codigos('/yo', 'get', 401)).toContain('NO_AUTENTICADO');
+      expect(op('/auth/login', 'post').security).toBeUndefined();
+
+      expect(codigos('/usuarios', 'get', 403)).toContain('SIN_PERMISO');
+      expect(op('/usuarios', 'get').description).toContain('cuentas-usuario');
+      // Con un token de soporte no se escribe (CA-11.3).
+      expect(codigos('/yo', 'patch', 403)).toContain('SOPORTE_SOLO_LECTURA');
+      expect(codigos('/salud', 'get', 429)).toBe('');
+      expect(codigos('/yo', 'get', 429)).toContain('DEMASIADOS_INTENTOS');
+    });
+
+    it('lista los errores de negocio de cada ruta', () => {
+      const login = codigos('/auth/login', 'post', 401);
+      expect(login).toContain('CREDENCIALES_INVALIDAS');
+      expect(login).toContain('DOSFA_REQUERIDO');
+      expect(codigos('/auth/login', 'post', 423)).toContain('CUENTA_BLOQUEADA');
+      expect(codigos('/auth/login', 'post', 400)).toContain('VALIDACION');
+      expect(codigos('/usuarios/{id}/baja', 'post', 409)).toContain(
+        'CONTRATISTA_CON_TAREAS',
+      );
+      expect(codigos('/permisos', 'put', 409)).toContain('PERMISO_NO_EDITABLE');
+    });
+
+    it('publica con nombre los esquemas de respuesta de la spec 001', () => {
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'Sesion',
+          'Usuario',
+          'PaginaUsuarios',
+          'FilaPermiso',
+          'PaginaAuditoria',
+          'SolicitudSoporte',
+        ]),
+      );
+      // El login con Google responde 201 cuando crea la cuenta del cliente.
+      expect(op('/auth/google', 'post').responses['201']).toBeDefined();
+    });
+
+    it('documenta los cuerpos que no se validan con @Body({ schema })', () => {
+      const editar = op('/yo', 'patch').requestBody?.content[
+        'application/json'
+      ];
+      expect(editar?.schema.$ref).toBe('#/components/schemas/EdicionPerfil');
+      const firma = op('/yo/firma', 'put').requestBody?.content[
+        'multipart/form-data'
+      ];
+      expect(JSON.stringify(firma?.schema)).toContain('binary');
+    });
+  });
 });

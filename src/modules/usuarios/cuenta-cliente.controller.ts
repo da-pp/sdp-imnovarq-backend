@@ -16,6 +16,8 @@ import { hashContrasena } from '../auth/contrasenas.js';
 import { contrasena } from '../auth/esquemas.js';
 import { responderSesion } from '../auth/respuesta-sesion.js';
 import { Publico } from '../auth/sesion-actual.js';
+import { Devuelve, Errores } from '../../common/openapi/documentar.js';
+import { sesion } from '../auth/respuestas.js';
 
 const registro = z.object({
   tokenPresupuesto: z.string().min(1),
@@ -48,6 +50,8 @@ export class CuentaClienteController {
   }
 
   @Post('registro-cliente')
+  @Devuelve(sesion)
+  @Errores('TOKEN_INVALIDO', 'CUENTA_EXISTENTE')
   @ApiOperation({
     summary:
       'Crea la cuenta del cliente vinculada al presupuesto y abre la sesión (CA-2.1)',

@@ -20,6 +20,7 @@ import {
   SinTareasAbiertas,
   VerificadorGoogle,
 } from './implementaciones.js';
+import { LimiteRedis } from './limite-redis.js';
 import { PrismaService } from './prisma.service.js';
 import { REDIS } from './redis.js';
 
@@ -38,6 +39,7 @@ const puertos = [
 @Module({
   providers: [
     PrismaService,
+    LimiteRedis,
     {
       provide: REDIS,
       inject: [ConfigService],
@@ -48,7 +50,12 @@ const puertos = [
     },
     ...puertos,
   ],
-  exports: [PrismaService, REDIS, ...puertos.map((p) => p.provide)],
+  exports: [
+    PrismaService,
+    LimiteRedis,
+    REDIS,
+    ...puertos.map((p) => p.provide),
+  ],
 })
 export class InfraestructuraModule implements OnModuleDestroy {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}

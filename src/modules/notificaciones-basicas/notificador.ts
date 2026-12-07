@@ -25,13 +25,18 @@ export class NotificadorCola implements NotificadorPort {
   }
 }
 
-/** Envía por la API HTTP de Resend (D-012). Sin API key (desarrollo) solo lo registra. */
+/**
+ * Envía por la API HTTP de Resend (D-012). Sin API key no envía: en desarrollo
+ * escribe el email en el log para poder seguir los links; en otro entorno solo
+ * avisa el tipo, sin destinatario ni contenido (los links dan acceso a cuentas).
+ */
 @Processor(COLA_EMAILS)
 export class EnvioEmails extends WorkerHost {
   private readonly logger = new Logger(EnvioEmails.name);
   private readonly apiKey?: string;
   private readonly remitente: string;
   private readonly webUrl: string;
+  private readonly desarrollo: boolean;
 
   constructor(config: ConfigService) {
     super();
@@ -41,14 +46,21 @@ export class EnvioEmails extends WorkerHost {
       c.get('EMAIL_REMITENTE', { infer: true }) ??
       'Innovarq <no-responder@localhost>';
     this.webUrl = c.get('WEB_URL', { infer: true });
+    this.desarrollo = c.get('NODE_ENV', { infer: true }) === 'development';
   }
 
   async process(job: Job<Mensaje>): Promise<void> {
     const email = plantilla(job.data, this.webUrl);
     if (!this.apiKey) {
-      this.logger.log(
-        `[sin RESEND_API_KEY] ${job.data.tipo} para ${job.data.para}: ${email.texto}`,
-      );
+      if (this.desarrollo) {
+        this.logger.log(
+          `[sin RESEND_API_KEY] ${job.data.tipo} para ${job.data.para}: ${email.texto}`,
+        );
+      } else {
+        this.logger.warn(
+          `Email ${job.data.tipo} descartado: falta RESEND_API_KEY`,
+        );
+      }
       return;
     }
     const res = await fetch('https://api.resend.com/emails', {

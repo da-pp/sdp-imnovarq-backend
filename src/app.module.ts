@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { LimiteGuard } from './infraestructura/limite.guard.js';
 import { ConfiguracionModule } from './config/configuracion.module.js';
 import { InfraestructuraModule } from './infraestructura/infraestructura.module.js';
+import { LimiteModule } from './infraestructura/limite.module.js';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AutenticacionGuard } from './modules/auth/autenticacion.guard.js';
@@ -16,6 +18,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
   imports: [
     ConfiguracionModule,
     InfraestructuraModule,
+    LimiteModule,
     NotificacionesBasicasModule,
     AuditoriaModule,
     PermisosModule,
@@ -24,8 +27,9 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
     SoporteModule,
     SaludModule,
   ],
-  // Orden: primero la sesión (401), después el permiso de la matriz (403).
+  // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).
   providers: [
+    { provide: APP_GUARD, useClass: LimiteGuard },
     { provide: APP_GUARD, useExisting: AutenticacionGuard },
     { provide: APP_GUARD, useExisting: PermisosGuard },
   ],

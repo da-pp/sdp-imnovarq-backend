@@ -13,6 +13,8 @@ import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
 import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { Requiere } from '../permisos/requiere.js';
 import { UsuariosService } from './usuarios.service.js';
+import { Devuelve, Errores } from '../../common/openapi/documentar.js';
+import * as respuestas from './respuestas.js';
 
 const PERFILES_INTERNOS = [
   'ARQUITECTA',
@@ -54,6 +56,7 @@ export class UsuariosController {
 
   @Get()
   @Requiere('cuentas-usuario', 'LEER')
+  @Devuelve(respuestas.paginaUsuarios)
   @ApiOperation({
     summary: 'Lista las cuentas, de la más nueva a la más vieja',
   })
@@ -63,6 +66,8 @@ export class UsuariosController {
 
   @Post()
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.usuario)
+  @Errores('EMAIL_DUPLICADO')
   @ApiOperation({
     summary: 'Da de alta una cuenta interna en estado Invitada (RF-1)',
   })
@@ -77,6 +82,8 @@ export class UsuariosController {
   @Post(':id/bloquear')
   @HttpCode(200)
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.usuario)
+  @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA', 'ULTIMA_ARQUITECTA')
   @ApiOperation({ summary: 'Bloquea la cuenta y cierra sus sesiones (CA-6.1)' })
   bloquear(
     @Param('id') id: string,
@@ -89,6 +96,8 @@ export class UsuariosController {
   @Post(':id/desbloquear')
   @HttpCode(200)
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.usuario)
+  @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA')
   @ApiOperation({ summary: 'Desbloquea la cuenta (CA-6.1)' })
   desbloquear(
     @Param('id') id: string,
@@ -101,6 +110,13 @@ export class UsuariosController {
   @Post(':id/baja')
   @HttpCode(200)
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.usuario)
+  @Errores(
+    'NO_ENCONTRADO',
+    'TRANSICION_INVALIDA',
+    'ULTIMA_ARQUITECTA',
+    'CONTRATISTA_CON_TAREAS',
+  )
   @ApiOperation({
     summary: 'Baja lógica: conserva el registro (CA-6.2, CA-6.3, CA-6.4)',
   })
@@ -115,6 +131,8 @@ export class UsuariosController {
   @Post(':id/resetear-2fa')
   @HttpCode(200)
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.usuario)
+  @Errores('NO_ENCONTRADO')
   @ApiOperation({
     summary: 'Resetea el 2FA del usuario y le avisa por email (CA-4.3)',
   })

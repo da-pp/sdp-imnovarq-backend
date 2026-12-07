@@ -11,14 +11,22 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
 import { AuthService } from '../auth/auth.service.js';
 import { DosfaService } from '../auth/dosfa.service.js';
 import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { usuarioPublico } from './usuario-publico.js';
-import { type ArchivoSubido, preferencias, YoService } from './yo.service.js';
+import {
+  edicionPerfil,
+  type ArchivoSubido,
+  preferencias,
+  YoService,
+} from './yo.service.js';
+import { Devuelve, Errores, Recibe } from '../../common/openapi/documentar.js';
+import { activacionDosfa } from '../auth/respuestas.js';
+import * as respuestas from './respuestas.js';
 
 const activarDosfa = z.object({
   metodo: z.enum(['TOTP', 'EMAIL']),
@@ -38,12 +46,15 @@ export class YoController {
   ) {}
 
   @Get()
+  @Devuelve(respuestas.usuario)
   @ApiOperation({ summary: 'Datos propios, sin secretos' })
   obtener(@Actual() u: UsuarioActual) {
     return this.yo.obtener(u.id);
   }
 
   @Patch()
+  @Devuelve(respuestas.usuario)
+  @Recibe(edicionPerfil)
   @ApiOperation({
     summary: 'Edita los datos permitidos para el perfil (CA-7.1, CA-7.2)',
   })
@@ -57,6 +68,15 @@ export class YoController {
   @UseInterceptors(
     FileInterceptor('archivo', { limits: { fileSize: MAX_FIRMA, files: 1 } }),
   )
+  @Devuelve(respuestas.usuario)
+  @Errores('SIN_PERMISO')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { archivo: { type: 'string', format: 'binary' } },
+      required: ['archivo'],
+    },
+  })
   @ApiOperation({
     summary: 'Firma digitalizada de la Arquitecta, PNG o JPG (CA-7.3)',
   })
@@ -68,6 +88,7 @@ export class YoController {
   }
 
   @Get('notificaciones')
+  @Devuelve(respuestas.preferencias)
   @ApiOperation({
     summary:
       'Preferencias de notificación, con las obligatorias marcadas (CA-7.4)',
@@ -77,6 +98,8 @@ export class YoController {
   }
 
   @Put('notificaciones')
+  @Devuelve(respuestas.preferencias)
+  @Errores('NOTIFICACION_OBLIGATORIA')
   @ApiOperation({
     summary: 'Guarda preferencias; las obligatorias no se desactivan (CA-7.4)',
   })
@@ -89,6 +112,8 @@ export class YoController {
 
   @Post('2fa')
   @HttpCode(200)
+  @Devuelve(activacionDosfa)
+  @Errores('CODIGO_INVALIDO')
   @ApiOperation({
     summary: 'Activa el 2FA; TOTP se confirma con un código de la app (CA-4.2)',
   })
@@ -107,6 +132,7 @@ export class YoController {
 
   @Delete('2fa')
   @HttpCode(204)
+  @Errores('SIN_PERMISO')
   @ApiOperation({
     summary: 'Desactiva el 2FA (no para perfiles con 2FA obligatorio)',
   })
@@ -116,6 +142,8 @@ export class YoController {
 
   @Post('vincular-google')
   @HttpCode(200)
+  @Devuelve(respuestas.usuario)
+  @Errores('SIN_PERMISO', 'CREDENCIALES_INVALIDAS')
   @ApiOperation({ summary: 'Vincula una cuenta de Google (CA-3.6)' })
   async vincularGoogle(
     @Body({ schema: vincular }) datos: z.infer<typeof vincular>,
@@ -126,6 +154,7 @@ export class YoController {
 
   @Delete('vincular-google')
   @HttpCode(204)
+  @Errores('METODO_INGRESO_UNICO')
   @ApiOperation({
     summary: 'Desvincula Google si queda otro método de ingreso (CA-3.6)',
   })

@@ -6,6 +6,8 @@ import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { ACCIONES, MATRIZ_BASE, type SlugRecurso } from './matriz-base.js';
 import { PermisosService } from './permisos.service.js';
 import { Requiere } from './requiere.js';
+import { Devuelve, Errores } from '../../common/openapi/documentar.js';
+import * as respuestas from './respuestas.js';
 
 const cambios = z
   .array(
@@ -37,6 +39,7 @@ export class PermisosController {
 
   @Get()
   @Requiere('configuracion', 'LEER')
+  @Devuelve(respuestas.matrizPermisos)
   @ApiOperation({
     summary:
       'Matriz vigente, con las restricciones duras marcadas como no editables',
@@ -47,6 +50,8 @@ export class PermisosController {
 
   @Put()
   @Requiere('configuracion', 'EDITAR')
+  @Devuelve(respuestas.cambiosPermisos)
+  @Errores('PERMISO_NO_EDITABLE')
   @ApiOperation({
     summary: 'Aplica un lote de cambios de forma atómica (CA-9.1, CA-9.2)',
   })

@@ -42,6 +42,12 @@ const esquema = z
 
     // Origen de la web: CORS, cookie de refresh y links en emails.
     WEB_URL: z.url().optional(),
+
+    // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
+    THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),
+    THROTTLE_LIMITE_AUTH: z.coerce.number().int().positive().default(20),
+    // Proxies de confianza para leer la IP real (X-Forwarded-For): false, true, un número de saltos o IPs/subredes.
+    TRUST_PROXY: texto.optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -58,7 +64,17 @@ const esquema = z
   .transform((env) => ({
     ...env,
     WEB_URL: env.WEB_URL ?? 'http://localhost:3000',
+    TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
   }));
+
+/** Valor de Express para 'trust proxy': booleano, saltos o lista de IPs/subredes. */
+function interpretarProxy(
+  valor: string | undefined,
+): boolean | number | string {
+  if (!valor || valor === 'false') return false;
+  if (valor === 'true') return true;
+  return /^\d+$/.test(valor) ? Number(valor) : valor;
+}
 
 export type Entorno = z.output<typeof esquema>;
 

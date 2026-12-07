@@ -6,6 +6,8 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { Requiere } from '../permisos/requiere.js';
+import { Devuelve } from '../../common/openapi/documentar.js';
+import { paginaAuditoria } from './respuestas.js';
 
 const filtros = z.object({
   usuarioId: z.uuid().optional(),
@@ -41,6 +43,7 @@ export class AuditoriaController {
 
   @Get()
   @Requiere('auditoria', 'LEER')
+  @Devuelve(paginaAuditoria)
   @ApiOperation({
     summary:
       'Registros de auditoría con filtros, de lo más nuevo a lo más viejo (CA-10.2)',

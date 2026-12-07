@@ -5,6 +5,7 @@ import {
   SwaggerModule,
 } from '@nestjs/swagger';
 import { Problema } from './errores/problema.js';
+import { completarDocumento } from './openapi/completar.js';
 
 export const RUTA_OPENAPI_JSON = 'api/openapi.json';
 export const RUTA_DOCS = 'api/docs';
@@ -31,10 +32,12 @@ export function crearDocumentoOpenApi(
     )
     .build();
 
-  return SwaggerModule.createDocument(app, config, {
-    extraModels: [Problema],
-    ignoreGlobalPrefix: true,
-  });
+  return completarDocumento(
+    SwaggerModule.createDocument(app, config, {
+      extraModels: [Problema],
+      ignoreGlobalPrefix: true,
+    }),
+  );
 }
 
 export function publicarOpenApi(app: INestApplication, prefijo: string): void {

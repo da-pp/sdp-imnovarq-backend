@@ -13,6 +13,8 @@ import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { PermisosService } from '../permisos/permisos.service.js';
 import { Requiere } from '../permisos/requiere.js';
 import { SoporteService } from './soporte.service.js';
+import { Devuelve, Errores } from '../../common/openapi/documentar.js';
+import * as respuestas from './respuestas.js';
 
 const listado = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -41,6 +43,7 @@ export class SoporteController {
   }
 
   @Get()
+  @Devuelve(respuestas.paginaSolicitudes)
   @ApiOperation({
     summary: 'Solicitudes de soporte: Sis ve todas; el usuario, las suyas',
   })
@@ -52,6 +55,8 @@ export class SoporteController {
   }
 
   @Get(':id')
+  @Devuelve(respuestas.solicitudSoporte)
+  @Errores('NO_ENCONTRADO')
   @ApiOperation({
     summary: 'Una solicitud, con su motivo (Sis o el destinatario)',
   })
@@ -61,6 +66,8 @@ export class SoporteController {
 
   @Post()
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.solicitudSoporte)
+  @Errores('NO_ENCONTRADO')
   @ApiOperation({
     summary: 'Sis pide acceso de soporte con un motivo (CA-11.1)',
   })
@@ -73,6 +80,8 @@ export class SoporteController {
 
   @Post(':id/aceptar')
   @HttpCode(200)
+  @Devuelve(respuestas.solicitudSoporte)
+  @Errores('NO_ENCONTRADO', 'SIN_PERMISO', 'TRANSICION_INVALIDA')
   @ApiOperation({
     summary: 'El usuario acepta: da 60 minutos de acceso de solo lectura',
   })
@@ -82,6 +91,8 @@ export class SoporteController {
 
   @Post(':id/rechazar')
   @HttpCode(200)
+  @Devuelve(respuestas.solicitudSoporte)
+  @Errores('NO_ENCONTRADO', 'SIN_PERMISO', 'TRANSICION_INVALIDA')
   @ApiOperation({ summary: 'El usuario rechaza la solicitud' })
   rechazar(@Param('id') id: string, @Actual() u: UsuarioActual) {
     return this.soporte.responder(id, u.id, false);
@@ -90,6 +101,8 @@ export class SoporteController {
   @Post(':id/token')
   @HttpCode(200)
   @Requiere('cuentas-usuario', 'EDITAR')
+  @Devuelve(respuestas.tokenSoporte)
+  @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA')
   @ApiOperation({
     summary:
       'Token de solo lectura de una solicitud aceptada y vigente (CA-11.2)',

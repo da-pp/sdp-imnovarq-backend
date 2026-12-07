@@ -1,9 +1,11 @@
 import {
+  applyDecorators,
   createParamDecorator,
   type ExecutionContext,
   SetMetadata,
 } from '@nestjs/common';
 import type { Perfil } from '../../generated/prisma/enums.js';
+import { ApiExtension } from '@nestjs/swagger';
 
 export type UsuarioActual = {
   id: string;
@@ -17,7 +19,8 @@ export type UsuarioActual = {
 
 export const PUBLICO = 'publico';
 /** Ruta sin sesión. */
-export const Publico = () => SetMetadata(PUBLICO, true);
+export const Publico = () =>
+  applyDecorators(SetMetadata(PUBLICO, true), ApiExtension('x-publico', true));
 
 export const Actual = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): UsuarioActual =>

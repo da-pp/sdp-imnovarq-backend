@@ -13,6 +13,7 @@ import {
   TIPOS_NOTIFICACION,
   type TipoNotificacion,
 } from './notificaciones.js';
+import { esquema } from '../../common/openapi/documentar.js';
 import { usuarioPublico } from './usuario-publico.js';
 
 const nombre = z.string().trim().min(1).max(100);
@@ -23,6 +24,13 @@ const CAMPOS = {
   matricula: z.string().trim().min(1).max(60).nullable(),
 } as const;
 type Campo = keyof typeof CAMPOS;
+
+/** Cuerpo de PATCH /yo para el contrato; la validación por perfil la hace editar(). */
+export const edicionPerfil = esquema(
+  'EdicionPerfil',
+  z.strictObject(CAMPOS).partial(),
+  'Campos a cambiar. Cada perfil edita solo los suyos (CA-7.1): la Arquitecta también la matrícula; el Contratista, solo el teléfono',
+);
 
 /** CA-7.1 y CA-7.3: qué edita cada perfil en Mi perfil. */
 const EDITABLES: Record<Perfil, readonly Campo[]> = {

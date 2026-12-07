@@ -16,6 +16,8 @@ import {
 } from './respuesta-sesion.js';
 import { Publico } from './sesion-actual.js';
 import { TokensService } from './tokens.service.js';
+import { Devuelve, Errores } from '../../common/openapi/documentar.js';
+import * as respuestas from './respuestas.js';
 
 @ApiTags('auth')
 @Publico()
@@ -37,6 +39,13 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
+  @Devuelve(respuestas.sesion)
+  @Errores(
+    'CREDENCIALES_INVALIDAS',
+    'DOSFA_REQUERIDO',
+    'CUENTA_BLOQUEADA',
+    'CUENTA_INHABILITADA',
+  )
   @ApiOperation({ summary: 'Login con email y contraseña (RF-3)' })
   async login(
     @Body({ schema: esquemas.login }) datos: z.infer<typeof esquemas.login>,
@@ -54,6 +63,13 @@ export class AuthController {
 
   @Post('google')
   @HttpCode(200)
+  @Devuelve(respuestas.sesion, [201])
+  @Errores(
+    'CREDENCIALES_INVALIDAS',
+    'DOSFA_REQUERIDO',
+    'CUENTA_INHABILITADA',
+    'SIN_PERMISO',
+  )
   @ApiOperation({
     summary: 'Login con Google para clientes y contactos (CA-3.5)',
   })
@@ -70,6 +86,8 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(200)
+  @Devuelve(respuestas.sesion)
+  @Errores('NO_AUTENTICADO')
   @ApiOperation({
     summary: 'Renueva la sesión rotando el refresh token (CA-3.4)',
   })
@@ -103,6 +121,8 @@ export class AuthController {
 
   @Post('2fa/configurar')
   @HttpCode(200)
+  @Devuelve(respuestas.configuracionDosfa)
+  @Errores('CODIGO_INVALIDO', 'TRANSICION_INVALIDA')
   @ApiOperation({ summary: 'Primer ingreso: elige el método de 2FA (CA-4.1)' })
   configurar(
     @Body({ schema: esquemas.configurarDosfa })
@@ -113,6 +133,8 @@ export class AuthController {
 
   @Post('2fa/verificar')
   @HttpCode(200)
+  @Devuelve(respuestas.sesion)
+  @Errores('CODIGO_INVALIDO')
   @ApiOperation({
     summary: 'Verifica el código del segundo factor y emite la sesión',
   })
@@ -138,6 +160,7 @@ export class AuthController {
 
   @Post('activar')
   @HttpCode(204)
+  @Errores('TOKEN_INVALIDO')
   @ApiOperation({
     summary: 'Activa una invitación eligiendo la contraseña (CA-1.1)',
   })
@@ -162,6 +185,7 @@ export class AuthController {
 
   @Post('restablecer')
   @HttpCode(204)
+  @Errores('TOKEN_INVALIDO')
   @ApiOperation({
     summary:
       'Elige una contraseña nueva con el link y cierra las demás sesiones (CA-5.2)',
