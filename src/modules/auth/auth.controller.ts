@@ -68,6 +68,7 @@ export class AuthController {
     'CREDENCIALES_INVALIDAS',
     'DOSFA_REQUERIDO',
     'CUENTA_INHABILITADA',
+    'CUENTA_EXISTENTE',
     'SIN_PERMISO',
   )
   @ApiOperation({

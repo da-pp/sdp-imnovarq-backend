@@ -209,4 +209,60 @@ describe('Cuenta del cliente desde el presupuesto (RF-2)', () => {
       expect.arrayContaining(['apellido', 'telefono', 'password']),
     );
   });
+
+  // T052 · R6: el alta crea el usuario y su auditoría juntos; un email repetido
+  // en paralelo nunca termina en 500.
+  describe('altas simultáneas con el mismo email (T052)', () => {
+    it('por registro: una crea la cuenta y la otra recibe CUENTA_EXISTENTE', async () => {
+      const email = emailUnico('carrera');
+      const intento = () => {
+        const { token } = presupuestoAceptado();
+        return registro({
+          tokenPresupuesto: token,
+          nombre: 'Carla',
+          apellido: 'Ruiz',
+          email,
+          telefono: '+5491100000000',
+          password: CLAVE,
+        });
+      };
+      const respuestas = await Promise.all([intento(), intento(), intento()]);
+      const estados = respuestas.map((r) => r.status).sort((a, b) => a - b);
+      expect(estados).toEqual([201, 409, 409]);
+      for (const r of respuestas.filter((x) => x.status === 409))
+        expect(r.body.codigo).toBe('CUENTA_EXISTENTE');
+
+      const usuario = await ctx.prisma.usuario.findUniqueOrThrow({
+        where: { email },
+      });
+      expect(
+        await ctx.prisma.registroAuditoria.count({
+          where: { accion: 'CLIENTE_ALTA', usuarioId: usuario.id },
+        }),
+      ).toBe(1);
+    });
+
+    it('con Google: ninguna respuesta es un error del servidor', async () => {
+      const email = emailUnico('carrera-g');
+      const intento = (i: number) => {
+        const { token } = presupuestoAceptado();
+        const idToken = `carrera-${i}-${email}`;
+        ctx.dobles.google.registrar(idToken, {
+          sub: `sub-${i}-${email}`,
+          email,
+          emailVerificado: true,
+          nombre: 'G',
+          apellido: 'O',
+        });
+        return ctx
+          .http()
+          .post('/api/v1/auth/google')
+          .send({ idToken, tokenPresupuesto: token });
+      };
+      const respuestas = await Promise.all([0, 1, 2].map(intento));
+      for (const r of respuestas) expect(r.status).toBeLessThan(500);
+      expect(respuestas.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(await ctx.prisma.usuario.count({ where: { email } })).toBe(1);
+    });
+  });
 });

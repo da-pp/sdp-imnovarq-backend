@@ -14,7 +14,7 @@ import {
   VERIFICADOR_GOOGLE,
   type VerificadorGooglePort,
 } from '../../common/puertos.js';
-import type { Usuario } from '../../generated/prisma/client.js';
+import type { Prisma, Usuario } from '../../generated/prisma/client.js';
 import { sha256 } from './hash.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
@@ -136,17 +136,16 @@ export class AuthService {
       : null;
     if (!presupuesto) throw new ErrorNegocio('CREDENCIALES_INVALIDAS');
 
-    const usuario = await this.prisma.usuario.create({
-      data: {
+    const usuario = await this.crearCliente(
+      {
         email: perfil.email.toLowerCase(),
         nombre: perfil.nombre,
         apellido: perfil.apellido,
-        perfil: 'CLIENTE',
-        estado: 'ACTIVA',
         googleSub: perfil.sub,
       },
-    });
-    await this.auditarAltaCliente(usuario.id, 'GOOGLE', contexto);
+      'GOOGLE',
+      contexto,
+    );
     const conFoto = perfil.foto
       ? await this.guardarFoto(usuario, perfil.foto)
       : usuario;
@@ -267,20 +266,48 @@ export class AuthService {
       await this.auditoria.registrar({ accion: 'LOGOUT', usuarioId, contexto });
   }
 
-  /** CA-10.1: alta de la cuenta del cliente (registro o Google). */
-  async auditarAltaCliente(
-    usuarioId: string,
+  /**
+   * Alta de la cuenta del cliente (registro o Google, T052): el usuario y su
+   * CLIENTE_ALTA (CA-10.1) en una transacción. Un email repetido, también en
+   * altas simultáneas, da CUENTA_EXISTENTE (CA-2.2). La vinculación con el
+   * presupuesto va después: si falla, el login con el token la completa.
+   */
+  async crearCliente(
+    datos: Pick<
+      Prisma.UsuarioCreateInput,
+      | 'email'
+      | 'nombre'
+      | 'apellido'
+      | 'telefono'
+      | 'passwordHash'
+      | 'googleSub'
+    >,
     metodo: 'PASSWORD' | 'GOOGLE',
     contexto: ContextoPeticion,
-  ): Promise<void> {
-    await this.auditoria.registrar({
-      accion: 'CLIENTE_ALTA',
-      usuarioId,
-      contexto,
-      entidad: 'usuario',
-      entidadId: usuarioId,
-      detalle: { metodo },
-    });
+  ): Promise<Usuario> {
+    return this.prisma
+      .$transaction(async (tx) => {
+        const usuario = await tx.usuario.create({
+          data: { ...datos, perfil: 'CLIENTE', estado: 'ACTIVA' },
+        });
+        await this.auditoria.registrar(
+          {
+            accion: 'CLIENTE_ALTA',
+            usuarioId: usuario.id,
+            contexto,
+            entidad: 'usuario',
+            entidadId: usuario.id,
+            detalle: { metodo },
+          },
+          tx,
+        );
+        return usuario;
+      })
+      .catch((e: unknown) => {
+        if ((e as { code?: string }).code === 'P2002')
+          throw new ErrorNegocio('CUENTA_EXISTENTE');
+        throw e;
+      });
   }
 
   /** CA-3.6: vincular Google desde Mi perfil. */

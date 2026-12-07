@@ -73,24 +73,17 @@ export class CuentaClienteController {
     if (await this.prisma.usuario.findUnique({ where: { email } }))
       throw new ErrorNegocio('CUENTA_EXISTENTE');
 
-    const usuario = await this.prisma.usuario
-      .create({
-        data: {
-          email,
-          nombre: datos.nombre,
-          apellido: datos.apellido,
-          telefono: datos.telefono,
-          perfil: 'CLIENTE',
-          estado: 'ACTIVA',
-          passwordHash: await hashContrasena(datos.password),
-        },
-      })
-      .catch((e: unknown) => {
-        if ((e as { code?: string }).code === 'P2002')
-          throw new ErrorNegocio('CUENTA_EXISTENTE');
-        throw e;
-      });
-    await this.auth.auditarAltaCliente(usuario.id, 'PASSWORD', contexto);
+    const usuario = await this.auth.crearCliente(
+      {
+        email,
+        nombre: datos.nombre,
+        apellido: datos.apellido,
+        telefono: datos.telefono,
+        passwordHash: await hashContrasena(datos.password),
+      },
+      'PASSWORD',
+      contexto,
+    );
     await this.auth.vincularPresupuesto(usuario, presupuesto.presupuestoId, {
       telefono: datos.telefono,
       datosFiscales: datos.datosFiscales,

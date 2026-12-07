@@ -631,6 +631,16 @@
               }
             }
           },
+          "409": {
+            "description": "`CUENTA_EXISTENTE`: Ya tenés una cuenta: iniciá sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
             "content": {
@@ -658,6 +668,7 @@
         ],
         "x-codigos-error": [
           "CREDENCIALES_INVALIDAS",
+          "CUENTA_EXISTENTE",
           "CUENTA_INHABILITADA",
           "DEMASIADOS_INTENTOS",
           "DOSFA_REQUERIDO",
