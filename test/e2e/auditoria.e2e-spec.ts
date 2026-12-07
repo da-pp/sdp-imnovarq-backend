@@ -64,21 +64,31 @@ describe('Auditoría (RF-10)', () => {
 
     it('login fallido, también con email inexistente, sin guardar la contraseña', async () => {
       const email = emailUnico('nadie');
-      await ctx
-        .http()
-        .post('/api/v1/auth/login')
-        .send({ email, password: 'clave-secreta-mala' });
+      // User-Agent propio para encontrar estos dos registros.
+      const userAgent = `prueba-${randomUUID()}`;
+      for (let i = 0; i < 2; i++)
+        await ctx
+          .http()
+          .post('/api/v1/auth/login')
+          .set('User-Agent', userAgent)
+          .send({ email, password: 'clave-secreta-mala' });
 
-      // T050: se guarda un hash del email (para correlacionar), nunca el email.
-      const emailHash = createHash('sha256').update(email).digest('hex');
-      const res = await consultar({ accion: 'LOGIN_FALLIDO' }).expect(200);
-      const registro: Registro = res.body.items.find(
-        (r: Registro) =>
-          (r.detalle as { emailHash?: string } | null)?.emailHash === emailHash,
+      const registros = await ctx.prisma.registroAuditoria.findMany({
+        where: { accion: 'LOGIN_FALLIDO', userAgent },
+      });
+      expect(registros).toHaveLength(2);
+      const [a, b] = registros.map(
+        (r) => (r.detalle as { emailHash?: string } | null)?.emailHash,
       );
-      expect(registro).toBeDefined();
+      // T050: un hash para correlacionar intentos del mismo email…
+      expect(a).toMatch(/^[0-9a-f]{64}$/);
+      expect(b).toBe(a);
+      // …T056: con clave del servidor: no es el SHA-256 del email.
+      expect(a).not.toBe(createHash('sha256').update(email).digest('hex'));
+
+      const res = await consultar({ accion: 'LOGIN_FALLIDO' }).expect(200);
       expect(JSON.stringify(res.body)).not.toContain(email);
-      expect(JSON.stringify(registro)).not.toContain('clave-secreta-mala');
+      expect(JSON.stringify(registros)).not.toContain('clave-secreta-mala');
     });
 
     it('logout', async () => {

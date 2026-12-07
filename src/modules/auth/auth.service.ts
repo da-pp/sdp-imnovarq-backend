@@ -15,7 +15,9 @@ import {
   type VerificadorGooglePort,
 } from '../../common/puertos.js';
 import type { Prisma, Usuario } from '../../generated/prisma/client.js';
-import { sha256 } from './hash.js';
+import { claveSeudonimo, seudonimo } from './hash.js';
+import { ConfigService } from '@nestjs/config';
+import { tipar } from '../../config/configuracion.module.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import { hashContrasena, verificarContrasena } from './contrasenas.js';
@@ -45,7 +47,17 @@ export class AuthService {
     @Inject(CLIENTES) private readonly clientes: ClientesPort,
     @Inject(FOTOS_EXTERNAS) private readonly fotos: FotosExternasPort,
     @Inject(ALMACENAMIENTO) private readonly almacenamiento: AlmacenamientoPort,
-  ) {}
+    config: ConfigService,
+  ) {
+    const c = tipar(config);
+    this.claveEmail = claveSeudonimo(
+      c.get('CIFRADO_CLAVE', { infer: true }) ??
+        c.get('JWT_ACCESS_SECRET', { infer: true }),
+    );
+  }
+
+  /** T056: clave del HMAC de emails en la auditoría. */
+  private readonly claveEmail: Buffer;
 
   /** RF-3: login con email y contraseña. */
   async login(
@@ -75,8 +87,9 @@ export class AuthService {
         accion: 'LOGIN_FALLIDO',
         usuarioId: usuario?.id,
         contexto,
-        // T050: hash para correlacionar intentos; el email no queda a la vista (Constitución II).
-        detalle: { emailHash: sha256(email) },
+        // T050/T056: HMAC para correlacionar intentos; el email no queda a la
+        // vista ni se puede confirmar probando candidatos (Constitución II).
+        detalle: { emailHash: seudonimo(this.claveEmail, email) },
       });
       throw new ErrorNegocio('CREDENCIALES_INVALIDAS');
     }
