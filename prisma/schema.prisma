@@ -11,3 +11,229 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ─── Spec 001: usuarios, acceso y auditoría ───────────────────────────────
+
+enum Perfil {
+  ARQUITECTA
+  DISENADOR
+  CLIENTE
+  CONTACTO
+  ADMINISTRACION
+  CONTRATISTA
+  SISTEMA
+
+  @@map("perfil")
+}
+
+enum EstadoUsuario {
+  INVITADA
+  ACTIVA
+  BLOQUEADA
+  BAJA
+
+  @@map("estado_usuario")
+}
+
+enum MetodoDosFa {
+  TOTP
+  EMAIL
+
+  @@map("metodo_dosfa")
+}
+
+enum PermisoContacto {
+  SOLO_LECTURA
+  COMPLETO
+
+  @@map("permiso_contacto")
+}
+
+enum TipoCodigo {
+  ACTIVACION
+  RECUPERACION
+  DOSFA_EMAIL
+
+  @@map("tipo_codigo")
+}
+
+enum AccionPermiso {
+  LEER
+  EDITAR
+  APROBAR
+
+  @@map("accion_permiso")
+}
+
+enum EstadoSolicitudSoporte {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+  EXPIRADA
+
+  @@map("estado_solicitud_soporte")
+}
+
+/// Cuenta de cualquier perfil. Una sola ARQUITECTA en estado ACTIVA (índice parcial en la migración).
+model Usuario {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  /// citext: único sin distinguir mayúsculas; máx. 254 (CHECK en la migración).
+  email        String        @unique @db.Citext
+  nombre       String
+  apellido     String
+  telefono     String?
+  fotoKey      String?       @map("foto_key")
+  perfil       Perfil
+  estado       EstadoUsuario @default(INVITADA)
+  passwordHash String?       @map("password_hash")
+  googleSub    String?       @unique @map("google_sub")
+  /// Secreto TOTP cifrado por la aplicación.
+  totpSecret   String?       @map("totp_secret")
+  /// null = 2FA no configurado.
+  dosfaMetodo  MetodoDosFa?  @map("dosfa_metodo")
+  matricula    String?
+  firmaKey     String?       @map("firma_key")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String?       @map("created_by") @db.Uuid
+
+  sesiones             Sesion[]
+  codigos              CodigoVerificacion[]
+  contactos            ContactoAdicional[]
+  historial            HistorialDatoUsuario[] @relation("historial_de")
+  cambiosHechos        HistorialDatoUsuario[] @relation("historial_por")
+  solicitudesRecibidas SolicitudSoporte[]     @relation("soporte_usuario")
+  solicitudesHechas    SolicitudSoporte[]     @relation("soporte_solicitante")
+  registrosAuditoria   RegistroAuditoria[]
+
+  @@index([perfil, estado])
+  @@map("usuarios")
+}
+
+/// Contacto adicional de un cliente. cliente_id referencia a clientes (FK en la spec 002).
+model ContactoAdicional {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  usuarioId String          @map("usuario_id") @db.Uuid
+  clienteId String          @map("cliente_id") @db.Uuid
+  relacion  String?
+  permiso   PermisoContacto
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@unique([usuarioId, clienteId])
+  @@index([clienteId])
+  @@map("contactos_adicionales")
+}
+
+/// Sesión con refresh token rotativo; `familia` detecta el reuso de un token ya rotado.
+model Sesion {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  usuarioId   String    @map("usuario_id") @db.Uuid
+  refreshHash String    @unique @map("refresh_hash")
+  familia     String    @db.Uuid
+  dispositivo String?
+  ip          String?
+  userAgent   String?   @map("user_agent")
+  expiraAt    DateTime  @map("expira_at") @db.Timestamptz(3)
+  revocadaAt  DateTime? @map("revocada_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+  @@index([familia])
+  @@map("sesiones")
+}
+
+/// Códigos y links de un solo uso (activación 72 h, recuperación 1 h, 2FA por email). Solo se guarda el hash.
+model CodigoVerificacion {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  usuarioId String     @map("usuario_id") @db.Uuid
+  tipo      TipoCodigo
+  hash      String     @unique
+  expiraAt  DateTime   @map("expira_at") @db.Timestamptz(3)
+  usadoAt   DateTime?  @map("usado_at") @db.Timestamptz(3)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId, tipo])
+  @@map("codigos_verificacion")
+}
+
+/// Matriz de permisos editable por Sis. `editable = false`: restricción dura (Constitución II).
+model Permiso {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  perfil    Perfil
+  recurso   String
+  accion    AccionPermiso
+  permitido Boolean
+  editable  Boolean       @default(true)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([perfil, recurso, accion])
+  @@map("permisos")
+}
+
+/// Registro append-only: un trigger rechaza UPDATE, DELETE y TRUNCATE (CA-10.3).
+model RegistroAuditoria {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  fecha     DateTime @default(now()) @db.Timestamptz(3)
+  /// null cuando no hay usuario identificado (por ejemplo, login con email inexistente).
+  usuarioId String?  @map("usuario_id") @db.Uuid
+  ip        String?
+  userAgent String?  @map("user_agent")
+  accion    String
+  entidad   String?
+  entidadId String?  @map("entidad_id")
+  /// Referencia a obras (spec 005), sin FK.
+  obraId    String?  @map("obra_id") @db.Uuid
+  /// Antes / después y datos de contexto.
+  detalle   Json?
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([fecha])
+  @@index([usuarioId, fecha])
+  @@index([accion, fecha])
+  @@index([obraId, fecha])
+  @@map("registro_auditoria")
+}
+
+/// Historial de cambios de datos de un usuario (CA-7.2).
+model HistorialDatoUsuario {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  usuarioId String   @map("usuario_id") @db.Uuid
+  campo     String
+  antes     String?
+  despues   String?
+  porId     String   @map("por") @db.Uuid
+  fecha     DateTime @default(now()) @db.Timestamptz(3)
+
+  usuario Usuario @relation("historial_de", fields: [usuarioId], references: [id])
+  por     Usuario @relation("historial_por", fields: [porId], references: [id])
+
+  @@index([usuarioId, fecha])
+  @@map("historial_datos_usuario")
+}
+
+/// Pedido de acceso en modo soporte con consentimiento; 60 minutos desde `inicio` (CA-11.2).
+model SolicitudSoporte {
+  id            String                 @id @default(uuid(7)) @db.Uuid
+  solicitanteId String                 @map("solicitante_id") @db.Uuid
+  usuarioId     String                 @map("usuario_id") @db.Uuid
+  motivo        String
+  estado        EstadoSolicitudSoporte @default(PENDIENTE)
+  inicio        DateTime?              @db.Timestamptz(3)
+  fin           DateTime?              @db.Timestamptz(3)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  solicitante Usuario @relation("soporte_solicitante", fields: [solicitanteId], references: [id])
+  usuario     Usuario @relation("soporte_usuario", fields: [usuarioId], references: [id])
+
+  @@index([usuarioId, estado])
+  @@map("solicitudes_soporte")
+}
