@@ -60,7 +60,7 @@ describe('Contactos adicionales desde la ficha (RF-3)', () => {
       .http()
       .post('/api/v1/auth/activar')
       .send({ token, password: CLAVE });
-    expect(activado.status).toBe(200);
+    expect(activado.status).toBe(204);
     return { vinculo: res.body, sesion: await iniciarSesion(ctx, email) };
   }
 

@@ -127,3 +127,17 @@ export const lineaDeTiempo = esquema(
     ),
   }),
 );
+
+export const contactoAdicional = esquema(
+  'ContactoAdicional',
+  z.strictObject({
+    id: z.uuid(),
+    usuarioId: z.uuid(),
+    clienteId: z.uuid(),
+    nombre: z.string(),
+    apellido: z.string(),
+    relacion: z.string().nullable(),
+    permiso: z.enum(PermisoContacto),
+    estado: z.enum(EstadoUsuario),
+  }),
+);
