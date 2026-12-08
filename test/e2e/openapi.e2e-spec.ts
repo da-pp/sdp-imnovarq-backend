@@ -99,8 +99,13 @@ describe('OpenAPI (e2e)', () => {
           if (exitos.length === 0) faltantes.push(`${metodo} ${ruta}: sin 2xx`);
           for (const [c, r] of exitos) {
             if (c === '204' || c === '202') continue;
-            // Descargas (spec 002): el cuerpo es el archivo, con su propio tipo.
-            if (r.content?.['*/*']?.schema.format === 'binary') continue;
+            // Descargas (spec 002, PDF de la 003): el cuerpo es el archivo, con su propio tipo.
+            if (
+              Object.values(r.content ?? {}).some(
+                (x) => x.schema?.format === 'binary',
+              )
+            )
+              continue;
             const ref = r.content?.['application/json']?.schema.$ref;
             const nombre = ref?.split('/').pop();
             if (!nombre || !doc.components.schemas[nombre])

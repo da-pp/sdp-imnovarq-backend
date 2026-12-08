@@ -132,8 +132,11 @@ describe('Semilla (T008)', () => {
 // no pisar ni recrear lo que la Arquitecta editó o borró.
 describe('Semilla del catálogo (T003)', () => {
   const vaciar = async () => {
-    await prisma.clausula.deleteMany();
-    await prisma.rubro.deleteMany();
+    // La base es compartida: los presupuestos de otros archivos usan rubros
+    // y cláusulas, y se van con ellos.
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE clausulas, rubros RESTART IDENTITY CASCADE',
+    );
   };
   beforeAll(vaciar);
   afterAll(vaciar);

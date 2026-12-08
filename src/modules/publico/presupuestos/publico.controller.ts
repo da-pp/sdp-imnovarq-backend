@@ -7,9 +7,13 @@ import {
   Post,
   StreamableFile,
 } from '@nestjs/common';
-import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Contexto, type ContextoPeticion } from '../../../common/contexto.js';
-import { Devuelve, Errores } from '../../../common/openapi/documentar.js';
+import {
+  Binario,
+  Devuelve,
+  Errores,
+} from '../../../common/openapi/documentar.js';
 import {
   Actual,
   Publico,
@@ -109,7 +113,7 @@ export class PublicoPresupuestosController {
 
   @Get(':token/pdf')
   @Publico()
-  @ApiProduces('application/pdf')
+  @Binario('application/pdf', 'El PDF del presupuesto')
   @Errores('NO_ENCONTRADO', 'PRESUPUESTO_ANULADO')
   @ApiOperation({ summary: 'PDF de la versión, sin costos (CA-14.4)' })
   async pdf(@Param('token') token: string) {

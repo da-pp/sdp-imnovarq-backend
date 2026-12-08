@@ -1,4 +1,4 @@
-import { ApiBody, ApiExtension } from '@nestjs/swagger';
+import { ApiBody, ApiExtension, ApiOkResponse } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { CodigoError } from '../errores/codigos.js';
 
@@ -85,3 +85,10 @@ export const Errores = (...codigos: CodigoError[]) =>
 
 /** Cuerpo de entrada validado a mano (no con `@Body({ schema })`). */
 export const Recibe = (schema: z.ZodType) => ApiBody({ schema: ref(schema) });
+
+/** Respuesta 200 que es un archivo binario del tipo indicado (descargas). */
+export const Binario = (mime: string, description = 'El archivo') =>
+  ApiOkResponse({
+    description,
+    content: { [mime]: { schema: { type: 'string', format: 'binary' } } },
+  });

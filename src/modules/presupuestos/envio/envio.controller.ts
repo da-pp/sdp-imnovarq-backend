@@ -6,8 +6,12 @@ import {
   Post,
   StreamableFile,
 } from '@nestjs/common';
-import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
-import { Devuelve, Errores } from '../../../common/openapi/documentar.js';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Binario,
+  Devuelve,
+  Errores,
+} from '../../../common/openapi/documentar.js';
 import { IdPipe } from '../../../common/validacion/id.js';
 import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
@@ -48,7 +52,7 @@ export class EnvioController {
 
   @Get(':id/pdf')
   @Requiere('presupuesto-costos', 'LEER')
-  @ApiProduces('application/pdf')
+  @Binario('application/pdf', 'El PDF del presupuesto')
   @Errores('NO_ENCONTRADO')
   @ApiOperation({
     summary:
