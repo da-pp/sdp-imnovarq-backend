@@ -34,6 +34,13 @@ describe('Vigencia, regeneración y anulación (RF-17, RF-18, RF-19)', () => {
     await ctx?.cerrar();
   });
 
+  // Los tests adelantan el reloj de a 7 días y se acumulan: una sesión
+  // nueva por test evita que la de la Arquitecta venza en el medio.
+  beforeEach(async () => {
+    arq = await sesionComo(ctx, 'ARQUITECTA');
+    api = apiPresupuestos(ctx, arq);
+  });
+
   describe('vencimiento (CA-17.1)', () => {
     it('pasada la vigencia queda Vencido: el link lo muestra y no se puede aceptar', async () => {
       const p = await api.obraLista();
