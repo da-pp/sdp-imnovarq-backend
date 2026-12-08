@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { responderAlta } from '../../common/idempotencia.js';
 import { Devuelve, Errores } from '../../common/openapi/documentar.js';
 import { IdPipe } from '../../common/validacion/id.js';
 import { Actual, type UsuarioActual } from '../auth/sesion-actual.js';
@@ -24,17 +26,18 @@ export class RelevamientosController {
 
   @Post()
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
-  @Devuelve(respuestas.relevamiento)
-  @Errores('NO_ENCONTRADO', 'CONFLICTO', 'CLIENTE_INACTIVO')
+  @Devuelve(respuestas.relevamiento, [200])
+  @Errores('NO_ENCONTRADO', 'CONFLICTO', 'CLIENTE_INACTIVO', 'ID_EN_USO')
   @ApiOperation({
     summary:
-      'Crea el relevamiento del cliente, opcionalmente desde una cita suya (CA-5.1, CA-5.4)',
+      'Crea el relevamiento del cliente, opcionalmente desde una cita suya (CA-5.1, CA-5.4); con el mismo id y los mismos datos devuelve el existente (200)',
   })
-  crear(
+  async crear(
     @Body({ schema: altaRelevamiento }) datos: AltaRelevamiento,
     @Actual() u: UsuarioActual,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.relevamientos.crear(datos, u);
+    return responderAlta(res, await this.relevamientos.crear(datos, u));
   }
 
   @Get(':id')
@@ -61,17 +64,21 @@ export class RelevamientosController {
 
   @Post(':id/ambientes')
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
-  @Devuelve(respuestas.ambiente)
-  @Errores('NO_ENCONTRADO')
+  @Devuelve(respuestas.ambiente, [200])
+  @Errores('NO_ENCONTRADO', 'ID_EN_USO')
   @ApiOperation({
     summary:
-      'Agrega un ambiente con medidas en metros; las fotos van por /archivos/subidas (CA-5.2)',
+      'Agrega un ambiente con medidas en metros; las fotos van por /archivos/subidas (CA-5.2). Con el mismo id y los mismos datos devuelve el existente (200)',
   })
-  agregarAmbiente(
+  async agregarAmbiente(
     @Param('id', id) relevamientoId: string,
     @Body({ schema: altaAmbiente }) datos: AltaAmbiente,
     @Actual() u: UsuarioActual,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.relevamientos.agregarAmbiente(relevamientoId, datos, u);
+    return responderAlta(
+      res,
+      await this.relevamientos.agregarAmbiente(relevamientoId, datos, u),
+    );
   }
 }

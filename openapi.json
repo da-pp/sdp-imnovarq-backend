@@ -3948,6 +3948,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el recurso existente (200); con otro cuerpo, 409 ID_EN_USO",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "tipo": {
                     "default": "PERSONA",
                     "type": "string",
@@ -4036,6 +4042,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cliente"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Creado",
             "content": {
@@ -4077,7 +4093,7 @@
             }
           },
           "409": {
-            "description": "`CLIENTE_DUPLICADO`: Ya hay un cliente con ese email o teléfono",
+            "description": "`CLIENTE_DUPLICADO`: Ya hay un cliente con ese email o teléfono. `ID_EN_USO`: Ese id ya se usó para un alta con otros datos",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4107,7 +4123,7 @@
             }
           }
         },
-        "summary": "Alta de un cliente Potencial (CA-1.1 a CA-1.3)",
+        "summary": "Alta de un cliente Potencial (CA-1.1 a CA-1.3); con el mismo id y los mismos datos devuelve la ficha existente (200)",
         "tags": [
           "clientes"
         ],
@@ -4115,6 +4131,7 @@
           "CLIENTE_DUPLICADO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
+          "ID_EN_USO",
           "NO_AUTENTICADO",
           "SIN_PERMISO",
           "SOPORTE_SOLO_LECTURA",
@@ -4289,7 +4306,7 @@
             }
           }
         },
-        "summary": "Fichas vigentes con el mismo email o teléfono (CA-1.2)",
+        "summary": "Fichas con el mismo email o teléfono, también las inactivas (con su estado) para reactivarlas en lugar de duplicar (CA-1.2)",
         "tags": [
           "clientes"
         ],
@@ -4525,7 +4542,7 @@
             }
           },
           "400": {
-            "description": "`VALIDACION`: Datos inválidos",
+            "description": "`CONTACTO_REQUERIDO`: El cliente necesita un email o un teléfono. `VALIDACION`: Datos inválidos",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4595,12 +4612,13 @@
             }
           }
         },
-        "summary": "Edita la ficha (auditado sin valores personales)",
+        "summary": "Edita la ficha (auditado sin valores personales); debe quedar un email o un teléfono (CA-1.1)",
         "tags": [
           "clientes"
         ],
         "x-codigos-error": [
           "CLIENTE_DUPLICADO",
+          "CONTACTO_REQUERIDO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
           "NO_AUTENTICADO",
@@ -5490,6 +5508,16 @@
               }
             }
           },
+          "409": {
+            "description": "`CLIENTE_INACTIVO`: El cliente está inactivo: reactivalo primero",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
             "content": {
@@ -5511,11 +5539,12 @@
             }
           }
         },
-        "summary": "Contacto sin acceso ligado a un cliente o una obra (CA-6.1)",
+        "summary": "Contacto sin acceso ligado a un cliente (no inactivo) o una obra (CA-6.1)",
         "tags": [
           "clientes"
         ],
         "x-codigos-error": [
+          "CLIENTE_INACTIVO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
           "NO_AUTENTICADO",
@@ -5753,6 +5782,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el recurso existente (200); con otro cuerpo, 409 ID_EN_USO",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "clienteId": {
                     "type": "string",
                     "format": "uuid",
@@ -5804,6 +5839,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitaAgendada"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Creado",
             "content": {
@@ -5854,6 +5899,16 @@
               }
             }
           },
+          "409": {
+            "description": "`CLIENTE_INACTIVO`: El cliente está inactivo: reactivalo primero. `ID_EN_USO`: Ese id ya se usó para un alta con otros datos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
             "content": {
@@ -5875,13 +5930,15 @@
             }
           }
         },
-        "summary": "Agenda una cita; avisa superposiciones sin bloquear y envía la confirmación si se pide (CA-4.1 a CA-4.3)",
+        "summary": "Agenda una cita; avisa superposiciones sin bloquear y envía la confirmación si se pide (CA-4.1 a CA-4.3). Con el mismo id y los mismos datos devuelve la cita existente (200) sin volver a enviar la confirmación",
         "tags": [
           "agenda"
         ],
         "x-codigos-error": [
+          "CLIENTE_INACTIVO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
+          "ID_EN_USO",
           "NO_AUTENTICADO",
           "NO_ENCONTRADO",
           "SIN_PERMISO",
@@ -6190,6 +6247,10 @@
                     "type": "string",
                     "maxLength": 500,
                     "format": "uri"
+                  },
+                  "enviarConfirmacion": {
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -6206,7 +6267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Cita"
+                  "$ref": "#/components/schemas/CitaAgendada"
                 }
               }
             }
@@ -6252,7 +6313,7 @@
             }
           },
           "409": {
-            "description": "`TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "description": "`CLIENTE_INACTIVO`: El cliente está inactivo: reactivalo primero. `TRANSICION_INVALIDA`: Transición de estado no permitida",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6282,11 +6343,12 @@
             }
           }
         },
-        "summary": "La cita queda Reprogramada y se crea otra Agendada enlazada, que se devuelve (CA-4.4)",
+        "summary": "La cita queda Reprogramada y se crea otra Agendada enlazada, que se devuelve con las superposiciones (sin bloquear) y la confirmación si se pide, como el alta (CA-4.2 a CA-4.4)",
         "tags": [
           "agenda"
         ],
         "x-codigos-error": [
+          "CLIENTE_INACTIVO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
           "NO_AUTENTICADO",
@@ -6875,6 +6937,12 @@
                       "maxLength": 500
                     }
                   },
+                  "id": {
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el recurso existente (200); con otro cuerpo, 409 ID_EN_USO",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "clienteId": {
                     "type": "string",
                     "format": "uuid",
@@ -6896,6 +6964,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Relevamiento"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Creado",
             "content": {
@@ -6947,7 +7025,7 @@
             }
           },
           "409": {
-            "description": "`CONFLICTO`: Conflicto con el estado actual",
+            "description": "`CLIENTE_INACTIVO`: El cliente está inactivo: reactivalo primero. `CONFLICTO`: Conflicto con el estado actual. `ID_EN_USO`: Ese id ya se usó para un alta con otros datos",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6977,14 +7055,16 @@
             }
           }
         },
-        "summary": "Crea el relevamiento del cliente, opcionalmente desde una cita suya (CA-5.1, CA-5.4)",
+        "summary": "Crea el relevamiento del cliente, opcionalmente desde una cita suya (CA-5.1, CA-5.4); con el mismo id y los mismos datos devuelve el existente (200)",
         "tags": [
           "relevamientos"
         ],
         "x-codigos-error": [
+          "CLIENTE_INACTIVO",
           "CONFLICTO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
+          "ID_EN_USO",
           "NO_AUTENTICADO",
           "NO_ENCONTRADO",
           "SIN_PERMISO",
@@ -7342,6 +7422,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el recurso existente (200); con otro cuerpo, 409 ID_EN_USO",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "tipo": {
                     "type": "string",
                     "enum": [
@@ -7401,6 +7487,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmbienteRelevado"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Creado",
             "content": {
@@ -7451,6 +7547,16 @@
               }
             }
           },
+          "409": {
+            "description": "`ID_EN_USO`: Ese id ya se usó para un alta con otros datos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
             "content": {
@@ -7472,13 +7578,14 @@
             }
           }
         },
-        "summary": "Agrega un ambiente con medidas en metros; las fotos van por /archivos/subidas (CA-5.2)",
+        "summary": "Agrega un ambiente con medidas en metros; las fotos van por /archivos/subidas (CA-5.2). Con el mismo id y los mismos datos devuelve el existente (200)",
         "tags": [
           "relevamientos"
         ],
         "x-codigos-error": [
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
+          "ID_EN_USO",
           "NO_AUTENTICADO",
           "NO_ENCONTRADO",
           "SIN_PERMISO",
@@ -7577,7 +7684,10 @@
           "METODO_INGRESO_UNICO",
           "NOTIFICACION_OBLIGATORIA",
           "CLIENTE_DUPLICADO",
-          "CLIENTE_NO_ACTIVO"
+          "CLIENTE_NO_ACTIVO",
+          "CLIENTE_INACTIVO",
+          "CONTACTO_REQUERIDO",
+          "ID_EN_USO"
         ]
       },
       "ErrorDeCampo": {
@@ -8274,6 +8384,12 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Última modificación (Constitución VI)"
           }
         },
         "required": [
@@ -8293,7 +8409,8 @@
           "estado",
           "motivoInactivacion",
           "tieneCuenta",
-          "createdAt"
+          "createdAt",
+          "actualizadoEn"
         ],
         "additionalProperties": false
       },
@@ -8438,6 +8555,12 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Última modificación (Constitución VI)"
           },
           "contactosAdicionales": {
             "type": "array",
@@ -8698,7 +8821,8 @@
           "estado",
           "motivoInactivacion",
           "tieneCuenta",
-          "createdAt"
+          "createdAt",
+          "actualizadoEn"
         ],
         "additionalProperties": false
       },
@@ -8952,6 +9076,12 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Última modificación (Constitución VI)"
           }
         },
         "required": [
@@ -8966,7 +9096,8 @@
           "estado",
           "motivoCancelacion",
           "citaAnteriorId",
-          "createdAt"
+          "createdAt",
+          "actualizadoEn"
         ],
         "additionalProperties": false
       },
@@ -9040,6 +9171,12 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Última modificación (Constitución VI)"
+          },
           "superposiciones": {
             "type": "array",
             "items": {
@@ -9094,6 +9231,7 @@
           "motivoCancelacion",
           "citaAnteriorId",
           "createdAt",
+          "actualizadoEn",
           "superposiciones",
           "confirmacionEnviada"
         ],
@@ -9229,6 +9367,12 @@
               "$ref": "#/components/schemas/Archivo"
             },
             "description": "Fotos del ambiente"
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Última modificación (Constitución VI)"
           }
         },
         "required": [
@@ -9239,7 +9383,8 @@
           "ancho",
           "alto",
           "observaciones",
-          "archivos"
+          "archivos",
+          "actualizadoEn"
         ],
         "additionalProperties": false
       },

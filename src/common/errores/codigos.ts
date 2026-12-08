@@ -74,6 +74,10 @@ export const CATALOGO_ERRORES = {
     status: 400,
     titulo: 'El cliente necesita un email o un teléfono',
   },
+  ID_EN_USO: {
+    status: 409,
+    titulo: 'Ese id ya se usó para un alta con otros datos',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

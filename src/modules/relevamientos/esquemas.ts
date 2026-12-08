@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idDelCliente } from '../../common/idempotencia.js';
 import { TipoAmbiente, TipoInmueble } from '../../generated/prisma/enums.js';
 
 /**
@@ -48,12 +49,21 @@ const camposRelevamiento = {
   reglamento: reglamento.nullable(),
 };
 
+/** Los campos del alta que se comparan en un reintento con el mismo id (T033). */
+export const CAMPOS_RELEVAMIENTO = Object.keys(
+  camposRelevamiento,
+) as (keyof typeof camposRelevamiento)[];
+
 /** CA-5.1, CA-5.4. */
 export const altaRelevamiento = z
   .strictObject(camposRelevamiento)
   .partial()
   .required({ direccion: true })
-  .extend({ clienteId: z.uuid(), citaId: z.uuid().optional() });
+  .extend({
+    id: idDelCliente,
+    clienteId: z.uuid(),
+    citaId: z.uuid().optional(),
+  });
 
 export const edicionRelevamiento = z
   .strictObject(camposRelevamiento)
@@ -62,6 +72,7 @@ export const edicionRelevamiento = z
 
 /** CA-5.2. */
 export const altaAmbiente = z.strictObject({
+  id: idDelCliente,
   tipo: z.enum(TipoAmbiente),
   nombre: z.string().trim().max(100).optional(),
   largo: medida.optional(),

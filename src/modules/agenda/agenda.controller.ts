@@ -6,11 +6,14 @@ import {
   Param,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import { idDelCliente, responderAlta } from '../../common/idempotencia.js';
 import { Devuelve, Errores } from '../../common/openapi/documentar.js';
 import { IdPipe } from '../../common/validacion/id.js';
 import { MotivoCita } from '../../generated/prisma/enums.js';
@@ -27,6 +30,7 @@ const duracion = z.number().int().min(5).max(720);
 
 const alta = z
   .strictObject({
+    id: idDelCliente,
     clienteId: z.uuid(),
     inicio: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
     duracionMin: duracion,
@@ -90,18 +94,22 @@ export class AgendaController {
 
   @Post('citas')
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
-  @Devuelve(respuestas.citaAgendada)
-  @Errores('NO_ENCONTRADO', 'CLIENTE_INACTIVO')
+  @Devuelve(respuestas.citaAgendada, [200])
+  @Errores('NO_ENCONTRADO', 'CLIENTE_INACTIVO', 'ID_EN_USO')
   @ApiOperation({
     summary:
-      'Agenda una cita; avisa superposiciones sin bloquear y envía la confirmación si se pide (CA-4.1 a CA-4.3)',
+      'Agenda una cita; avisa superposiciones sin bloquear y envía la confirmación si se pide (CA-4.1 a CA-4.3). Con el mismo id y los mismos datos devuelve la cita existente (200) sin volver a enviar la confirmación',
   })
-  agendar(
+  async agendar(
     @Body({ schema: alta }) datos: z.infer<typeof alta>,
     @Actual() u: UsuarioActual,
     @Contexto() contexto: ContextoPeticion,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.citas.agendar(datos, actor(u), contexto);
+    return responderAlta(
+      res,
+      await this.citas.agendar(datos, actor(u), contexto),
+    );
   }
 
   @Post('citas/:id/realizar')

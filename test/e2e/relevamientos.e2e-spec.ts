@@ -233,6 +233,100 @@ describe('Relevamientos (RF-5)', () => {
     });
   });
 
+  describe('altas idempotentes con id del cliente (Constitución VI, H7)', () => {
+    it('relevamiento: mismo id y mismo cuerpo devuelve el existente (200) con un solo registro; otro cuerpo, 409 ID_EN_USO', async () => {
+      const datos = {
+        id: randomUUID(),
+        clienteId: (await crearCliente(ctx)).id,
+        direccion: 'Calle Falsa 123',
+        superficieTotal: '120.5',
+        servicios: { luz: true, agua: false },
+        reglamento: { usoAscensor: 'Solo mañanas', horariosRuido: '9 a 18' },
+      };
+      const primera = await crear(datos);
+      expect(primera.status).toBe(201);
+      expect(primera.body.id).toBe(datos.id);
+
+      const reintento = await crear(datos);
+      expect(reintento.status).toBe(200);
+      expect(reintento.body).toEqual(primera.body);
+      expect(
+        await ctx.prisma.relevamiento.count({ where: { id: datos.id } }),
+      ).toBe(1);
+
+      esProblema(
+        await crear({ ...datos, direccion: 'Otra 1' }),
+        409,
+        'ID_EN_USO',
+      );
+    });
+
+    it('relevamiento: dos altas simultáneas con el mismo id: un solo registro', async () => {
+      for (let i = 0; i < 5; i++) {
+        const datos = {
+          id: randomUUID(),
+          clienteId: (await crearCliente(ctx)).id,
+          direccion: 'Av. Siempreviva 742',
+        };
+        const respuestas = await Promise.all([crear(datos), crear(datos)]);
+        expect(respuestas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          200, 201,
+        ]);
+        expect(
+          await ctx.prisma.relevamiento.count({
+            where: { clienteId: datos.clienteId },
+          }),
+        ).toBe(1);
+      }
+    });
+
+    it('ambiente: mismo id y mismo cuerpo devuelve el existente (200) con un solo registro; otro cuerpo, 409 ID_EN_USO', async () => {
+      const r = await crear();
+      const datos = { id: randomUUID(), nombre: 'Cocina', largo: '3.2' };
+      const primera = await ambiente(r.body.id, datos);
+      expect(primera.status).toBe(201);
+      expect(primera.body).toMatchObject({ id: datos.id, largo: '3.20' });
+      expect(primera.body.actualizadoEn).toEqual(expect.any(String));
+
+      const reintento = await ambiente(r.body.id, datos);
+      expect(reintento.status).toBe(200);
+      expect(reintento.body).toEqual(primera.body);
+      expect(
+        await ctx.prisma.ambienteRelevado.count({
+          where: { relevamientoId: r.body.id },
+        }),
+      ).toBe(1);
+
+      esProblema(
+        await ambiente(r.body.id, { ...datos, alto: '2.70' }),
+        409,
+        'ID_EN_USO',
+      );
+      // El mismo id en otro relevamiento también es otro cuerpo.
+      const otro = await crear();
+      esProblema(await ambiente(otro.body.id, datos), 409, 'ID_EN_USO');
+    });
+
+    it('ambiente: dos altas simultáneas con el mismo id (el reintento con mala señal): un solo registro', async () => {
+      for (let i = 0; i < 5; i++) {
+        const r = await crear();
+        const datos = { id: randomUUID() };
+        const respuestas = await Promise.all([
+          ambiente(r.body.id, datos),
+          ambiente(r.body.id, datos),
+        ]);
+        expect(respuestas.map((x) => x.status).sort((a, b) => a - b)).toEqual([
+          200, 201,
+        ]);
+        expect(
+          await ctx.prisma.ambienteRelevado.count({
+            where: { relevamientoId: r.body.id },
+          }),
+        ).toBe(1);
+      }
+    });
+  });
+
   describe('fotos y adjuntos (CA-5.2, CA-5.3, CA-5.5)', () => {
     it('sube una foto a un ambiente, genera su miniatura y se descarga por la API', async () => {
       const r = await crear();

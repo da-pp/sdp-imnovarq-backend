@@ -7,10 +7,13 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type { z } from 'zod';
 import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
+import { responderAlta } from '../../common/idempotencia.js';
 import { Devuelve, Errores } from '../../common/openapi/documentar.js';
 import { IdPipe } from '../../common/validacion/id.js';
 import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
@@ -63,15 +66,22 @@ export class ClientesController {
 
   @Post()
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
-  @Devuelve(respuestas.cliente)
-  @Errores('CLIENTE_DUPLICADO')
-  @ApiOperation({ summary: 'Alta de un cliente Potencial (CA-1.1 a CA-1.3)' })
-  alta(
+  @Devuelve(respuestas.cliente, [200])
+  @Errores('CLIENTE_DUPLICADO', 'ID_EN_USO')
+  @ApiOperation({
+    summary:
+      'Alta de un cliente Potencial (CA-1.1 a CA-1.3); con el mismo id y los mismos datos devuelve la ficha existente (200)',
+  })
+  async alta(
     @Body({ schema: esquemas.alta }) datos: esquemas.Alta,
     @Actual() u: UsuarioActual,
     @Contexto() contexto: ContextoPeticion,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.clientes.alta(datos, actor(u), contexto);
+    return responderAlta(
+      res,
+      await this.clientes.alta(datos, actor(u), contexto),
+    );
   }
 
   @Get('duplicados')

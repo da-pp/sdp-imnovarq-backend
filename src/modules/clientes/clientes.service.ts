@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import { altaIdempotente, mismoCuerpo } from '../../common/idempotencia.js';
 import type { ClientesPort, Prellenado } from '../../common/puertos.js';
 import type { DatosFiscales } from '../../common/validacion/documento.js';
 import { aE164 } from '../../common/validacion/telefono.js';
@@ -8,7 +9,7 @@ import type { Cliente, Prisma } from '../../generated/prisma/client.js';
 import type { EstadoCliente } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
-import type { Alta, Edicion } from './esquemas.js';
+import { CAMPOS_FICHA, type Alta, type Edicion } from './esquemas.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -32,6 +33,7 @@ export function clientePublico(c: Cliente) {
     motivoInactivacion: c.motivoInactivacion,
     tieneCuenta: c.usuarioId !== null,
     createdAt: c.createdAt,
+    actualizadoEn: c.updatedAt,
   };
 }
 
@@ -101,7 +103,27 @@ export class ClientesService implements ClientesPort {
     throw e;
   }
 
-  async alta(datos: Alta, actorId: string, contexto?: ContextoPeticion) {
+  /**
+   * Alta idempotente con el id del cliente (T033): el reintento con el mismo
+   * id y los mismos campos de la ficha devuelve la existente.
+   */
+  alta(datos: Alta, actorId: string, contexto?: ContextoPeticion) {
+    const pick = (o: Record<string, unknown>) =>
+      Object.fromEntries(CAMPOS_FICHA.map((k) => [k, o[k]]));
+    return altaIdempotente({
+      id: datos.id,
+      buscar: (id) => this.prisma.cliente.findUnique({ where: { id } }),
+      igual: (c) => mismoCuerpo(pick(datos), pick(clientePublico(c))),
+      publicar: clientePublico,
+      crear: () => this.crear(datos, actorId, contexto),
+    });
+  }
+
+  private async crear(
+    datos: Alta,
+    actorId: string,
+    contexto?: ContextoPeticion,
+  ) {
     await this.siHayDuplicado(datos);
     try {
       return await this.prisma.$transaction(async (tx) => {

@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import { altaIdempotente, mismoCuerpo } from '../../common/idempotencia.js';
 import { NOTIFICADOR, type NotificadorPort } from '../../common/puertos.js';
 import type { Cita, Cliente, Prisma } from '../../generated/prisma/client.js';
 import type { EstadoCita, MotivoCita } from '../../generated/prisma/enums.js';
@@ -35,10 +36,12 @@ export function citaPublica(c: Cita) {
     motivoCancelacion: c.motivoCancelacion,
     citaAnteriorId: c.citaAnteriorId,
     createdAt: c.createdAt,
+    actualizadoEn: c.updatedAt,
   };
 }
 
 export type DatosCita = {
+  id?: string;
   clienteId: string;
   inicio: Date;
   duracionMin: number;
@@ -96,8 +99,45 @@ export class CitasService {
     return this.ocupados.de(usuarioId, desde, hasta);
   }
 
-  /** CA-4.1 a CA-4.3. */
-  async agendar(
+  /** Los campos del alta que se guardan, para comparar un reintento (T033). */
+  private static huella(
+    c: Pick<Cita, 'clienteId' | 'inicio' | 'duracionMin' | 'motivo'> & {
+      lugar?: string | null;
+      link?: string | null;
+    },
+  ) {
+    return {
+      clienteId: c.clienteId,
+      inicio: c.inicio,
+      duracionMin: c.duracionMin,
+      lugar: c.lugar,
+      link: c.link,
+      motivo: c.motivo,
+    };
+  }
+
+  /**
+   * CA-4.1 a CA-4.3, idempotente con el id del cliente (T033). El reintento
+   * devuelve la cita existente sin volver a enviar la confirmación ni repetir
+   * la auditoría; `enviarConfirmacion` no se guarda y no se compara.
+   */
+  agendar(datos: DatosCita, actorId: string, contexto?: ContextoPeticion) {
+    return altaIdempotente({
+      id: datos.id,
+      buscar: (id) =>
+        this.prisma.cita.findUnique({
+          where: { id },
+          include: { cliente: true },
+        }),
+      igual: (c) =>
+        mismoCuerpo(CitasService.huella(datos), CitasService.huella(c)),
+      publicar: (c) =>
+        this.conAvisos(c, c.cliente, datos.enviarConfirmacion, actorId, false),
+      crear: () => this.crear(datos, actorId, contexto),
+    });
+  }
+
+  private async crear(
     datos: DatosCita,
     actorId: string,
     contexto?: ContextoPeticion,
@@ -111,6 +151,7 @@ export class CitasService {
       await exigirClienteVigente(tx, datos.clienteId);
       const c = await tx.cita.create({
         data: {
+          id: datos.id,
           clienteId: datos.clienteId,
           inicio: datos.inicio,
           duracionMin: datos.duracionMin,
@@ -148,15 +189,18 @@ export class CitasService {
   /**
    * CA-4.2 y CA-4.3, al agendar y al reprogramar: superposiciones (sin
    * bloquear) y la confirmación por email si se pide y el cliente tiene email.
+   * En el reintento de un alta (`enviar` en false) responde como el original
+   * pero no la vuelve a mandar.
    */
   private async conAvisos(
     cita: Cita,
     cliente: Pick<Cliente, 'email' | 'nombre'>,
     enviarConfirmacion: boolean,
     actorId: string,
+    enviar = true,
   ) {
     const confirmacionEnviada = Boolean(enviarConfirmacion && cliente.email);
-    if (confirmacionEnviada)
+    if (confirmacionEnviada && enviar)
       await this.notificador.enviar({
         tipo: 'CITA_CONFIRMACION',
         para: cliente.email!,

@@ -19,6 +19,7 @@ const campos = {
     .nullable()
     .describe('La cita reprogramada de la que nace (CA-4.4)'),
   createdAt: fecha(),
+  actualizadoEn: fecha().describe('Última modificación (Constitución VI)'),
 };
 
 export const cita = esquema('Cita', z.strictObject(campos));

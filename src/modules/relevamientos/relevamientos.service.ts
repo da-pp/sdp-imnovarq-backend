@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import { altaIdempotente, mismoCuerpo } from '../../common/idempotencia.js';
 import type {
   AmbienteRelevado,
   Archivo,
@@ -14,10 +15,11 @@ import {
 import type { UsuarioActual } from '../auth/sesion-actual.js';
 import { AlcanceClientes } from '../clientes/alcance.js';
 import { exigirClienteVigente } from '../clientes/vigente.js';
-import type {
-  AltaAmbiente,
-  AltaRelevamiento,
-  EdicionRelevamiento,
+import {
+  type AltaAmbiente,
+  type AltaRelevamiento,
+  CAMPOS_RELEVAMIENTO,
+  type EdicionRelevamiento,
 } from './esquemas.js';
 import type {
   AmbienteParaPresupuesto,
@@ -27,6 +29,14 @@ import type {
 } from './puertos.js';
 
 const dec = (d: Prisma.Decimal | null) => (d ? d.toFixed(2) : null);
+/** Un decimal del pedido («3.2», «003.20») con el formato de `dec`, para comparar (T033). */
+const dec2 = (v: string | null | undefined) => {
+  if (v == null) return null;
+  const [enteros, decimales = ''] = v.split('.');
+  return `${BigInt(enteros)}.${decimales.padEnd(2, '0')}`;
+};
+const DECIMALES_RELEVAMIENTO = ['superficieTotal', 'superficieIntervenir'];
+const MEDIDAS = ['largo', 'ancho', 'alto'] as const;
 const json = <T>(v: Prisma.JsonValue) => (v ?? null) as T | null;
 /** null de la API → borra el JSON en la base. */
 const aJson = (v: object | null | undefined) =>
@@ -72,6 +82,7 @@ export class RelevamientosService
       archivos: archivos
         .filter((f) => f.entidadId === a.id)
         .map(archivoPublico),
+      actualizadoEn: a.updatedAt,
     };
   }
 
@@ -105,7 +116,31 @@ export class RelevamientosService
     };
   }
 
-  /** CA-5.1, CA-5.4. La cita, si viene, tiene que ser del mismo cliente. */
+  /**
+   * Los campos del alta, para comparar un reintento con el mismo id (T033):
+   * del pedido (`r` ausente) o del relevamiento guardado.
+   */
+  private huellaRelevamiento(d: AltaRelevamiento, r?: Relevamiento) {
+    const fuente = (r ?? d) as Record<string, unknown>;
+    const huella: Record<string, unknown> = {
+      clienteId: fuente.clienteId,
+      citaId: fuente.citaId,
+    };
+    for (const k of CAMPOS_RELEVAMIENTO) {
+      const v = fuente[k];
+      huella[k] = !DECIMALES_RELEVAMIENTO.includes(k)
+        ? v
+        : r
+          ? dec(v as Prisma.Decimal | null)
+          : dec2(v as string | null | undefined);
+    }
+    return huella;
+  }
+
+  /**
+   * CA-5.1, CA-5.4. La cita, si viene, tiene que ser del mismo cliente.
+   * Idempotente con el id del cliente (T033); el permiso se exige antes.
+   */
   async crear(datos: AltaRelevamiento, u: UsuarioActual) {
     const cliente = await this.prisma.cliente.findUnique({
       where: { id: datos.clienteId },
@@ -113,6 +148,25 @@ export class RelevamientosService
     });
     if (!cliente) throw new ErrorNegocio('NO_ENCONTRADO');
     await this.exigir(u, cliente.id);
+    return altaIdempotente({
+      id: datos.id,
+      buscar: (id) =>
+        this.prisma.relevamiento.findUnique({
+          where: { id },
+          include: { ambientes: { orderBy: { createdAt: 'asc' } } },
+        }),
+      igual: (r) =>
+        mismoCuerpo(
+          this.huellaRelevamiento(datos),
+          this.huellaRelevamiento(datos, r),
+        ),
+      publicar: (r) => this.publico(r),
+      crear: () => this.insertar(datos, cliente.id),
+    });
+  }
+
+  private async insertar(datos: AltaRelevamiento, clienteId: string) {
+    const cliente = { id: clienteId };
     if (datos.citaId) {
       const cita = await this.prisma.cita.findUnique({
         where: { id: datos.citaId },
@@ -158,14 +212,43 @@ export class RelevamientosService
     return this.publico(await this.cargar(id));
   }
 
-  /** CA-5.2. Las fotos se suben después, por tus, con entidad `ambiente`. */
+  /**
+   * CA-5.2. Las fotos se suben después, por tus, con entidad `ambiente`.
+   * Idempotente con el id del cliente (T033): el reintento con mala señal no
+   * duplica el ambiente. El mismo id en otro relevamiento es otro cuerpo.
+   */
   async agregarAmbiente(id: string, datos: AltaAmbiente, u: UsuarioActual) {
     const r = await this.cargar(id);
     await this.exigir(u, r.clienteId);
-    const a = await this.prisma.ambienteRelevado.create({
-      data: { ...datos, relevamientoId: id },
+    const pedido = {
+      relevamientoId: id,
+      tipo: datos.tipo,
+      nombre: datos.nombre,
+      observaciones: datos.observaciones,
+      ...Object.fromEntries(MEDIDAS.map((k) => [k, dec2(datos[k])])),
+    };
+    return altaIdempotente({
+      id: datos.id,
+      buscar: (aid) =>
+        this.prisma.ambienteRelevado.findUnique({ where: { id: aid } }),
+      igual: (a) =>
+        mismoCuerpo(pedido, {
+          relevamientoId: a.relevamientoId,
+          tipo: a.tipo,
+          nombre: a.nombre,
+          observaciones: a.observaciones,
+          ...Object.fromEntries(MEDIDAS.map((k) => [k, dec(a[k])])),
+        }),
+      publicar: async (a) =>
+        this.ambientePublico(a, await this.archivos.de('ambiente', [a.id])),
+      crear: async () =>
+        this.ambientePublico(
+          await this.prisma.ambienteRelevado.create({
+            data: { ...datos, relevamientoId: id },
+          }),
+          [],
+        ),
     });
-    return this.ambientePublico(a, []);
   }
 
   // ─── Puertos para las specs 003 y 005 ─────────────────────────────────────

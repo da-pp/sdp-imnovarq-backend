@@ -36,6 +36,7 @@ export const cliente = esquema(
     motivoInactivacion: z.string().nullable(),
     tieneCuenta: z.boolean(),
     createdAt: fecha(),
+    actualizadoEn: fecha().describe('Última modificación (Constitución VI)'),
   }),
 );
 

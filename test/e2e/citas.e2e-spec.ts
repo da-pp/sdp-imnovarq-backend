@@ -129,6 +129,67 @@ describe('Citas (RF-4)', () => {
     });
   });
 
+  describe('alta idempotente con id del cliente (Constitución VI, H7)', () => {
+    const cuerpo = async () => ({
+      id: randomUUID(),
+      clienteId: (await crearCliente(ctx)).id,
+      inicio: horario().toISOString(),
+    });
+
+    it('mismo id y mismo cuerpo: devuelve la cita existente (200), un solo registro y sin otra confirmación', async () => {
+      const datos = await cuerpo();
+      const primera = await agendar({ ...datos, enviarConfirmacion: true });
+      expect(primera.status).toBe(201);
+      expect(primera.body).toMatchObject({ id: datos.id, estado: 'AGENDADA' });
+      expect(primera.body.actualizadoEn).toEqual(expect.any(String));
+      const email = (
+        await ctx.prisma.cliente.findUniqueOrThrow({
+          where: { id: datos.clienteId },
+        })
+      ).email!;
+      const enviadas = ctx.dobles.notificador.de(email, 'CITA_CONFIRMACION');
+
+      const reintento = await agendar({ ...datos, enviarConfirmacion: true });
+      expect(reintento.status).toBe(200);
+      expect(reintento.body).toEqual(primera.body);
+      expect(await ctx.prisma.cita.count({ where: { id: datos.id } })).toBe(1);
+      expect(await auditorias('CITA_AGENDADA', datos.id)).toHaveLength(1);
+      expect(
+        ctx.dobles.notificador.de(email, 'CITA_CONFIRMACION'),
+      ).toHaveLength(enviadas.length);
+    });
+
+    it('mismo id con otro cuerpo: 409 ID_EN_USO', async () => {
+      const datos = await cuerpo();
+      expect((await agendar(datos)).status).toBe(201);
+      esProblema(
+        await agendar({ ...datos, duracionMin: 30 }),
+        409,
+        'ID_EN_USO',
+      );
+      esProblema(
+        await agendar({ ...datos, clienteId: (await crearCliente(ctx)).id }),
+        409,
+        'ID_EN_USO',
+      );
+    });
+
+    it('dos altas simultáneas con el mismo id y cuerpo: un solo registro', async () => {
+      for (let i = 0; i < 5; i++) {
+        const datos = await cuerpo();
+        const respuestas = await Promise.all([agendar(datos), agendar(datos)]);
+        expect(respuestas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          200, 201,
+        ]);
+        expect(
+          await ctx.prisma.cita.count({
+            where: { clienteId: datos.clienteId },
+          }),
+        ).toBe(1);
+      }
+    });
+  });
+
   describe('cliente Inactivo (H15)', () => {
     it('no se le agenda una cita: 409 CLIENTE_INACTIVO', async () => {
       const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });

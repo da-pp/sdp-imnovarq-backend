@@ -33,6 +33,7 @@ export const ambiente = esquema(
     alto: decimal.nullable(),
     observaciones: z.string().nullable(),
     archivos: z.array(archivo).describe('Fotos del ambiente'),
+    actualizadoEn: fecha().describe('Última modificación (Constitución VI)'),
   }),
 );
 

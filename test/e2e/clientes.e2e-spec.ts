@@ -136,6 +136,60 @@ describe('Clientes (RF-1)', () => {
     });
   });
 
+  describe('alta idempotente con id del cliente (Constitución VI, H7)', () => {
+    const cuerpo = () => ({
+      id: randomUUID(),
+      nombre: 'Idem',
+      apellido: 'Potente',
+      email: emailUnico('idempotente'),
+    });
+
+    it('mismo id y mismo cuerpo: devuelve la ficha existente (200) y queda un solo registro', async () => {
+      const datos = cuerpo();
+      const primera = await alta(datos);
+      expect(primera.status).toBe(201);
+      expect(primera.body).toMatchObject({ id: datos.id, estado: 'POTENCIAL' });
+      expect(primera.body.actualizadoEn).toEqual(expect.any(String));
+
+      const reintento = await alta(datos);
+      expect(reintento.status).toBe(200);
+      expect(reintento.body).toEqual(primera.body);
+      expect(await ctx.prisma.cliente.count({ where: { id: datos.id } })).toBe(
+        1,
+      );
+      expect(await auditorias('CLIENTE_ALTA', datos.id)).toHaveLength(1);
+    });
+
+    it('mismo id con otro cuerpo: 409 ID_EN_USO y no cambia la ficha', async () => {
+      const datos = cuerpo();
+      expect((await alta(datos)).status).toBe(201);
+      esProblema(await alta({ ...datos, nombre: 'Otro' }), 409, 'ID_EN_USO');
+      esProblema(
+        await alta({ ...datos, email: emailUnico('otro') }),
+        409,
+        'ID_EN_USO',
+      );
+      const ficha = await ctx.prisma.cliente.findUniqueOrThrow({
+        where: { id: datos.id },
+      });
+      expect(ficha.nombre).toBe('Idem');
+    });
+
+    it('dos altas simultáneas con el mismo id y cuerpo: un solo registro', async () => {
+      for (let i = 0; i < 5; i++) {
+        const datos = cuerpo();
+        const respuestas = await Promise.all([alta(datos), alta(datos)]);
+        expect(respuestas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          200, 201,
+        ]);
+        expect(
+          await ctx.prisma.cliente.count({ where: { email: datos.email } }),
+        ).toBe(1);
+        expect(await auditorias('CLIENTE_ALTA', datos.id)).toHaveLength(1);
+      }
+    });
+  });
+
   describe('duplicados (CA-1.2)', () => {
     it('avisa antes de guardar si el email o el teléfono ya están en otra ficha', async () => {
       const existente = await crearCliente(ctx);

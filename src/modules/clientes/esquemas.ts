@@ -6,6 +6,7 @@ import {
   TipoDocumento,
 } from '../../generated/prisma/enums.js';
 import { cuitValido, soloDigitos } from '../../common/validacion/documento.js';
+import { idDelCliente } from '../../common/idempotencia.js';
 import { telefonoE164 } from '../../common/validacion/telefono.js';
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
@@ -25,6 +26,9 @@ const campos = {
   canalPreferido: texto(100).nullable(),
   horarioContacto: texto(200).nullable(),
 };
+
+/** Los campos del alta que se comparan en un reintento con el mismo id (T033). */
+export const CAMPOS_FICHA = Object.keys(campos) as (keyof typeof campos)[];
 
 type Documento = {
   tipoDocumento?: TipoDocumento | null;
@@ -59,6 +63,7 @@ function validarDocumento(d: Documento, ctx: z.RefinementCtx) {
 
 export const alta = z
   .strictObject({
+    id: idDelCliente,
     ...campos,
     tipo: campos.tipo.default('PERSONA'),
     razonSocial: campos.razonSocial.optional(),
