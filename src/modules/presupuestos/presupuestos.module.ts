@@ -1,4 +1,16 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
+import { PdfModule } from '../../workers/pdf/pdf.module.js';
+import { ArchivosModule } from '../archivos/archivos.module.js';
+import { DocumentoService } from './envio/documento.service.js';
+import { Enlaces } from './envio/enlace.js';
+import { EnvioController } from './envio/envio.controller.js';
+import { EnvioService } from './envio/envio.service.js';
+import {
+  ProgramadorPdf,
+  TrabajosPresupuesto,
+} from './envio/trabajos.processor.js';
+import { COLA_PRESUPUESTOS } from './eventos.js';
 import { PRESUPUESTOS_DE_CLIENTE } from '../../common/puertos.js';
 import { RelevamientosModule } from '../relevamientos/relevamientos.module.js';
 import { PlanController } from './plan/plan.controller.js';
@@ -14,13 +26,23 @@ import { PresupuestosService } from './presupuestos.service.js';
  */
 @Global()
 @Module({
-  imports: [RelevamientosModule],
-  controllers: [PresupuestosController, PlanController],
+  imports: [
+    RelevamientosModule,
+    ArchivosModule,
+    PdfModule,
+    BullModule.registerQueue({ name: COLA_PRESUPUESTOS }),
+  ],
+  controllers: [PresupuestosController, PlanController, EnvioController],
   providers: [
     PresupuestosService,
     ContenidoService,
     PlanService,
     VistasService,
+    Enlaces,
+    EnvioService,
+    DocumentoService,
+    TrabajosPresupuesto,
+    ProgramadorPdf,
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
   exports: [PresupuestosService, PRESUPUESTOS_DE_CLIENTE],

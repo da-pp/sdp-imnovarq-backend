@@ -276,3 +276,15 @@ export const resumenesSegunPerfil = esquema(
   'ResumenesPresupuestoSegunPerfil',
   z.union([z.array(resumen), z.array(resumenCliente)]),
 );
+
+export const envio = esquema(
+  'EnvioPresupuesto',
+  z.strictObject({
+    estado: z.literal('ENVIADO'),
+    link: z.string().describe('Link público para copiar (WhatsApp)'),
+    venceEn: fecha(),
+    emailEnviado: z
+      .boolean()
+      .describe('false si el cliente no tiene email: mandá el link a mano'),
+  }),
+);

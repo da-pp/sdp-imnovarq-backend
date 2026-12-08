@@ -26,6 +26,7 @@ import {
   VIGENCIA_DIAS,
 } from './carga.js';
 import { copiarContenido } from './copia.js';
+import { Enlaces } from './envio/enlace.js';
 import type {
   AltaPresupuesto,
   EdicionPresupuesto,
@@ -64,6 +65,7 @@ export class PresupuestosService implements PresupuestosDeClientePort {
     @Inject(RELOJ) private readonly reloj: RelojPort,
     @Inject(AMBIENTES_PARA_PRESUPUESTO)
     private readonly relevados: AmbientesParaPresupuestoPort,
+    private readonly enlaces: Enlaces,
   ) {}
 
   ahora() {
@@ -72,7 +74,24 @@ export class PresupuestosService implements PresupuestosDeClientePort {
 
   /** Vista de la Arquitecta; las demás las arma el servicio de vistas (T023). */
   async vista(id: string, db: Prisma.TransactionClient = this.prisma) {
-    return vistaArquitecta(await cargar(db, id), { ahora: this.ahora() });
+    const p = await cargar(db, id);
+    const a = await db.apertura.aggregate({
+      where: { presupuestoId: id },
+      _min: { createdAt: true },
+      _max: { createdAt: true },
+      _count: true,
+    });
+    return vistaArquitecta(p, {
+      ahora: this.ahora(),
+      link: this.enlaces.deCifrado(p.tokenCifrado),
+      aperturas: a._count
+        ? {
+            primera: a._min.createdAt!,
+            ultima: a._max.createdAt!,
+            cantidad: a._count,
+          }
+        : null,
+    });
   }
 
   // ── Alta (CA-5.1 a CA-5.4) ──────────────────────────────────────────────

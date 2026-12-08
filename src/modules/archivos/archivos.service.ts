@@ -27,7 +27,8 @@ export const archivoPublico = (a: Archivo) => ({
 });
 
 /**
- * Tabla común de archivos (plan §5). Hoy sus entidades son del relevamiento;
+ * Tabla común de archivos (plan §5): fotos y adjuntos del relevamiento y el
+ * PDF de cada versión enviada de un presupuesto (spec 003, CA-12.4);
  * el permiso es el de la ficha del cliente a nivel COMPLETO (la Arquitecta).
  */
 @Injectable()
@@ -55,6 +56,13 @@ export class ArchivosService {
         select: { relevamiento: { select: { clienteId: true } } },
       });
       if (a) return a.relevamiento.clienteId;
+    }
+    if (uuid && entidad === 'presupuesto') {
+      const p = await this.prisma.presupuesto.findUnique({
+        where: { id: entidadId },
+        select: { clienteId: true },
+      });
+      if (p) return p.clienteId;
     }
     throw new ErrorNegocio('NO_ENCONTRADO');
   }
