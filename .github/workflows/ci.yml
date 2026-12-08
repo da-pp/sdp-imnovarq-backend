@@ -55,4 +55,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # PDF de presupuestos (spec 003, D-025): el mismo Chromium que usa Playwright en la web.
+      - run: npx playwright-core install --with-deps chromium
       - run: npm run test:e2e
