@@ -78,6 +78,79 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'Ese id ya se usó para un alta con otros datos',
   },
+  // Spec 003 (plan §6 y §6.1)
+  RUBRO_DUPLICADO: { status: 409, titulo: 'Ya hay un rubro con ese nombre' },
+  ITEM_INACTIVO: {
+    status: 409,
+    titulo: 'El ítem del catálogo está inactivo',
+  },
+  PRESUPUESTO_NO_EDITABLE: {
+    status: 409,
+    titulo: 'El presupuesto ya no se puede editar: generá una versión nueva',
+  },
+  PRESUPUESTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El presupuesto cambió mientras lo editabas: recargalo',
+  },
+  VARIABLE_DESCONOCIDA: {
+    status: 400,
+    titulo: 'La cláusula usa una variable que no existe',
+  },
+  VARIABLES_SIN_VALOR: {
+    status: 409,
+    titulo: 'Hay variables de las cláusulas sin completar',
+  },
+  PLANTILLA_INCOMPATIBLE: {
+    status: 409,
+    titulo: 'La plantilla es de otro tipo de presupuesto',
+  },
+  RELEVAMIENTO_DE_OTRO_CLIENTE: {
+    status: 409,
+    titulo: 'El relevamiento es de otro cliente',
+  },
+  TIPO_INCOMPATIBLE: {
+    status: 409,
+    titulo: 'Una obra lleva ambientes e ítems; un encargo, partidas',
+  },
+  SENA_REQUERIDA: {
+    status: 400,
+    titulo: 'La cuota 1 es la seña, con disparador al aceptar',
+  },
+  PLAN_NO_SUMA_TOTAL: {
+    status: 409,
+    titulo: 'El plan de cuotas no suma el total',
+  },
+  PRESUPUESTO_VACIO: {
+    status: 409,
+    titulo: 'El presupuesto no tiene nada para cobrar',
+  },
+  PRESUPUESTO_VENCIDO: { status: 409, titulo: 'El presupuesto venció' },
+  PRESUPUESTO_ANULADO: { status: 409, titulo: 'El presupuesto fue anulado' },
+  VERSION_REEMPLAZADA: {
+    status: 409,
+    titulo: 'Hay una versión más nueva de este presupuesto',
+  },
+  NO_SON_VERSIONES: {
+    status: 409,
+    titulo: 'Solo se comparan versiones del mismo presupuesto',
+  },
+  TERMINOS_REQUERIDOS: {
+    status: 400,
+    titulo: 'Hay que aceptar los términos',
+  },
+  SIN_PARTIDAS_ACEPTADAS: {
+    status: 400,
+    titulo: 'Elegí al menos una partida',
+  },
+  PARTIDA_VENCIDA: { status: 409, titulo: 'La partida venció' },
+  SESION_REQUERIDA: {
+    status: 401,
+    titulo: 'Iniciá sesión para responder este presupuesto',
+  },
+  PERMISO_INSUFICIENTE: {
+    status: 403,
+    titulo: 'Tu acceso no permite aceptar ni pedir cambios',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;
