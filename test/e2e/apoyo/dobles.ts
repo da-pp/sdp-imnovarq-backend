@@ -11,6 +11,7 @@ export const PUERTOS = {
   tareasAbiertas: 'TareasAbiertasPort',
   almacenamiento: 'AlmacenamientoPort',
   fotos: 'FotosExternasPort',
+  calendario: 'CalendarioGooglePort',
 } as const;
 
 export type TipoMensaje =
@@ -20,7 +21,10 @@ export type TipoMensaje =
   | 'DOSFA_RESETEADO'
   | 'PERMISO_CAMBIADO' // datos.cambios: [{ perfil, recurso, accion, antes, despues }], datos.por
   | 'SOLICITUD_SOPORTE' // datos.solicitudId, datos.motivo
-  | 'ARQUITECTA_TRANSFERIDA'; // datos.rol: ENTRANTE | SALIENTE, datos.nueva
+  | 'ARQUITECTA_TRANSFERIDA' // datos.rol: ENTRANTE | SALIENTE, datos.nueva
+  | 'CITA_CONFIRMACION' // spec 002: datos.citaId, datos.inicio, datos.lugar
+  | 'CITA_RECORDATORIO' // spec 002: datos.citaId, datos.inicio, datos.lugar
+  | 'GOOGLE_CALENDAR_RECONECTAR'; // spec 002 (CA-4.8)
 
 export type Mensaje = {
   tipo: TipoMensaje;
@@ -89,20 +93,25 @@ export class VerificadorGoogleFalso {
 }
 
 /**
- * PresupuestoAceptadoPort (spec 003): `resolver(token)` → `{ presupuestoId }` o null;
- * `vincularCuenta(presupuestoId, usuarioId)`.
+ * PresupuestoAceptadoPort (spec 003): `resolver(token)` → `{ presupuestoId, clienteId? }`
+ * o null; `vincularCuenta(presupuestoId, usuarioId)`. Desde la 002 el presupuesto
+ * dice de qué ficha es (`clienteId`), para vincular la cuenta a ella (CA-1.4).
  */
 export class PresupuestosFalsos {
-  private tokens = new Map<string, string>();
+  private tokens = new Map<
+    string,
+    { presupuestoId: string; clienteId?: string }
+  >();
   vinculos: { presupuestoId: string; usuarioId: string }[] = [];
 
-  aceptado(token: string, presupuestoId: string): void {
-    this.tokens.set(token, presupuestoId);
+  aceptado(token: string, presupuestoId: string, clienteId?: string): void {
+    this.tokens.set(token, { presupuestoId, clienteId });
   }
 
-  async resolver(token: string): Promise<{ presupuestoId: string } | null> {
-    const presupuestoId = this.tokens.get(token);
-    return presupuestoId ? { presupuestoId } : null;
+  async resolver(
+    token: string,
+  ): Promise<{ presupuestoId: string; clienteId?: string } | null> {
+    return this.tokens.get(token) ?? null;
   }
 
   async vincularCuenta(
@@ -161,9 +170,32 @@ export type ArchivoGuardado = {
   tamano: number;
 };
 
-/** AlmacenamientoPort (spec 002): `guardar({ nombre, tipo, contenido })` → `{ key }`. */
+/**
+ * AlmacenamientoPort: `guardar({ nombre, tipo, contenido })` → `{ key }` (001);
+ * `descargar(key)`, `borrar(key)` y `mover(key, destino)` (002, plan §4).
+ */
 export class AlmacenamientoEnMemoria {
   guardados: ArchivoGuardado[] = [];
+  private contenidos = new Map<string, Buffer>();
+
+  async descargar(key: string): Promise<Buffer> {
+    const contenido = this.contenidos.get(key);
+    if (!contenido) throw new Error(`No existe ${key}`);
+    return contenido;
+  }
+
+  async borrar(key: string): Promise<void> {
+    this.contenidos.delete(key);
+    this.guardados = this.guardados.filter((g) => g.key !== key);
+  }
+
+  async mover(key: string, destino: string): Promise<{ key: string }> {
+    const contenido = await this.descargar(key);
+    this.contenidos.delete(key);
+    this.contenidos.set(destino, contenido);
+    for (const g of this.guardados) if (g.key === key) g.key = destino;
+    return { key: destino };
+  }
 
   async guardar(archivo: {
     nombre: string;
@@ -171,6 +203,7 @@ export class AlmacenamientoEnMemoria {
     contenido: Buffer;
   }): Promise<{ key: string }> {
     const key = `memoria/${this.guardados.length + 1}-${archivo.nombre}`;
+    this.contenidos.set(key, archivo.contenido);
     this.guardados.push({
       key,
       nombre: archivo.nombre,
@@ -202,6 +235,96 @@ export class FotosExternasFalsas {
   }
 }
 
+export type EventoGoogle = {
+  id: string;
+  titulo: string;
+  inicio: Date;
+  fin: Date;
+  cancelado: boolean;
+};
+
+/**
+ * CalendarioGooglePort (spec 002): OAuth y eventos del Google Calendar de una persona.
+ * `conectar(codigo)` → `{ refreshToken }`; `crearEvento`, `moverEvento`,
+ * `cancelarEvento` y `ocupados` reciben el refresh token. `caer()` simula
+ * Google caído o el acceso revocado: toda llamada lanza.
+ */
+export class CalendarioGoogleFalso {
+  eventos = new Map<string, EventoGoogle & { refreshToken: string }>();
+  private bloques: { refreshToken: string; inicio: Date; fin: Date }[] = [];
+  private caido = false;
+
+  caer(): void {
+    this.caido = true;
+  }
+
+  levantar(): void {
+    this.caido = false;
+  }
+
+  ocupado(refreshToken: string, inicio: Date, fin: Date): void {
+    this.bloques.push({ refreshToken, inicio, fin });
+  }
+
+  private revisar(): void {
+    if (this.caido) throw new Error('Google no responde');
+  }
+
+  async conectar(codigo: string): Promise<{ refreshToken: string }> {
+    this.revisar();
+    return { refreshToken: `refresh-${codigo}` };
+  }
+
+  async crearEvento(
+    refreshToken: string,
+    evento: { titulo: string; inicio: Date; fin: Date },
+  ): Promise<{ id: string }> {
+    this.revisar();
+    const id = `evento-${this.eventos.size + 1}`;
+    this.eventos.set(id, { id, refreshToken, cancelado: false, ...evento });
+    return { id };
+  }
+
+  async moverEvento(
+    refreshToken: string,
+    id: string,
+    cambio: { inicio: Date; fin: Date },
+  ): Promise<void> {
+    this.revisar();
+    const e = this.eventos.get(id);
+    if (!e || e.refreshToken !== refreshToken) throw new Error('evento ajeno');
+    Object.assign(e, cambio);
+  }
+
+  async cancelarEvento(refreshToken: string, id: string): Promise<void> {
+    this.revisar();
+    const e = this.eventos.get(id);
+    if (!e || e.refreshToken !== refreshToken) throw new Error('evento ajeno');
+    e.cancelado = true;
+  }
+
+  async ocupados(
+    refreshToken: string,
+    desde: Date,
+    hasta: Date,
+  ): Promise<{ inicio: Date; fin: Date }[]> {
+    this.revisar();
+    return this.bloques
+      .filter(
+        (b) =>
+          b.refreshToken === refreshToken && b.inicio < hasta && b.fin > desde,
+      )
+      .map(({ inicio, fin }) => ({ inicio, fin }));
+  }
+
+  /** Eventos vigentes publicados con un refresh token. */
+  de(refreshToken: string): EventoGoogle[] {
+    return [...this.eventos.values()].filter(
+      (e) => e.refreshToken === refreshToken && !e.cancelado,
+    );
+  }
+}
+
 export function crearDobles() {
   return {
     notificador: new NotificadorEnMemoria(),
@@ -213,6 +336,7 @@ export function crearDobles() {
     tareasAbiertas: new TareasAbiertasFalsas(),
     almacenamiento: new AlmacenamientoEnMemoria(),
     fotos: new FotosExternasFalsas(),
+    calendario: new CalendarioGoogleFalso(),
   };
 }
 

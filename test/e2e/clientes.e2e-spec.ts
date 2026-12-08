@@ -1,0 +1,410 @@
+// T005 · RF-1: alta de clientes, duplicados (también simultáneos), estados
+// Potencial / Activo / Inactivo y vinculación con la cuenta (CA-1.4) con un
+// doble del link de presupuesto, porque la spec 003 todavía no existe.
+import { randomUUID } from 'node:crypto';
+import {
+  type Contexto,
+  crearAppDePrueba,
+  esProblema,
+} from './apoyo/app-de-prueba.js';
+import {
+  CLAVE,
+  crearCliente,
+  emailUnico,
+  telefonoUnico,
+} from './apoyo/datos.js';
+import { type Sesion, sesionComo } from './apoyo/sesion.js';
+
+describe('Clientes (RF-1)', () => {
+  let ctx: Contexto;
+  let arq: Sesion;
+
+  beforeAll(async () => {
+    // El puerto de clientes es el real: la 002 lo implementa.
+    ctx = await crearAppDePrueba({ reales: ['clientes'] });
+    arq = await sesionComo(ctx, 'ARQUITECTA');
+  });
+
+  afterAll(async () => {
+    await ctx?.cerrar();
+  });
+
+  const alta = (datos: Record<string, unknown>, s: Sesion = arq) =>
+    ctx.http().post('/api/v1/clientes').set(s.auth).send(datos);
+  const accion = (id: string, que: string, datos: object = {}) =>
+    ctx.http().post(`/api/v1/clientes/${id}/${que}`).set(arq.auth).send(datos);
+  const auditorias = (accion: string, entidadId: string) =>
+    ctx.prisma.registroAuditoria.findMany({
+      where: { accion, entidad: 'cliente', entidadId },
+    });
+
+  describe('alta (CA-1.1, CA-1.3)', () => {
+    it('con nombre, apellido y un medio de contacto queda Potencial y auditado', async () => {
+      const email = emailUnico('potencial');
+      const res = await alta({ nombre: 'Ana', apellido: 'Pérez', email });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({
+        nombre: 'Ana',
+        apellido: 'Pérez',
+        email,
+        telefono: null,
+        estado: 'POTENCIAL',
+        tieneCuenta: false,
+      });
+      const [registro] = await auditorias('CLIENTE_ALTA', res.body.id);
+      expect(registro.usuarioId).toBe(arq.usuarioId);
+      // Sin datos personales en el detalle (Constitución, privacidad).
+      expect(JSON.stringify(registro.detalle ?? {})).not.toContain(email);
+    });
+
+    it('solo con teléfono, normalizado a E.164', async () => {
+      const tel = telefonoUnico(); // +54911XXXXXXXX
+      const nacional = `+54 9 11 ${tel.slice(6, 10)}-${tel.slice(10)}`;
+      const res = await alta({
+        nombre: 'Beto',
+        apellido: 'Gómez',
+        telefono: nacional,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.telefono).toBe(tel);
+    });
+
+    it('sin email ni teléfono, o con un teléfono inválido, es un error de validación', async () => {
+      esProblema(
+        await alta({ nombre: 'Sin', apellido: 'Contacto' }),
+        400,
+        'VALIDACION',
+      );
+      esProblema(
+        await alta({ nombre: 'Tel', apellido: 'Malo', telefono: '123' }),
+        400,
+        'VALIDACION',
+      );
+    });
+
+    it('acepta los datos opcionales de empresa y contacto', async () => {
+      const res = await alta({
+        tipo: 'EMPRESA',
+        nombre: 'Carla',
+        apellido: 'Ruiz',
+        razonSocial: 'Ruiz Hermanos SRL',
+        tipoDocumento: 'CUIT',
+        documento: '20-12345678-6',
+        condicionIva: 'RESPONSABLE_INSCRIPTO',
+        email: emailUnico('empresa'),
+        comoConocio: 'Instagram',
+        canalPreferido: 'WhatsApp',
+        horarioContacto: 'Tardes',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({
+        tipo: 'EMPRESA',
+        razonSocial: 'Ruiz Hermanos SRL',
+        tipoDocumento: 'CUIT',
+        documento: '20123456786',
+        condicionIva: 'RESPONSABLE_INSCRIPTO',
+        comoConocio: 'Instagram',
+        canalPreferido: 'WhatsApp',
+        horarioContacto: 'Tardes',
+      });
+    });
+
+    it('un CUIT con dígito verificador inválido se rechaza', async () => {
+      esProblema(
+        await alta({
+          nombre: 'Cuit',
+          apellido: 'Malo',
+          email: emailUnico(),
+          tipoDocumento: 'CUIT',
+          documento: '20123456780',
+        }),
+        400,
+        'VALIDACION',
+      );
+    });
+
+    it('solo la Arquitecta da de alta clientes (regla 1)', async () => {
+      const disenador = await sesionComo(ctx, 'DISENADOR');
+      esProblema(
+        await alta(
+          { nombre: 'X', apellido: 'Y', email: emailUnico() },
+          disenador,
+        ),
+        403,
+        'SIN_PERMISO',
+      );
+    });
+  });
+
+  describe('duplicados (CA-1.2)', () => {
+    it('avisa antes de guardar si el email o el teléfono ya están en otra ficha', async () => {
+      const existente = await crearCliente(ctx);
+      const res = await ctx
+        .http()
+        .get('/api/v1/clientes/duplicados')
+        .query({ email: existente.email!.toUpperCase() })
+        .set(arq.auth);
+      expect(res.status).toBe(200);
+      expect(res.body.duplicados).toEqual([
+        expect.objectContaining({ id: existente.id, estado: 'POTENCIAL' }),
+      ]);
+
+      const porTelefono = await ctx
+        .http()
+        .get('/api/v1/clientes/duplicados')
+        .query({ telefono: existente.telefonoE164 })
+        .set(arq.auth);
+      expect(
+        porTelefono.body.duplicados.map((d: { id: string }) => d.id),
+      ).toEqual([existente.id]);
+    });
+
+    it('no duplica: responde 409 con la ficha existente para abrirla', async () => {
+      const existente = await crearCliente(ctx);
+      const res = await alta({
+        nombre: 'Otra',
+        apellido: 'Persona',
+        telefono: existente.telefonoE164,
+      });
+      esProblema(res, 409, 'CLIENTE_DUPLICADO');
+      expect(res.body.clienteId).toBe(existente.id);
+    });
+
+    it('dos altas simultáneas con el mismo email: una se crea y la otra recibe 409', async () => {
+      for (let i = 0; i < 5; i++) {
+        const email = emailUnico('simultaneo');
+        const respuestas = await Promise.all([
+          alta({ nombre: 'Uno', apellido: 'A', email }),
+          alta({ nombre: 'Dos', apellido: 'B', email }),
+        ]);
+        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+        expect(await ctx.prisma.cliente.count({ where: { email } })).toBe(1);
+      }
+    });
+
+    it('un cliente inactivo no bloquea un alta con el mismo email', async () => {
+      const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });
+      const res = await alta({
+        nombre: 'Nuevo',
+        apellido: 'Alta',
+        email: inactivo.email,
+      });
+      expect(res.status).toBe(201);
+    });
+
+    it('editar hacia un email de otra ficha también es 409', async () => {
+      const [a, b] = [await crearCliente(ctx), await crearCliente(ctx)];
+      const res = await ctx
+        .http()
+        .patch(`/api/v1/clientes/${a.id}`)
+        .set(arq.auth)
+        .send({ email: b.email });
+      esProblema(res, 409, 'CLIENTE_DUPLICADO');
+    });
+  });
+
+  describe('edición', () => {
+    it('cambia los datos y audita qué campos cambiaron, sin sus valores personales', async () => {
+      const c = await crearCliente(ctx);
+      const nuevoEmail = emailUnico('editado');
+      const res = await ctx
+        .http()
+        .patch(`/api/v1/clientes/${c.id}`)
+        .set(arq.auth)
+        .send({ email: nuevoEmail, horarioContacto: 'Mañanas' });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        email: nuevoEmail,
+        horarioContacto: 'Mañanas',
+      });
+      const [registro] = await auditorias('CLIENTE_EDITADO', c.id);
+      expect(registro.detalle).toMatchObject({
+        campos: expect.arrayContaining(['email', 'horarioContacto']),
+      });
+      expect(JSON.stringify(registro.detalle)).not.toContain(nuevoEmail);
+    });
+  });
+
+  describe('estados (CA-1.5, regla 4)', () => {
+    it('inactivar con motivo y reactivar sin cuenta vuelve a Potencial', async () => {
+      const c = await crearCliente(ctx);
+      const inactivo = await accion(c.id, 'inactivar', {
+        motivo: 'No respondió',
+      });
+      expect(inactivo.status).toBe(200);
+      expect(inactivo.body).toMatchObject({
+        estado: 'INACTIVO',
+        motivoInactivacion: 'No respondió',
+      });
+      const activo = await accion(c.id, 'reactivar');
+      expect(activo.status).toBe(200);
+      expect(activo.body).toMatchObject({
+        estado: 'POTENCIAL',
+        motivoInactivacion: null,
+      });
+      expect(await auditorias('CLIENTE_INACTIVADO', c.id)).toHaveLength(1);
+      const [reactivado] = await auditorias('CLIENTE_REACTIVADO', c.id);
+      expect(reactivado.detalle).toMatchObject({
+        antes: 'INACTIVO',
+        despues: 'POTENCIAL',
+      });
+    });
+
+    it('reactivar un cliente con cuenta vuelve a Activo', async () => {
+      const usuario = await ctx.prisma.usuario.create({
+        data: {
+          email: emailUnico('con-cuenta'),
+          nombre: 'Con',
+          apellido: 'Cuenta',
+          perfil: 'CLIENTE',
+          estado: 'ACTIVA',
+        },
+      });
+      const c = await crearCliente(ctx, {
+        estado: 'INACTIVO',
+        usuarioId: usuario.id,
+      });
+      const res = await accion(c.id, 'reactivar');
+      expect(res.body.estado).toBe('ACTIVO');
+    });
+
+    it('las transiciones inválidas son 409', async () => {
+      const c = await crearCliente(ctx);
+      esProblema(await accion(c.id, 'reactivar'), 409, 'TRANSICION_INVALIDA');
+      await accion(c.id, 'inactivar');
+      esProblema(await accion(c.id, 'inactivar'), 409, 'TRANSICION_INVALIDA');
+    });
+
+    it('reactivar choca si otra ficha vigente ya tiene el mismo email', async () => {
+      const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });
+      await crearCliente(ctx, { email: inactivo.email });
+      esProblema(
+        await accion(inactivo.id, 'reactivar'),
+        409,
+        'CLIENTE_DUPLICADO',
+      );
+    });
+
+    it('inactivaciones simultáneas: una gana, la otra recibe 409 y se audita una sola vez', async () => {
+      for (let i = 0; i < 5; i++) {
+        const c = await crearCliente(ctx);
+        const respuestas = await Promise.all([
+          accion(c.id, 'inactivar'),
+          accion(c.id, 'inactivar'),
+        ]);
+        expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+        expect(await auditorias('CLIENTE_INACTIVADO', c.id)).toHaveLength(1);
+      }
+    });
+
+    it('un cliente inexistente es 404', async () => {
+      esProblema(await accion(randomUUID(), 'inactivar'), 404, 'NO_ENCONTRADO');
+    });
+  });
+
+  describe('vinculación con la cuenta (CA-1.4)', () => {
+    const registrar = (token: string, datos: Record<string, unknown>) =>
+      ctx
+        .http()
+        .post('/api/v1/auth/registro-cliente')
+        .send({ tokenPresupuesto: token, password: CLAVE, ...datos });
+
+    it('muestra prellenados los datos de la ficha del presupuesto', async () => {
+      const ficha = await ctx.prisma.cliente.create({
+        data: {
+          nombre: 'Dora',
+          apellido: 'Luna',
+          email: emailUnico('dora'),
+          telefonoE164: telefonoUnico(),
+          tipoDocumento: 'DNI',
+          documento: '30123456',
+          condicionIva: 'CONSUMIDOR_FINAL',
+        },
+      });
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID(), ficha.id);
+
+      const res = await ctx
+        .http()
+        .get('/api/v1/auth/registro-cliente/prellenado')
+        .query({ token });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        nombre: 'Dora',
+        apellido: 'Luna',
+        email: ficha.email,
+        telefono: ficha.telefonoE164,
+        datosFiscales: {
+          tipoDocumento: 'DNI',
+          numero: '30123456',
+          condicionIva: 'CONSUMIDOR_FINAL',
+        },
+      });
+    });
+
+    it('con un token inválido no muestra nada', async () => {
+      esProblema(
+        await ctx
+          .http()
+          .get('/api/v1/auth/registro-cliente/prellenado')
+          .query({ token: 'no-existe' }),
+        400,
+        'TOKEN_INVALIDO',
+      );
+    });
+
+    it('vincula la cuenta a la ficha, la pasa a Activo y completa solo los vacíos', async () => {
+      const ficha = await ctx.prisma.cliente.create({
+        data: { nombre: 'Eva', apellido: 'Sol', email: emailUnico('eva') },
+      });
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID(), ficha.id);
+      const telefono = telefonoUnico();
+
+      const res = await registrar(token, {
+        nombre: 'Evangelina', // distinto del que cargó la Arquitecta
+        apellido: 'Sol',
+        email: ficha.email,
+        telefono,
+        datosFiscales: { tipoDocumento: 'DNI', numero: '31222333' },
+      });
+      expect(res.status).toBe(201);
+
+      const vinculada = await ctx.prisma.cliente.findUniqueOrThrow({
+        where: { id: ficha.id },
+      });
+      expect(vinculada).toMatchObject({
+        estado: 'ACTIVO',
+        usuarioId: res.body.usuario.id,
+        nombre: 'Eva', // no se pisa lo que cargó la Arquitecta
+        telefonoE164: telefono, // estaba vacío: se completa
+        tipoDocumento: 'DNI',
+        documento: '31222333',
+      });
+      const [registro] = await auditorias('CLIENTE_VINCULADO', ficha.id);
+      expect(registro.detalle).toMatchObject({
+        antes: 'POTENCIAL',
+        despues: 'ACTIVO',
+        camposEnConflicto: ['nombre'],
+      });
+      expect(JSON.stringify(registro.detalle)).not.toContain('Evangelina');
+    });
+
+    it('sin ficha en el presupuesto crea una ficha Activo con los datos de la cuenta', async () => {
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID());
+      const email = emailUnico('sin-ficha');
+      const res = await registrar(token, {
+        nombre: 'Fede',
+        apellido: 'Paz',
+        email,
+        telefono: telefonoUnico(),
+      });
+      expect(res.status).toBe(201);
+      const ficha = await ctx.prisma.cliente.findUniqueOrThrow({
+        where: { usuarioId: res.body.usuario.id },
+      });
+      expect(ficha).toMatchObject({ estado: 'ACTIVO', email, nombre: 'Fede' });
+    });
+  });
+});

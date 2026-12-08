@@ -11,6 +11,43 @@ export const CLAVE = 'clave-de-prueba-123';
 export const emailUnico = (prefijo = 'u') =>
   `${prefijo}-${randomUUID()}@prueba.com`;
 
+/** Celular argentino único en E.164 (+54 9 11 y 8 dígitos). */
+export const telefonoUnico = () =>
+  `+54911${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+
+/** Ficha de cliente directa en la base (spec 002). */
+export async function crearCliente(
+  ctx: Contexto,
+  datos: {
+    estado?: 'POTENCIAL' | 'ACTIVO' | 'INACTIVO';
+    usuarioId?: string;
+    email?: string | null;
+    nombre?: string;
+  } = {},
+) {
+  return ctx.prisma.cliente.create({
+    data: {
+      nombre: datos.nombre ?? 'Cliente',
+      apellido: 'De prueba',
+      email: datos.email === undefined ? emailUnico('cliente') : datos.email,
+      telefonoE164: telefonoUnico(),
+      estado: datos.estado ?? 'POTENCIAL',
+      usuarioId: datos.usuarioId,
+    },
+  });
+}
+
+/** Cliente con cuenta: usuario CLIENTE activo y su ficha ACTIVO. */
+export async function crearClienteConCuenta(ctx: Contexto) {
+  const usuario = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+  const ficha = await crearCliente(ctx, {
+    estado: 'ACTIVO',
+    usuarioId: usuario.id,
+    email: usuario.email,
+  });
+  return { usuario, ficha };
+}
+
 /** Crea un usuario directo en la base (sin pasar por la API). */
 export async function crearUsuario(
   ctx: Contexto,
