@@ -237,7 +237,7 @@ export function apiPresupuestos(ctx: Contexto, arq: Sesion) {
   };
 }
 
-/** Eventos del outbox con su tópico (plan 003 §6), pendientes o entregados. */
+/** Eventos del outbox con su tópico (plan 003 §6): pendientes, en dead letters o ya entregados. */
 export async function eventosOutbox(ctx: Contexto, topic: string) {
   const filas = await ctx.prisma.$queryRawUnsafe<{ payload: unknown }[]>(
     `SELECT payload FROM nest_outbox.messages WHERE topic = $1
@@ -245,7 +245,10 @@ export async function eventosOutbox(ctx: Contexto, topic: string) {
      SELECT payload FROM nest_outbox.dead_letters WHERE topic = $1`,
     topic,
   );
-  return filas.map((f) => f.payload as Record<string, unknown>);
+  return [
+    ...filas.map((f) => f.payload),
+    ...ctx.publicados.filter((m) => m.topic === topic).map((m) => m.payload),
+  ] as Record<string, unknown>[];
 }
 
 /** Contacto adicional con cuenta, vinculado a la ficha (002/RF-8). */

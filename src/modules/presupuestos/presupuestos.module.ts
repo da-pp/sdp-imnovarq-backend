@@ -7,11 +7,16 @@ import { Enlaces } from './envio/enlace.js';
 import { EnvioController } from './envio/envio.controller.js';
 import { EnvioService } from './envio/envio.service.js';
 import {
+  ProgramadorConstancia,
   ProgramadorPdf,
   TrabajosPresupuesto,
 } from './envio/trabajos.processor.js';
 import { COLA_PRESUPUESTOS } from './eventos.js';
-import { PRESUPUESTOS_DE_CLIENTE } from '../../common/puertos.js';
+import {
+  PRESUPUESTO_ACEPTADO,
+  PRESUPUESTOS_DE_CLIENTE,
+} from '../../common/puertos.js';
+import { PresupuestoAceptadoReal } from './aceptado.port.js';
 import { RelevamientosModule } from '../relevamientos/relevamientos.module.js';
 import { PlanController } from './plan/plan.controller.js';
 import { PlanService } from './plan/plan.service.js';
@@ -26,7 +31,8 @@ import { PresupuestosService } from './presupuestos.service.js';
 
 /**
  * Spec 003, RF-5 a RF-19. Provee PresupuestosDeClientePort a la ficha del
- * cliente (002/CA-2.1), en lugar de la implementación vacía.
+ * cliente (002/CA-2.1) y PresupuestoAceptadoPort al registro desde el link
+ * (001/RF-2), en lugar de las implementaciones vacías.
  */
 @Global()
 @Module({
@@ -55,6 +61,8 @@ import { PresupuestosService } from './presupuestos.service.js';
     DocumentoService,
     TrabajosPresupuesto,
     ProgramadorPdf,
+    ProgramadorConstancia,
+    { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestoAceptadoReal },
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
   exports: [
@@ -63,6 +71,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     DocumentoService,
     Enlaces,
     PRESUPUESTOS_DE_CLIENTE,
+    PRESUPUESTO_ACEPTADO,
   ],
 })
 export class PresupuestosModule {}

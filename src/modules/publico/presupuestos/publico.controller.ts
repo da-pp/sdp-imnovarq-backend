@@ -110,7 +110,7 @@ export class PublicoPresupuestosController {
   @Get(':token/pdf')
   @Publico()
   @ApiProduces('application/pdf')
-  @Errores('NO_ENCONTRADO')
+  @Errores('NO_ENCONTRADO', 'PRESUPUESTO_ANULADO')
   @ApiOperation({ summary: 'PDF de la versión, sin costos (CA-14.4)' })
   async pdf(@Param('token') token: string) {
     const d = await this.publico.pdf(token);

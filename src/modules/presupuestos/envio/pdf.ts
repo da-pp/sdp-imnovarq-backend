@@ -4,7 +4,13 @@ import type { VistaCliente } from '../vistas/cliente.js';
 /** Datos del PDF: siempre la vista Cliente, nunca costos (CA-12.1). */
 export function paraPdf(
   v: VistaCliente,
-  o: { cliente: string; firma: string; emitidoEn: Date; venceEn: Date },
+  o: {
+    cliente: string;
+    firma: string;
+    emitidoEn: Date;
+    venceEn: Date;
+    aceptacion?: PresupuestoParaPdf['aceptacion'];
+  },
 ): PresupuestoParaPdf {
   return {
     numero: v.numero,
@@ -47,5 +53,6 @@ export function paraPdf(
     })),
     clausulas: v.clausulas,
     firma: o.firma,
+    aceptacion: o.aceptacion,
   };
 }

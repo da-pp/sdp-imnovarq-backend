@@ -6,7 +6,6 @@ import type {
   LegajosPort,
   ObrasDeClientePort,
   PerfilGoogle,
-  PresupuestoAceptadoPort,
   RelojPort,
   TareaAbierta,
   TareasAbiertasPort,
@@ -50,15 +49,6 @@ export class VerificadorGoogle implements VerificadorGooglePort {
       foto: p.picture,
     };
   }
-}
-
-/** Hasta la spec 003 no hay links de presupuesto: ninguno resuelve. */
-@Injectable()
-export class PresupuestosNulos implements PresupuestoAceptadoPort {
-  async resolver(): Promise<null> {
-    return null;
-  }
-  async vincularCuenta(): Promise<void> {}
 }
 
 /** Hasta la spec 005 un cliente no tiene obras. */

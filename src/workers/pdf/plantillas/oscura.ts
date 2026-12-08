@@ -48,6 +48,14 @@ export type PresupuestoParaPdf = {
   cuotas: { numero: number; monto: string; disparador: string }[];
   clausulas: { titulo: string; texto: string }[];
   firma: string;
+  /** Solo en la constancia de aceptación (CA-15.3). */
+  aceptacion?: {
+    fecha: Date;
+    ip: string;
+    userAgent: string;
+    /** Encargo: títulos de las partidas aceptadas. */
+    partidas: string[];
+  };
 };
 
 const escapar = (v: string) =>
@@ -305,6 +313,15 @@ export function plantillaOscura(p: PresupuestoParaPdf): string {
       : ''
   }
   <div class="firma">${escapar(p.firma)}</div>
+  ${
+    p.aceptacion
+      ? `<h2>Constancia de aceptación</h2><div class="clausula"><p>Aceptado el ${escapar(fechaLarga(p.aceptacion.fecha))} desde la IP ${escapar(p.aceptacion.ip)} (${escapar(p.aceptacion.userAgent)}).</p>${
+          p.aceptacion.partidas.length
+            ? `<p>Partidas aceptadas: ${p.aceptacion.partidas.map(escapar).join(', ')}.</p>`
+            : ''
+        }</div>`
+      : ''
+  }
 </td></tr></tbody>
 </table>
 </body>

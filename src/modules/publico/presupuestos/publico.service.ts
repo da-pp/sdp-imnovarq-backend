@@ -220,6 +220,7 @@ export class PublicoService {
   /** CA-14.4: el PDF archivado de la versión. */
   async pdf(token: string) {
     const p = await this.porToken(token);
+    if (p.estado === 'ANULADO') throw new ErrorNegocio('PRESUPUESTO_ANULADO');
     return this.documentos.descargar(p.id);
   }
 
