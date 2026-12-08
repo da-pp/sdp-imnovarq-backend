@@ -12,6 +12,8 @@ export type EventoNuevo = { titulo: string; inicio: Date; fin: Date };
 export interface CalendarioGooglePort {
   /** Canjea el código de autorización de la web por un refresh token. */
   conectar(codigo: string): Promise<{ refreshToken: string }>;
+  /** Revoca el acceso en Google: la próxima conexión vuelve a pedir el consentimiento. */
+  revocar(refreshToken: string): Promise<void>;
   crearEvento(
     refreshToken: string,
     evento: EventoNuevo,
@@ -63,6 +65,10 @@ export class CalendarioGoogle implements CalendarioGooglePort {
     if (!tokens.refresh_token)
       throw new Error('Google no devolvió un refresh token');
     return { refreshToken: tokens.refresh_token };
+  }
+
+  async revocar(refreshToken: string): Promise<void> {
+    await this.oauth().revokeToken(refreshToken);
   }
 
   async crearEvento(

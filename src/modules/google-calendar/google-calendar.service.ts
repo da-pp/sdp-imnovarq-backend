@@ -29,6 +29,7 @@ import {
 
 type Tx = Prisma.TransactionClient;
 const CONECTADO = 'google-calendar.conectado';
+const REVOCAR = 'google-calendar.revocar';
 
 /**
  * Google Calendar personal de la Arquitecta (CA-4.6 a CA-4.9). La agenda
@@ -112,9 +113,12 @@ export class GoogleCalendarService implements OcupadosPort {
   }
 
   /**
-   * Borra la conexión. Con `tx`, dentro de otra operación: la transferencia del
-   * rol de Arquitecta (CA-4.9), que además suelta los eventos de las citas
-   * futuras para que se publiquen en el calendario de la nueva.
+   * Borra la conexión y revoca el acceso en Google, para que reconectar vuelva
+   * a pedir el consentimiento (T032); si Google no revoca, se borra igual. Con
+   * `tx`, dentro de otra operación: la transferencia del rol de Arquitecta
+   * (CA-4.9), que además suelta los eventos de las citas futuras para que se
+   * publiquen en el calendario de la nueva; ahí la revocación va por el
+   * outbox, después de confirmar.
    */
   async desconectar(
     usuarioId: string,
@@ -124,6 +128,9 @@ export class GoogleCalendarService implements OcupadosPort {
     tx?: Tx,
   ): Promise<void> {
     const trabajo = async (t: Tx) => {
+      const conexion = await t.conexionGoogle.findUnique({
+        where: { usuarioId },
+      });
       const { count } = await t.conexionGoogle.deleteMany({
         where: { usuarioId },
       });
@@ -148,9 +155,46 @@ export class GoogleCalendarService implements OcupadosPort {
           },
           t,
         );
+      const token = count ? conexion?.refreshToken : undefined;
+      if (token && tx)
+        await this.outbox.add(t, {
+          topic: REVOCAR,
+          key: `google-${usuarioId}`,
+          payload: { usuarioId, token },
+        });
+      return token;
     };
-    if (tx) await trabajo(tx);
-    else await this.prisma.$transaction(trabajo);
+    if (tx) {
+      await trabajo(tx);
+      return;
+    }
+    const token = await this.prisma.$transaction(trabajo);
+    if (token) await this.revocar(token);
+  }
+
+  /** Revoca en Google sin frenar la desconexión. Sin datos personales en el log. */
+  private async revocar(cifrado: string): Promise<void> {
+    try {
+      await this.google.revocar(this.cifrador.descifrar(cifrado));
+    } catch {
+      this.logger.warn(
+        'No se pudo revocar el acceso a Google Calendar; la conexión se borró igual',
+      );
+    }
+  }
+
+  @OnOutboxMessage(REVOCAR, { consumer: 'google-calendar' })
+  async alRevocar({
+    usuarioId,
+    token,
+  }: {
+    usuarioId: string;
+    token: string;
+  }): Promise<void> {
+    // Si ya reconectó, revocar cortaría también el acceso nuevo (es el mismo permiso).
+    if (await this.prisma.conexionGoogle.findUnique({ where: { usuarioId } }))
+      return;
+    await this.revocar(token);
   }
 
   // ─── Lectura de ocupados (CA-4.7, CA-4.8) ─────────────────────────────────

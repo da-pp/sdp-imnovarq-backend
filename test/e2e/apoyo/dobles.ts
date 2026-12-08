@@ -246,11 +246,12 @@ export type EventoGoogle = {
 /**
  * CalendarioGooglePort (spec 002): OAuth y eventos del Google Calendar de una persona.
  * `conectar(codigo)` → `{ refreshToken }`; `crearEvento`, `moverEvento`,
- * `cancelarEvento` y `ocupados` reciben el refresh token. `caer()` simula
- * Google caído o el acceso revocado: toda llamada lanza.
+ * `cancelarEvento` y `ocupados` reciben el refresh token; `revocar` lo anota en
+ * `revocados`. `caer()` simula Google caído o el acceso revocado: toda llamada lanza.
  */
 export class CalendarioGoogleFalso {
   eventos = new Map<string, EventoGoogle & { refreshToken: string }>();
+  revocados: string[] = [];
   private bloques: { refreshToken: string; inicio: Date; fin: Date }[] = [];
   private caido = false;
 
@@ -273,6 +274,11 @@ export class CalendarioGoogleFalso {
   async conectar(codigo: string): Promise<{ refreshToken: string }> {
     this.revisar();
     return { refreshToken: `refresh-${codigo}` };
+  }
+
+  async revocar(refreshToken: string): Promise<void> {
+    this.revisar();
+    this.revocados.push(refreshToken);
   }
 
   async crearEvento(

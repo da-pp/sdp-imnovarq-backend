@@ -127,6 +127,34 @@ describe('Google Calendar (CA-4.6 a CA-4.9)', () => {
       ).toBeNull();
     });
 
+    it('desconectar revoca el token en Google (T032)', async () => {
+      await conectar();
+      ctx.dobles.calendario.revocados = [];
+      const res = await ctx
+        .http()
+        .delete('/api/v1/integraciones/google-calendar')
+        .set(arq.auth);
+      expect(res.status).toBe(204);
+      expect(ctx.dobles.calendario.revocados).toEqual([refresh]);
+    });
+
+    it('si Google no revoca, se desconecta igual (T032)', async () => {
+      await conectar();
+      ctx.dobles.calendario.revocados = [];
+      ctx.dobles.calendario.caer();
+      const res = await ctx
+        .http()
+        .delete('/api/v1/integraciones/google-calendar')
+        .set(arq.auth);
+      expect(res.status).toBe(204);
+      expect(ctx.dobles.calendario.revocados).toEqual([]);
+      expect(
+        await ctx.prisma.conexionGoogle.findUnique({
+          where: { usuarioId: arq.usuarioId },
+        }),
+      ).toBeNull();
+    });
+
     it('sin conexión el estado lo dice', async () => {
       const res = await ctx
         .http()
@@ -288,6 +316,10 @@ describe('Google Calendar (CA-4.6 a CA-4.9)', () => {
         orderBy: { fecha: 'desc' },
       });
       expect(registro?.detalle).toMatchObject({ motivo: 'TRANSFERENCIA' });
+      // T032: el token de la saliente se revoca en Google tras confirmar la transferencia.
+      await esperarA(async () =>
+        ctx.dobles.calendario.revocados.includes(refresh),
+      );
     });
   });
 });
