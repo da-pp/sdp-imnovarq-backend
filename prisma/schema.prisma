@@ -335,6 +335,7 @@ enum EstadoConexionGoogle {
 
 /// Ficha del cliente (RF-1). Únicos parciales en la migración: email y
 /// teléfono entre los no inactivos (CA-1.2, también con altas simultáneas).
+/// CHECK en la migración: email o teléfono, al menos uno (CA-1.1, H19).
 model Cliente {
   id                 String         @id @default(uuid(7)) @db.Uuid
   tipo               TipoCliente    @default(PERSONA)

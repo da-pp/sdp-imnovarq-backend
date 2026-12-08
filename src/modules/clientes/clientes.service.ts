@@ -47,6 +47,24 @@ function aColumnas<T extends { telefono?: string | null }>(
 
 const esUnico = (e: unknown) => (e as { code?: string }).code === 'P2002';
 
+/**
+ * Violación del CHECK `clientes_contacto_check` (23514): la ficha quedaría sin
+ * email ni teléfono, por ejemplo con dos ediciones simultáneas (H19).
+ */
+const esSinContacto = (e: unknown): boolean => {
+  const causa = (
+    e as {
+      meta?: {
+        driverAdapterError?: { cause?: { code?: string; message?: string } };
+      };
+    }
+  ).meta?.driverAdapterError?.cause;
+  return (
+    causa?.code === '23514' &&
+    (causa.message ?? '').includes('clientes_contacto_check')
+  );
+};
+
 /** Ficha, estados y vinculación con la cuenta del cliente (RF-1). */
 @Injectable()
 export class ClientesService implements ClientesPort {
@@ -194,6 +212,8 @@ export class ClientesService implements ClientesPort {
         return clientePublico(c);
       });
     } catch (e) {
+      // Otra edición simultánea borró el otro medio de contacto (H19).
+      if (esSinContacto(e)) throw new ErrorNegocio('CONTACTO_REQUERIDO');
       return this.traducirUnico(e, contacto, id);
     }
   }

@@ -135,7 +135,7 @@ describe('Modelo de usuarios (spec 001)', () => {
         usuarioId: u.id,
         clienteId: (
           await prisma.cliente.create({
-            data: { nombre: 'Ficha', apellido: 'De prueba' },
+            data: { nombre: 'Ficha', apellido: 'De prueba', email: email() },
           })
         ).id,
         relacion: 'Pareja',

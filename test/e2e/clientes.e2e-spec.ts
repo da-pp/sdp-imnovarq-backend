@@ -354,6 +354,43 @@ describe('Clientes (RF-1)', () => {
       expect(cambio.status).toBe(200);
       expect(cambio.body).toMatchObject({ email: null, telefono: tel });
     });
+
+    it('dos ediciones simultáneas (una borra el email, otra el teléfono) nunca la dejan sin contacto (H19)', async () => {
+      for (let i = 0; i < 8; i++) {
+        const c = await crearCliente(ctx);
+        const respuestas = await Promise.all([
+          editar(c.id, { email: null }),
+          editar(c.id, { telefono: null }),
+        ]);
+        // Una gana; la otra, si llega tarde, choca con el CHECK de la base.
+        expect(respuestas.some((r) => r.status === 200)).toBe(true);
+        for (const r of respuestas)
+          if (r.status !== 200) esProblema(r, 400, 'CONTACTO_REQUERIDO');
+        const final = await ctx.prisma.cliente.findUniqueOrThrow({
+          where: { id: c.id },
+        });
+        expect(final.email !== null || final.telefonoE164 !== null).toBe(true);
+      }
+    });
+
+    it('la base rechaza una ficha sin email ni teléfono (CHECK, H19)', async () => {
+      const c = await crearCliente(ctx);
+      await expect(
+        ctx.prisma.cliente.update({
+          where: { id: c.id },
+          data: { email: null, telefonoE164: null },
+        }),
+      ).rejects.toMatchObject({
+        meta: {
+          driverAdapterError: {
+            cause: {
+              code: '23514',
+              message: expect.stringContaining('clientes_contacto_check'),
+            },
+          },
+        },
+      });
+    });
   });
 
   describe('estados (CA-1.5, regla 4)', () => {

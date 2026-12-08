@@ -1,6 +1,7 @@
 // T040 · RF-8: el PermisosGuard aplica el permiso del contacto adicional
 // (CA-8.1, CA-8.2) sobre lo que la matriz permite al cliente. El chat (CA-8.4)
 // no tiene recurso hasta la spec 016; su regla está en test/visibilidad/contactos.spec.ts.
+import { randomUUID } from 'node:crypto';
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
 import type { PermisoContacto } from '../../src/generated/prisma/enums.js';
 import { Requiere } from '../../src/modules/permisos/requiere.js';
@@ -58,7 +59,11 @@ describe('Acceso de contactos adicionales en el backend (RF-8)', () => {
   const fichaDeCliente = async () =>
     (
       await ctx.prisma.cliente.create({
-        data: { nombre: 'Ficha', apellido: 'De prueba' },
+        data: {
+          nombre: 'Ficha',
+          apellido: 'De prueba',
+          email: `ficha-${randomUUID()}@prueba.com`,
+        },
       })
     ).id;
 
