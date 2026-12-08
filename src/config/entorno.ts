@@ -44,6 +44,8 @@ const esquema = z
 
     // Login con Google: se verifica el id_token contra este client id (D-006).
     GOOGLE_CLIENT_ID: opcional,
+    // Spec 002: OAuth de Google Calendar (código de autorización de la web).
+    GOOGLE_CLIENT_SECRET: opcional,
 
     // Origen de la web: CORS, cookie de refresh y links en emails.
     WEB_URL: z.url().optional(),

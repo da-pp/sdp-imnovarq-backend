@@ -25,6 +25,7 @@ import {
 import { DosfaService } from '../auth/dosfa.service.js';
 import { RecuperacionService } from '../auth/recuperacion.service.js';
 import { TokensService } from '../auth/tokens.service.js';
+import { GoogleCalendarService } from '../google-calendar/google-calendar.service.js';
 import {
   expirarSolicitudesDe,
   rechazarPendientesDe,
@@ -75,6 +76,7 @@ export class UsuariosService {
     @Inject(LEGAJOS) private readonly legajos: LegajosPort,
     @Inject(TAREAS_ABIERTAS) private readonly tareas: TareasAbiertasPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
+    private readonly google: GoogleCalendarService,
   ) {}
 
   async listar(q: {
@@ -314,6 +316,14 @@ export class UsuariosService {
               perfilAnteriorDeLaNueva: nueva.perfil,
             },
           },
+          tx,
+        );
+        // CA-4.9 (spec 002): la conexión con Google es de la persona, no del rol.
+        await this.google.desconectar(
+          actual.id,
+          porId,
+          contexto,
+          'TRANSFERENCIA',
           tx,
         );
         // T059: la saliente deja de estar activa (T063: primero el rechazo).
