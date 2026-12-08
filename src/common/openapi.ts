@@ -22,7 +22,11 @@ export function crearDocumentoOpenApi(
   const config = new DocumentBuilder()
     .setTitle('API Innovarq')
     .setDescription(
-      'API REST de Innovarq. Errores en formato RFC 9457 (`application/problem+json`) con `codigo` estable.',
+      'API REST de Innovarq. Errores en formato RFC 9457 (`application/problem+json`) con `codigo` estable.\n\n' +
+        'Subida de archivos (fotos y PDF de relevamientos, hasta 25 MB): protocolo tus 1.0 en `/archivos/subidas` (fuera de este documento). ' +
+        'Metadatos `Upload-Metadata`: `entidad` (`ambiente` o `relevamiento`), `entidadId`, `nombre` y `tipo`. ' +
+        'Errores de tus: 413 demasiado grande, 415 tipo no admitido, 404 entidad o subida inexistente, 403 sin permiso. ' +
+        'Al completar, el archivo aparece en la ficha de su entidad y se descarga en `GET /archivos/{id}`.',
     )
     .setVersion('1.0')
     .addServer(`/${prefijo}`)
