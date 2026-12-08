@@ -64,9 +64,11 @@ const encargo: PresupuestoParaPdf = {
   renglones: { subtotal: '1500.50', total: '1500.50' },
 };
 
-// Sin el CSS: la fuente embebida en base64 contiene cualquier secuencia de letras.
+// Sin CSS ni datos embebidos: fuentes y logo en base64 contienen cualquier secuencia de letras.
 const sinEstilos = (html: string) =>
-  html.replace(/<style>[\s\S]*?<\/style>/, '');
+  html
+    .replace(/<style>[\s\S]*?<\/style>/, '')
+    .replace(/data:[^"')]+/g, 'data:');
 
 describe('plantillaOscura', () => {
   it('muestra número con versión, cliente, objeto, dirección y vigencia', () => {
@@ -141,5 +143,36 @@ describe('plantillaOscura', () => {
     expect(html).toContain("font-family: 'Inter'");
     expect(html).toContain('data:font/woff2;base64,');
     expect(html).not.toMatch(/(src|href)=["']?https?:/);
+  });
+
+  describe('formato actual del estudio (MVP §16.5)', () => {
+    it('fondo gris oscuro con texto claro en toda la página', () => {
+      const html = plantillaOscura(obra);
+      expect(html).toMatch(/html, body \{[^}]*background: #2a2a28/);
+      expect(html).toMatch(/html, body \{[^}]*color: #f1ede4/);
+    });
+
+    it('título «PRESUPUESTO.» con objeto, cliente, ubicación y fecha larga', () => {
+      const html = sinEstilos(plantillaOscura(obra));
+      expect(html).toContain('PRESUPUESTO.');
+      expect(html).toContain('Martes, 8 de diciembre 2026');
+    });
+
+    it('logo arriba a la derecha y al pie de cada página', () => {
+      const html = plantillaOscura(obra);
+      const logos = html.match(
+        /<img class="logo[^"]*" src="data:image\/webp;base64,/g,
+      );
+      expect(logos).toHaveLength(2);
+      expect(html).toContain('class="logo logo-encabezado"');
+      // El pie es fijo: Chromium lo repite en cada página del PDF.
+      expect(html).toMatch(/\.pie \{[^}]*position: fixed/);
+    });
+
+    it('partidas numeradas en negrita y total resaltado', () => {
+      const html = sinEstilos(plantillaOscura(encargo));
+      expect(html).toMatch(/<strong>1\.<\/strong>/);
+      expect(html).toContain('class="total"');
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 /**
  * Lo que necesita la plantilla: la vista Cliente del presupuesto (spec 003,
@@ -121,6 +122,32 @@ const cssFuentes = () =>
     )
     .join('\n'));
 
+/** "Martes, 8 de diciembre 2026", como el PDF actual del estudio (MVP §16.5). */
+const fechaLarga = (d: Date) => {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  const dia = partes.weekday.charAt(0).toUpperCase() + partes.weekday.slice(1);
+  return `${dia}, ${partes.day} de ${partes.month} ${partes.year}`;
+};
+
+// Logo blanco del estudio (el del sitio), embebido.
+let logo: string | null = null;
+const logoBlanco = () =>
+  (logo ??= readFileSync(
+    join(import.meta.dirname, '../recursos/logo-blanco.webp'),
+  ).toString('base64'));
+const imgLogo = (clase: string) =>
+  `<img class="logo ${clase}" src="data:image/webp;base64,${logoBlanco()}" alt="Innovarq">`;
+
 const lista = (items: string[]) =>
   items.length
     ? `<ul>${items.map((i) => `<li>${escapar(i)}</li>`).join('')}</ul>`
@@ -131,22 +158,20 @@ function cuerpoObra(p: PresupuestoParaPdf) {
     .map(
       (a) => `<section class="bloque">
   <h3>${escapar(a.nombre)}</h3>
-  <table>
-    <tbody>
-      ${a.items
-        .map(
-          (i) => `<tr>
-        <td>${escapar(i.descripcion)}${
-          i.matACargoCliente
-            ? '<span class="nota">Materiales a cargo del cliente</span>'
-            : ''
-        }</td>
-        <td class="num">${cantidadATexto(i.cantidad)} ${escapar(i.unidad)}</td>
-      </tr>`,
-        )
-        .join('')}
-    </tbody>
-    <tfoot><tr><td>Subtotal ${escapar(a.nombre)}</td><td class="num">${moneda(a.subtotal, p.moneda)}</td></tr></tfoot>
+  <table class="items">
+    ${a.items
+      .map(
+        (i) => `<tr>
+      <td>${escapar(i.descripcion)}${
+        i.matACargoCliente
+          ? '<span class="nota">Materiales a cargo del cliente</span>'
+          : ''
+      }</td>
+      <td class="num">${cantidadATexto(i.cantidad)} ${escapar(i.unidad)}</td>
+    </tr>`,
+      )
+      .join('')}
+    <tr class="subtotal"><td>Subtotal ${escapar(a.nombre)}</td><td class="num">${moneda(a.subtotal, p.moneda)}</td></tr>
   </table>
 </section>`,
     )
@@ -157,51 +182,60 @@ function cuerpoEncargo(p: PresupuestoParaPdf) {
   return p.partidas
     .map(
       (pa) => `<section class="bloque">
-  <h3><span class="nro">${pa.numero}.</span> ${escapar(pa.titulo)}</h3>
+  <h3><strong>${pa.numero}.</strong> <strong>${escapar(pa.titulo)}</strong></h3>
   ${lista(pa.vinietas)}
   <div class="alcance">
     ${pa.incluye.length ? `<div><h4>Incluye</h4>${lista(pa.incluye)}</div>` : ''}
     ${pa.noIncluye.length ? `<div><h4>No incluye</h4>${lista(pa.noIncluye)}</div>` : ''}
   </div>
-  <p class="precio">${moneda(pa.precio, p.moneda)}</p>
+  <table class="items"><tr class="subtotal"><td>Subtotal partida ${pa.numero}</td><td class="num">${moneda(pa.precio, p.moneda)}</td></tr></table>
 </section>`,
     )
     .join('');
 }
 
+// Fondo gris oscuro y texto claro en toda la hoja (MVP §16.5), con la paleta
+// de la marca. Márgenes de página en cero para que el fondo llegue al borde:
+// los espacios de arriba y abajo de cada hoja los dan el thead y el tfoot de
+// .pagina, que Chromium repite en cada página (debajo queda el pie fijo).
 const ESTILOS = `
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; border-radius: 0; }
-body { margin: 0; font-family: 'Inter', sans-serif; font-size: 10pt; color: #111110; background: #F1EDE4; }
+html, body { margin: 0; background: #2a2a28; color: #f1ede4; font-family: 'Inter', sans-serif; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 500; margin: 0; }
-.banda { background: #111110; color: #F1EDE4; padding: 18mm 18mm 12mm; }
-.banda .marca { font-family: 'Cormorant Garamond', serif; font-size: 13pt; letter-spacing: 0.3em; text-transform: uppercase; color: #82866F; }
-.banda h1 { font-size: 26pt; margin-top: 6mm; }
-.banda .numero { margin-top: 2mm; font-size: 9pt; letter-spacing: 0.1em; }
-.datos { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; padding: 8mm 18mm; border-bottom: 1px solid #82866F; }
-.datos dt { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: #82866F; }
-.datos dd { margin: 0 0 2mm; }
-main { padding: 6mm 18mm 18mm; }
-h2 { font-size: 16pt; margin: 6mm 0 3mm; border-bottom: 1px solid #111110; padding-bottom: 1mm; }
+table.pagina { width: 100%; border-collapse: collapse; }
+table.pagina > thead td { height: 14mm; }
+table.pagina > tfoot td { height: 24mm; }
+table.pagina > tbody > tr > td { padding: 0 18mm; }
+.encabezado { display: flex; justify-content: space-between; align-items: flex-start; }
+.encabezado h1 { font-size: 34pt; letter-spacing: 0.04em; }
+.logo-encabezado { width: 46mm; }
+.objeto { font-family: 'Cormorant Garamond', serif; font-size: 18pt; margin: 4mm 0 1mm; }
+.datos { margin: 0 0 6mm; padding-bottom: 4mm; border-bottom: 1px solid #82866f; color: rgba(241,237,228,0.8); line-height: 1.6; }
+.datos .numero { color: #82866f; letter-spacing: 0.08em; font-size: 8.5pt; text-transform: uppercase; }
+h2 { font-size: 16pt; margin: 6mm 0 3mm; padding-bottom: 1mm; border-bottom: 1px solid rgba(241,237,228,0.5); }
 .bloque { break-inside: avoid; margin-bottom: 5mm; }
 h3 { font-size: 13pt; margin-bottom: 2mm; }
-h4 { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; margin: 2mm 0 1mm; color: #82866F; }
-table { width: 100%; border-collapse: collapse; }
-td { padding: 1.5mm 0; border-bottom: 1px solid rgba(17,17,16,0.15); vertical-align: top; }
-tfoot td { border-bottom: 1px solid #111110; font-weight: 600; }
+h3 strong { font-weight: 600; }
+h4 { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; margin: 2mm 0 1mm; color: #82866f; }
+table.items, table.cierre { width: 100%; border-collapse: collapse; }
+table.items td, table.cierre td { padding: 1.5mm 0; border-bottom: 1px solid rgba(241,237,228,0.15); vertical-align: top; }
 .num { text-align: right; white-space: nowrap; padding-left: 4mm; }
-.nota { display: block; font-size: 8pt; color: #82866F; }
+.nota { display: block; font-size: 8pt; color: #a0a48c; }
 ul { margin: 1mm 0; padding-left: 4mm; }
 .alcance { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
-.precio { text-align: right; font-weight: 600; margin: 2mm 0 0; }
-.cierre td { border-bottom: 1px solid rgba(17,17,16,0.15); }
-.cierre .total td { font-family: 'Cormorant Garamond', serif; font-size: 16pt; border-top: 1px solid #111110; border-bottom: none; padding-top: 3mm; }
+tr.subtotal td { font-weight: 600; color: #f1ede4; border-top: 1px solid #82866f; border-bottom: none; }
+table.cierre { margin-top: 4mm; break-inside: avoid; }
+tr.total { background: #82866f; }
+tr.total td { color: #f1ede4; font-family: 'Cormorant Garamond', serif; font-size: 17pt; padding: 2.5mm 3mm; border: none; }
 .clausula { break-inside: avoid; margin-bottom: 3mm; }
-.clausula p { margin: 1mm 0 0; white-space: pre-line; }
-.firma { margin-top: 14mm; width: 70mm; border-top: 1px solid #111110; padding-top: 2mm; }
+.clausula p { margin: 1mm 0 0; white-space: pre-line; color: rgba(241,237,228,0.85); }
+.firma { margin-top: 14mm; width: 70mm; border-top: 1px solid #f1ede4; padding-top: 2mm; break-inside: avoid; }
+.pie { position: fixed; bottom: 7mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(241,237,228,0.25); padding-top: 3mm; font-size: 7.5pt; color: rgba(241,237,228,0.6); }
+.pie .logo { width: 24mm; }
 `;
 
-/** Plantilla *Oscura* (MVP §16.5): la que usa el PDF por defecto. */
+/** Plantilla *Oscura* (MVP §16.5): replica el formato actual del estudio. */
 export function plantillaOscura(p: PresupuestoParaPdf): string {
   const r = p.renglones;
   const renglones = [
@@ -214,27 +248,31 @@ export function plantillaOscura(p: PresupuestoParaPdf): string {
       : null,
     r.iva ? [`IVA (${porcentaje(r.iva.porcentaje)})`, r.iva.monto] : null,
   ].filter((x): x is string[] => x !== null);
+  const numero = `${escapar(p.numero)} v${p.version}`;
 
   return `<!doctype html>
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
-<title>${escapar(p.numero)} v${p.version}</title>
+<title>${numero}</title>
 <style>${cssFuentes()}${ESTILOS}</style>
 </head>
 <body>
-<header class="banda">
-  <div class="marca">Innovarq</div>
-  <h1>${escapar(p.objeto)}</h1>
-  <div class="numero">Presupuesto ${escapar(p.numero)} v${p.version}</div>
-</header>
-<dl class="datos">
-  <div><dt>Cliente</dt><dd>${escapar(p.cliente)}</dd></div>
-  <div><dt>Dirección de la obra</dt><dd>${escapar(p.direccion)}</dd></div>
-  <div><dt>Fecha</dt><dd>${fecha(p.emitidoEn)}</dd></div>
-  <div><dt>Válido hasta</dt><dd>${fecha(p.venceEn)}</dd></div>
-</dl>
-<main>
+<div class="pie"><span>Presupuesto ${numero}</span>${imgLogo('logo-pie')}</div>
+<table class="pagina">
+<thead><tr><td></td></tr></thead>
+<tfoot><tr><td></td></tr></tfoot>
+<tbody><tr><td>
+  <header class="encabezado">
+    <h1>PRESUPUESTO.</h1>
+    ${imgLogo('logo-encabezado')}
+  </header>
+  <p class="objeto">${escapar(p.objeto)}</p>
+  <div class="datos">
+    <div>${escapar(p.cliente)} · ${escapar(p.direccion)}</div>
+    <div>${fechaLarga(p.emitidoEn)} · Válido hasta el ${fecha(p.venceEn)}</div>
+    <div class="numero">Presupuesto ${numero}</div>
+  </div>
   <h2>${p.tipo === 'OBRA' ? 'Trabajos' : 'Partidas'}</h2>
   ${p.tipo === 'OBRA' ? cuerpoObra(p) : cuerpoEncargo(p)}
   <table class="cierre">
@@ -248,7 +286,7 @@ export function plantillaOscura(p: PresupuestoParaPdf): string {
   </table>
   ${
     p.cuotas.length
-      ? `<h2>Plan de pagos</h2><table>${p.cuotas
+      ? `<h2>Plan de pagos</h2><table class="items">${p.cuotas
           .map(
             (c) =>
               `<tr><td>Cuota ${c.numero} · ${escapar(c.disparador)}</td><td class="num">${moneda(c.monto, p.moneda)}</td></tr>`,
@@ -267,7 +305,8 @@ export function plantillaOscura(p: PresupuestoParaPdf): string {
       : ''
   }
   <div class="firma">${escapar(p.firma)}</div>
-</main>
+</td></tr></tbody>
+</table>
 </body>
 </html>`;
 }
