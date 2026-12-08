@@ -85,18 +85,18 @@ export class PlanService {
   async confirmar(presupuestoId: string, c: Confirmacion, u: UsuarioActual) {
     if (c.cuotas) this.exigirSena(c.cuotas);
     const vista = await this.prisma.$transaction(async (tx) => {
+      // Se lee antes de apagar la marca: el reparto propuesto depende de ella.
+      const p = await cargar(tx, presupuestoId);
       const { count } = await tx.presupuesto.updateMany({
         where: { id: presupuestoId, planPendiente: true },
         data: { planPendiente: false },
       });
       if (!count) {
-        await cargar(tx, presupuestoId);
         throw new ErrorNegocio(
           'TRANSICION_INVALIDA',
           'No hay un plan para confirmar',
         );
       }
-      const p = await cargar(tx, presupuestoId);
       const total = totalesDe(
         p,
         p.partidas.filter((x) => x.estado === 'ACEPTADA').map((x) => x.id),

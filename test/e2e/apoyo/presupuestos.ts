@@ -264,6 +264,8 @@ export async function crearContacto(
       permiso,
       estado,
       revocadoEn: estado === 'REVOCADO' ? new Date() : null,
+      // La revocación registra quién la hizo (CHECK de la 002); basta un usuario real.
+      revocadoPorId: estado === 'REVOCADO' ? usuario.id : null,
     },
   });
   return usuario;

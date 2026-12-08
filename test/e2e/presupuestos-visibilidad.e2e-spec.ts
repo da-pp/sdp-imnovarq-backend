@@ -116,8 +116,9 @@ describe('Visibilidad del presupuesto por perfil (plan §4.4)', () => {
 
     const revocado = await crearContacto(ctx, fichaId, 'COMPLETO', 'REVOCADO');
     const sesion = await iniciarSesion(ctx, revocado.email).catch(() => null);
-    if (sesion)
-      esProblema(await verComo(sesion, obra.id), 404, 'NO_ENCONTRADO');
+    // Sin vínculos activos el contacto no accede a nada (002, H21): el guard
+    // de permisos lo frena antes de buscar el presupuesto.
+    if (sesion) esProblema(await verComo(sesion, obra.id), 403, 'SIN_PERMISO');
   });
 
   it('Administración lee la versión cliente y el plan de cuotas de cualquier cliente', async () => {

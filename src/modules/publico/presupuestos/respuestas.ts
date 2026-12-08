@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { esquema } from '../../../common/openapi/documentar.js';
+import { EstadoPresupuesto } from '../../../generated/prisma/enums.js';
+import { presupuestoCliente } from '../../presupuestos/respuestas.js';
+
+export const presupuestoPublico = esquema(
+  'PresupuestoPublico',
+  presupuestoCliente.omit({ id: true }).extend({
+    requiereSesion: z
+      .boolean()
+      .describe(
+        'La ficha tiene cuenta: aceptar y pedir cambios exigen sesión (D-024)',
+      ),
+    versionMasNueva: z
+      .strictObject({ codigo: z.string(), link: z.string().nullable() })
+      .nullable()
+      .describe('Hay una versión enviada más nueva (CA-16.3)'),
+    acciones: z.strictObject({
+      puedeAceptar: z.boolean(),
+      puedePedirCambios: z.boolean(),
+      puedePedirActualizacion: z.boolean(),
+    }),
+  }),
+);
+
+export const aceptado = esquema(
+  'PresupuestoAceptado',
+  z.strictObject({
+    estado: z.literal('ACEPTADO'),
+    siguiente: z
+      .enum(['CREAR_CUENTA', 'SUBIR_SENA'])
+      .describe(
+        'Sin cuenta: crearla con el link (CA-15.4); con cuenta: la seña',
+      ),
+  }),
+);
+
+export const respuestaCliente = esquema(
+  'RespuestaClientePresupuesto',
+  z.strictObject({ estado: z.enum(EstadoPresupuesto) }),
+);

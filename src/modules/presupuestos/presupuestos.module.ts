@@ -57,6 +57,12 @@ import { PresupuestosService } from './presupuestos.service.js';
     ProgramadorPdf,
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
-  exports: [PresupuestosService, EnvioService, PRESUPUESTOS_DE_CLIENTE],
+  exports: [
+    PresupuestosService,
+    EnvioService,
+    DocumentoService,
+    Enlaces,
+    PRESUPUESTOS_DE_CLIENTE,
+  ],
 })
 export class PresupuestosModule {}

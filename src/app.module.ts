@@ -20,6 +20,7 @@ import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.
 import { EventosModule } from './infraestructura/eventos.module.js';
 import { CatalogoModule } from './modules/catalogo/catalogo.module.js';
 import { PresupuestosModule } from './modules/presupuestos/presupuestos.module.js';
+import { PublicoPresupuestosModule } from './modules/publico/presupuestos/publico.module.js';
 import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
 
 @Module({
@@ -41,6 +42,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
     RelevamientosModule,
     CatalogoModule,
     PresupuestosModule,
+    PublicoPresupuestosModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).
