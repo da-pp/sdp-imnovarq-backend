@@ -3,6 +3,7 @@ import { PRESUPUESTOS_DE_CLIENTE } from '../../common/puertos.js';
 import { RelevamientosModule } from '../relevamientos/relevamientos.module.js';
 import { PlanController } from './plan/plan.controller.js';
 import { PlanService } from './plan/plan.service.js';
+import { VistasService } from './vistas/vistas.service.js';
 import { ContenidoService } from './contenido.service.js';
 import { PresupuestosController } from './presupuestos.controller.js';
 import { PresupuestosService } from './presupuestos.service.js';
@@ -19,6 +20,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     PresupuestosService,
     ContenidoService,
     PlanService,
+    VistasService,
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
   exports: [PresupuestosService, PRESUPUESTOS_DE_CLIENTE],

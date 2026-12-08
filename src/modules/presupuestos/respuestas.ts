@@ -193,3 +193,86 @@ export const resumen = esquema(
 );
 
 export const resumenes = esquema('ResumenesPresupuesto', z.array(resumen));
+
+export const presupuestoCliente = esquema(
+  'PresupuestoCliente',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z.string(),
+    version: z.number().int(),
+    codigo: z.string(),
+    estado: z.enum(EstadoPresupuesto),
+    tipo: z.enum(TipoPresupuesto),
+    moneda: z.enum(Moneda),
+    esAdicional: z.boolean(),
+    objeto: z.string(),
+    direccion: z.string(),
+    emitidoEn: fecha().nullable(),
+    venceEn: fecha().nullable(),
+    diasRestantes: z.number().int().nullable(),
+    ambientes: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        nombre: z.string(),
+        subtotal: monto,
+        items: z.array(
+          z.strictObject({
+            id: z.uuid(),
+            descripcion: z.string(),
+            unidad: z.string(),
+            cantidad,
+            matACargoCliente: z.boolean(),
+          }),
+        ),
+      }),
+    ),
+    partidas: z.array(partida.omit({ costo: true })),
+    renglones: z.strictObject({
+      subtotal: monto,
+      imprevistos: z.strictObject({ porcentaje: monto, monto }).nullable(),
+      iva: z.strictObject({ porcentaje: z.string(), monto }).nullable(),
+      total: monto,
+      totalAceptado: monto
+        .nullable()
+        .describe('Encargo aceptado en parte: el total de lo aceptado'),
+    }),
+    cuotas: z.array(
+      z.strictObject({
+        numero: z.number().int(),
+        monto,
+        disparadorTipo: z.enum(DisparadorCuota),
+        disparador: z.string().describe('El disparador en palabras'),
+      }),
+    ),
+    clausulas: z.array(
+      z.strictObject({ titulo: z.string(), texto: z.string() }),
+    ),
+  }),
+  'Versión cliente: sin costos, márgenes ni precios unitarios (CA-14.1 a CA-14.3)',
+);
+
+export const presupuestoSegunPerfil = esquema(
+  'PresupuestoSegunPerfil',
+  z.union([presupuesto, presupuestoCliente]),
+  'La Arquitecta recibe la vista completa; el cliente, sus contactos y Administración, la versión cliente',
+);
+
+export const resumenCliente = z.strictObject({
+  id: z.uuid(),
+  numero: z.string(),
+  version: z.number().int(),
+  codigo: z.string(),
+  estado: z.enum(EstadoPresupuesto),
+  tipo: z.enum(TipoPresupuesto),
+  moneda: z.enum(Moneda),
+  objeto: z.string(),
+  total: monto,
+  totalAceptado: monto,
+  venceEn: fecha().nullable(),
+  diasRestantes: z.number().int().nullable(),
+});
+
+export const resumenesSegunPerfil = esquema(
+  'ResumenesPresupuestoSegunPerfil',
+  z.union([z.array(resumen), z.array(resumenCliente)]),
+);

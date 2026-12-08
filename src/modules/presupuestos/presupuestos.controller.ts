@@ -22,6 +22,7 @@ import { ContenidoService } from './contenido.service.js';
 import * as e from './esquemas.js';
 import { PresupuestosService } from './presupuestos.service.js';
 import * as respuestas from './respuestas.js';
+import { VistasService } from './vistas/vistas.service.js';
 
 const id = new IdPipe();
 const COSTOS = 'presupuesto-costos';
@@ -32,6 +33,7 @@ export class PresupuestosController {
   constructor(
     private readonly presupuestos: PresupuestosService,
     private readonly contenido: ContenidoService,
+    private readonly vistas: VistasService,
   ) {}
 
   @Post()
@@ -58,20 +60,29 @@ export class PresupuestosController {
   }
 
   @Get()
-  @Requiere(COSTOS, 'LEER')
-  @Devuelve(respuestas.resumenes)
-  @ApiOperation({ summary: 'Presupuestos, por cliente o estado' })
-  listar(@Query({ schema: e.filtroPresupuestos }) f: e.FiltroPresupuestos) {
-    return this.presupuestos.listar(f);
+  @Requiere('presupuesto-cliente', 'LEER')
+  @Devuelve(respuestas.resumenesSegunPerfil)
+  @ApiOperation({
+    summary:
+      'Presupuestos, por cliente o estado; el cliente y sus contactos, solo los suyos y sin borradores (plan §4.4)',
+  })
+  listar(
+    @Query({ schema: e.filtroPresupuestos }) f: e.FiltroPresupuestos,
+    @Actual() u: UsuarioActual,
+  ) {
+    return this.vistas.listar(f, u);
   }
 
   @Get(':id')
-  @Requiere(COSTOS, 'LEER')
-  @Devuelve(respuestas.presupuesto)
+  @Requiere('presupuesto-cliente', 'LEER')
+  @Devuelve(respuestas.presupuestoSegunPerfil)
   @Errores('NO_ENCONTRADO')
-  @ApiOperation({ summary: 'Presupuesto con totales, costo y margen' })
-  ver(@Param('id', id) presupuestoId: string) {
-    return this.presupuestos.vista(presupuestoId);
+  @ApiOperation({
+    summary:
+      'Presupuesto según el perfil: la Arquitecta con costo y margen; el resto, la versión cliente (plan §4.4)',
+  })
+  ver(@Param('id', id) presupuestoId: string, @Actual() u: UsuarioActual) {
+    return this.vistas.ver(presupuestoId, u);
   }
 
   @Patch(':id')
