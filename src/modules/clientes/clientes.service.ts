@@ -53,11 +53,16 @@ export class ClientesService implements ClientesPort {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  /** CA-1.2: fichas vigentes (no inactivas) con el mismo email o teléfono. */
+  /**
+   * CA-1.2: fichas con el mismo email o teléfono. Para impedir el duplicado
+   * cuentan solo las vigentes (como los índices únicos parciales); el aviso
+   * (`incluirInactivos`) suma las inactivas para ofrecer reactivarlas (H1).
+   */
   duplicados(
     datos: { email?: string | null; telefono?: string | null },
     excluir?: string,
     tx: Pick<Tx, 'cliente'> = this.prisma,
+    incluirInactivos = false,
   ) {
     const o: Prisma.ClienteWhereInput[] = [];
     if (datos.email) o.push({ email: datos.email });
@@ -65,7 +70,7 @@ export class ClientesService implements ClientesPort {
     if (!o.length) return Promise.resolve([]);
     return tx.cliente.findMany({
       where: {
-        estado: { not: 'INACTIVO' },
+        ...(incluirInactivos ? {} : { estado: { not: 'INACTIVO' } }),
         OR: o,
         ...(excluir ? { id: { not: excluir } } : {}),
       },

@@ -194,6 +194,27 @@ describe('Clientes (RF-1)', () => {
       expect(res.status).toBe(201);
     });
 
+    it('el aviso incluye las fichas inactivas con su estado, para reactivarlas en lugar de duplicar (H1)', async () => {
+      const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });
+      const porEmail = await ctx
+        .http()
+        .get('/api/v1/clientes/duplicados')
+        .query({ email: inactivo.email })
+        .set(arq.auth);
+      expect(porEmail.status).toBe(200);
+      expect(porEmail.body.duplicados).toEqual([
+        expect.objectContaining({ id: inactivo.id, estado: 'INACTIVO' }),
+      ]);
+      const porTelefono = await ctx
+        .http()
+        .get('/api/v1/clientes/duplicados')
+        .query({ telefono: inactivo.telefonoE164 })
+        .set(arq.auth);
+      expect(porTelefono.body.duplicados).toEqual([
+        expect.objectContaining({ id: inactivo.id, estado: 'INACTIVO' }),
+      ]);
+    });
+
     it('editar hacia un email de otra ficha también es 409', async () => {
       const [a, b] = [await crearCliente(ctx), await crearCliente(ctx)];
       const res = await ctx

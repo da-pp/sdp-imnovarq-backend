@@ -78,13 +78,16 @@ export class ClientesController {
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
   @Devuelve(respuestas.duplicados)
   @ApiOperation({
-    summary: 'Fichas vigentes con el mismo email o teléfono (CA-1.2)',
+    summary:
+      'Fichas con el mismo email o teléfono, también las inactivas (con su estado) para reactivarlas en lugar de duplicar (CA-1.2)',
   })
   async duplicados(
     @Query({ schema: esquemas.duplicados })
     q: z.infer<typeof esquemas.duplicados>,
   ) {
-    return { duplicados: await this.clientes.duplicados(q) };
+    return {
+      duplicados: await this.clientes.duplicados(q, undefined, undefined, true),
+    };
   }
 
   @Get(':id')
