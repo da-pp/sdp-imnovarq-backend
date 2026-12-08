@@ -321,5 +321,63 @@ describe('Google Calendar (CA-4.6 a CA-4.9)', () => {
         ctx.dobles.calendario.revocados.includes(refresh),
       );
     });
+
+    it('al conectar la nueva Arquitecta se publican en su calendario las citas futuras (T039)', async () => {
+      await conectar();
+      const inicio = horario();
+      const futura = await agendar(inicio);
+      const anterior = await eventoDe(futura.body.id);
+      expect(anterior.refreshToken).toBe(refresh);
+      const pasada = await ctx.prisma.cita.create({
+        data: {
+          clienteId: (await crearCliente(ctx)).id,
+          inicio: new Date(Date.UTC(2020, 0, 1, 13)),
+          duracionMin: 60,
+          motivo: 'PRIMERA_REUNION',
+        },
+      });
+
+      const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+      const sis = await sesionComo(ctx, 'SISTEMA');
+      await ctx
+        .http()
+        .post('/api/v1/usuarios/transferir-arquitecta')
+        .set(sis.auth)
+        .send({ nuevaId: nueva.id, saliente: 'BLOQUEADA' })
+        .expect(200);
+      // La transferencia suelta el evento: la cita queda esperando el calendario de la nueva.
+      expect(
+        (
+          await ctx.prisma.cita.findUniqueOrThrow({
+            where: { id: futura.body.id },
+          })
+        ).googleEventId,
+      ).toBeNull();
+
+      const sesionNueva = await iniciarSesion(ctx, nueva.email);
+      const codigoNueva = `codigo-nueva-${Date.now()}`;
+      const res = await ctx
+        .http()
+        .post('/api/v1/integraciones/google-calendar/conectar')
+        .set(sesionNueva.auth)
+        .send({ codigo: codigoNueva });
+      expect(res.status).toBe(200);
+
+      const publicado = await esperarA(async () => {
+        const e = await eventoDe(futura.body.id);
+        return e.refreshToken === `refresh-${codigoNueva}` ? e : undefined;
+      });
+      expect(publicado).toMatchObject({
+        inicio,
+        fin: new Date(inicio.getTime() + HORA),
+        cancelado: false,
+      });
+      expect(publicado.id).not.toBe(anterior.id);
+      // Las pasadas no se publican.
+      expect(
+        (await ctx.prisma.cita.findUniqueOrThrow({ where: { id: pasada.id } }))
+          .googleEventId,
+      ).toBeNull();
+    }, 30_000);
   });
 });

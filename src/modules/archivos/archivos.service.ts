@@ -14,6 +14,8 @@ import { AlcanceClientes } from '../clientes/alcance.js';
 export const COLA_ARCHIVOS = 'archivos';
 export const ENTIDADES = ['ambiente', 'relevamiento'] as const;
 export type Entidad = (typeof ENTIDADES)[number];
+/** En Drive, una subcarpeta por cliente: el original y su miniatura van juntos. */
+export const carpetaDeCliente = (clienteId: string) => `cliente-${clienteId}`;
 
 export const archivoPublico = (a: Archivo) => ({
   id: a.id,
@@ -76,7 +78,7 @@ export class ArchivosService {
       nombre: datos.nombre,
       tipo: datos.mime,
       contenido: datos.contenido,
-      carpeta: `cliente-${clienteId}`,
+      carpeta: carpetaDeCliente(clienteId),
     });
     try {
       const archivo = await this.prisma.archivo.create({

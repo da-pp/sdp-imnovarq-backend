@@ -6,8 +6,13 @@ import {
   ALMACENAMIENTO,
   type AlmacenamientoPort,
 } from '../../common/puertos.js';
+import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
-import { COLA_ARCHIVOS } from './archivos.service.js';
+import {
+  ArchivosService,
+  COLA_ARCHIVOS,
+  carpetaDeCliente,
+} from './archivos.service.js';
 import { SubidasTus } from './subidas.js';
 
 /** Worker de archivos: miniaturas de las fotos y limpieza de subidas vencidas. */
@@ -19,6 +24,7 @@ export class ArchivosProcesador extends WorkerHost {
     private readonly prisma: PrismaService,
     @Inject(ALMACENAMIENTO) private readonly almacenamiento: AlmacenamientoPort,
     private readonly subidas: SubidasTus,
+    private readonly archivos: ArchivosService,
   ) {
     super();
   }
@@ -34,6 +40,17 @@ export class ArchivosProcesador extends WorkerHost {
       where: { id: archivoId },
     });
     if (!archivo || archivo.miniaturaKey) return;
+    // La carpeta del original (H9): en Drive la key es un id, sin carpeta.
+    let clienteId: string;
+    try {
+      clienteId = await this.archivos.clienteDe(
+        archivo.entidad,
+        archivo.entidadId,
+      );
+    } catch (e) {
+      if (e instanceof ErrorNegocio) return; // la entidad ya no existe
+      throw e;
+    }
     let miniatura: Buffer;
     try {
       miniatura = await sharp(
@@ -48,14 +65,11 @@ export class ArchivosProcesador extends WorkerHost {
       this.logger.warn('No se pudo generar la miniatura de un archivo');
       return;
     }
-    const carpeta = archivo.storageKey.includes('/')
-      ? archivo.storageKey.split('/')[0]
-      : undefined;
     const { key } = await this.almacenamiento.guardar({
       nombre: 'miniatura.webp',
       tipo: 'image/webp',
       contenido: miniatura,
-      carpeta,
+      carpeta: carpetaDeCliente(clienteId),
     });
     const { count } = await this.prisma.archivo.updateMany({
       where: { id: archivoId, miniaturaKey: null },
