@@ -88,7 +88,9 @@ export class FichaService {
     const c = await this.prisma.cliente.findUniqueOrThrow({
       where: { id },
       include: {
+        // Los revocados quedan como historial y en la auditoría, no en la ficha (H21).
         contactos: {
+          where: { estado: 'ACTIVO' },
           include: { usuario: true },
           orderBy: { createdAt: 'asc' },
         },

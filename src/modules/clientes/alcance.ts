@@ -30,8 +30,9 @@ export class AlcanceClientes {
       return c ? [c.id] : [];
     }
     if (u.perfil === 'CONTACTO') {
+      // Solo los vínculos vigentes: uno revocado no da acceso (H21).
       const vinculos = await this.prisma.contactoAdicional.findMany({
-        where: { usuarioId: u.id },
+        where: { usuarioId: u.id, estado: 'ACTIVO' },
         select: { clienteId: true },
       });
       return vinculos.map((v) => v.clienteId);

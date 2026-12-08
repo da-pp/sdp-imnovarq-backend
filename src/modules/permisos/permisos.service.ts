@@ -65,10 +65,11 @@ export class PermisosService {
    * Permiso de un contacto adicional para el guard (RF-8). Si es contacto de
    * varios clientes rige el más amplio; cada módulo recorta por cliente con
    * `permisoDeContactoPara`. Sin cliente vinculado: null (no accede a nada).
+   * Los vínculos revocados no cuentan (H21).
    */
   async permisoDeContacto(usuarioId: string): Promise<PermisoContacto | null> {
     const filas = await this.prisma.contactoAdicional.findMany({
-      where: { usuarioId },
+      where: { usuarioId, estado: 'ACTIVO' },
       select: { permiso: true },
     });
     if (filas.length === 0) return null;
@@ -82,8 +83,9 @@ export class PermisosService {
     usuarioId: string,
     clienteId: string,
   ): Promise<PermisoContacto | null> {
-    const fila = await this.prisma.contactoAdicional.findUnique({
-      where: { usuarioId_clienteId: { usuarioId, clienteId } },
+    // A lo sumo uno ACTIVO por contacto y cliente (índice único parcial).
+    const fila = await this.prisma.contactoAdicional.findFirst({
+      where: { usuarioId, clienteId, estado: 'ACTIVO' },
       select: { permiso: true },
     });
     return fila?.permiso ?? null;

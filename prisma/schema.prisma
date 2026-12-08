@@ -49,6 +49,14 @@ enum PermisoContacto {
   @@map("permiso_contacto")
 }
 
+/// Vínculo de un contacto adicional (estados.md, Contacto adicional): revocar no borra (H21).
+enum EstadoContactoAdicional {
+  ACTIVO
+  REVOCADO
+
+  @@map("estado_contacto_adicional")
+}
+
 enum TipoCodigo {
   ACTIVACION
   RECUPERACION
@@ -99,7 +107,8 @@ model Usuario {
 
   sesiones             Sesion[]
   codigos              CodigoVerificacion[]
-  contactos            ContactoAdicional[]
+  contactos            ContactoAdicional[]       @relation("contacto_usuario")
+  contactosRevocados   ContactoAdicional[]       @relation("contacto_revocado_por")
   historial            HistorialDatoUsuario[]    @relation("historial_de")
   cambiosHechos        HistorialDatoUsuario[]    @relation("historial_por")
   solicitudesRecibidas SolicitudSoporte[]        @relation("soporte_usuario")
@@ -114,19 +123,26 @@ model Usuario {
 }
 
 /// Contacto adicional de un cliente (001/RF-8; gestión desde la ficha en 002/RF-3).
+/// Revocar no borra: pasa a REVOCADO con fecha y quién (H21); solo los ACTIVO
+/// dan acceso. Único parcial en la migración: un vínculo ACTIVO por contacto y
+/// cliente (volver a invitar crea otro). CHECK: REVOCADO ⇔ revocadoEn y revocadoPorId.
 model ContactoAdicional {
-  id        String          @id @default(uuid(7)) @db.Uuid
-  usuarioId String          @map("usuario_id") @db.Uuid
-  clienteId String          @map("cliente_id") @db.Uuid
-  relacion  String?
-  permiso   PermisoContacto
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  usuarioId     String                  @map("usuario_id") @db.Uuid
+  clienteId     String                  @map("cliente_id") @db.Uuid
+  relacion      String?
+  permiso       PermisoContacto
+  estado        EstadoContactoAdicional @default(ACTIVO)
+  revocadoEn    DateTime?               @map("revocado_en") @db.Timestamptz(3)
+  revocadoPorId String?                 @map("revocado_por_id") @db.Uuid
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  usuario Usuario @relation(fields: [usuarioId], references: [id])
-  cliente Cliente @relation(fields: [clienteId], references: [id])
+  usuario     Usuario  @relation("contacto_usuario", fields: [usuarioId], references: [id])
+  cliente     Cliente  @relation(fields: [clienteId], references: [id])
+  revocadoPor Usuario? @relation("contacto_revocado_por", fields: [revocadoPorId], references: [id], onDelete: Restrict)
 
-  @@unique([usuarioId, clienteId])
+  @@index([usuarioId])
   @@index([clienteId])
   @@map("contactos_adicionales")
 }

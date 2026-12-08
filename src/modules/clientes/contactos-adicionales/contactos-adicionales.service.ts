@@ -106,7 +106,8 @@ export class ContactosAdicionalesService {
         return { vinculo, invitacion };
       })
       .catch((e: unknown) => {
-        // Mismo contacto y cliente (también en carrera): el índice único decide.
+        // Mismo contacto y cliente con un vínculo ACTIVO (también en carrera):
+        // decide el índice único parcial. Uno revocado no impide volver a invitar.
         if ((e as { code?: string }).code === 'P2002')
           throw new ErrorNegocio(
             'CONFLICTO',
@@ -137,10 +138,11 @@ export class ContactosAdicionalesService {
   ) {
     return this.prisma.$transaction(async (tx) => {
       const actual = await tx.contactoAdicional.findUnique({ where: { id } });
-      if (!actual) throw new ErrorNegocio('NO_ENCONTRADO');
+      // Un vínculo revocado es historial: no se edita (H21).
+      if (actual?.estado !== 'ACTIVO') throw new ErrorNegocio('NO_ENCONTRADO');
       if (actual.permiso !== permiso) {
         const { count } = await tx.contactoAdicional.updateMany({
-          where: { id, permiso: actual.permiso },
+          where: { id, permiso: actual.permiso, estado: 'ACTIVO' },
           data: { permiso },
         });
         if (count !== 1)
@@ -174,15 +176,23 @@ export class ContactosAdicionalesService {
   }
 
   /**
-   * CA-3.3: revocar quita el vínculo y cierra las sesiones del contacto en la
-   * misma transacción: si no se pueden cerrar, no se revoca (como T068 de la 001).
+   * CA-3.3: revocar pasa el vínculo a REVOCADO con la fecha y quién lo hizo
+   * (H21: no se borra, queda como historial) y cierra las sesiones del
+   * contacto en la misma transacción: si no se pueden cerrar, no se revoca
+   * (como T068 de la 001). La transición está condicionada a ACTIVO: con dos
+   * revocaciones simultáneas una gana y la otra es 404.
    */
   async revocar(id: string, actorId: string, contexto?: ContextoPeticion) {
     await this.prisma.$transaction(async (tx) => {
       const actual = await tx.contactoAdicional.findUnique({ where: { id } });
-      if (!actual) throw new ErrorNegocio('NO_ENCONTRADO');
-      const { count } = await tx.contactoAdicional.deleteMany({
-        where: { id },
+      if (actual?.estado !== 'ACTIVO') throw new ErrorNegocio('NO_ENCONTRADO');
+      const { count } = await tx.contactoAdicional.updateMany({
+        where: { id, estado: 'ACTIVO' },
+        data: {
+          estado: 'REVOCADO',
+          revocadoEn: new Date(),
+          revocadoPorId: actorId,
+        },
       });
       if (count !== 1) throw new ErrorNegocio('NO_ENCONTRADO');
       await this.tokens.revocarTodas(actual.usuarioId, tx);

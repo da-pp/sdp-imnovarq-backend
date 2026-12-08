@@ -3,6 +3,7 @@
 // real de la 002 (N5 de la 001): la ficha que ve el contacto (CA-8.1).
 import { randomUUID } from 'node:crypto';
 import { TokensService } from '../../src/modules/auth/tokens.service.js';
+import { PermisosService } from '../../src/modules/permisos/permisos.service.js';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -149,6 +150,12 @@ describe('Contactos adicionales desde la ficha (RF-3)', () => {
     });
   });
 
+  const revocar = (vinculoId: string) =>
+    ctx
+      .http()
+      .delete(`/api/v1/contactos-adicionales/${vinculoId}`)
+      .set(arq.auth);
+
   describe('cambio de permiso y revocación (CA-3.3)', () => {
     it('cambia el permiso y lo audita', async () => {
       const { ficha } = await crearClienteConCuenta(ctx);
@@ -174,16 +181,19 @@ describe('Contactos adicionales desde la ficha (RF-3)', () => {
       const { ficha } = await crearClienteConCuenta(ctx);
       const { vinculo, sesion } = await contactoActivo(ficha.id);
 
-      const res = await ctx
-        .http()
-        .delete(`/api/v1/contactos-adicionales/${vinculo.id}`)
-        .set(arq.auth);
+      const res = await revocar(vinculo.id);
       expect(res.status).toBe(204);
+      // Revocación lógica (H21, Constitución IV): el vínculo queda como historial.
       expect(
         await ctx.prisma.contactoAdicional.findUnique({
           where: { id: vinculo.id },
         }),
-      ).toBeNull();
+      ).toMatchObject({
+        estado: 'REVOCADO',
+        revocadoEn: expect.any(Date),
+        revocadoPorId: arq.usuarioId,
+        permiso: 'SOLO_LECTURA',
+      });
       esProblema(
         await ctx
           .http()
@@ -216,7 +226,7 @@ describe('Contactos adicionales desde la ficha (RF-3)', () => {
         await ctx.prisma.contactoAdicional.findUnique({
           where: { id: alta.body.id },
         }),
-      ).not.toBeNull();
+      ).toMatchObject({ estado: 'ACTIVO', revocadoEn: null });
       expect(
         await auditorias('CONTACTO_ADICIONAL_REVOCADO', alta.body.id),
       ).toHaveLength(0);
@@ -237,6 +247,135 @@ describe('Contactos adicionales desde la ficha (RF-3)', () => {
       expect(
         await auditorias('CONTACTO_ADICIONAL_REVOCADO', alta.body.id),
       ).toHaveLength(1);
+    });
+  });
+
+  describe('después de revocar (H21)', () => {
+    it('el contacto vuelve a entrar pero no ve la ficha ni la tiene entre las suyas', async () => {
+      const { ficha } = await crearClienteConCuenta(ctx);
+      const { vinculo, sesion } = await contactoActivo(ficha.id);
+      expect((await revocar(vinculo.id)).status).toBe(204);
+
+      const nueva = await iniciarSesion(ctx, sesion.email);
+      esProblema(
+        await ctx.http().get(`/api/v1/clientes/${ficha.id}`).set(nueva.auth),
+        403,
+        'SIN_PERMISO',
+      );
+      esProblema(
+        await ctx.http().get('/api/v1/clientes/mios').set(nueva.auth),
+        403,
+        'SIN_PERMISO',
+      );
+      expect(
+        await ctx.app
+          .get(PermisosService)
+          .permisoDeContactoPara(vinculo.usuarioId, ficha.id),
+      ).toBeNull();
+    });
+
+    it('con otro cliente vigente: ve solo ese, y el permiso revocado no amplía el suyo', async () => {
+      const a = (await crearClienteConCuenta(ctx)).ficha;
+      const b = (await crearClienteConCuenta(ctx)).ficha;
+      const email = emailUnico('dos-clientes');
+      const enA = await agregar(a.id, { email, permiso: 'COMPLETO' });
+      expect((await agregar(b.id, { email })).status).toBe(201);
+      const { token } = ctx.dobles.notificador.ultimo(
+        email,
+        'INVITACION',
+      ).datos;
+      await ctx
+        .http()
+        .post('/api/v1/auth/activar')
+        .send({ token, password: CLAVE })
+        .expect(204);
+      expect((await revocar(enA.body.id)).status).toBe(204);
+
+      const sesion = await iniciarSesion(ctx, email);
+      const mios = await ctx
+        .http()
+        .get('/api/v1/clientes/mios')
+        .set(sesion.auth);
+      expect(mios.status).toBe(200);
+      expect(mios.body.items.map((c: { id: string }) => c.id)).toEqual([b.id]);
+      esProblema(
+        await ctx.http().get(`/api/v1/clientes/${a.id}`).set(sesion.auth),
+        404,
+        'NO_ENCONTRADO',
+      );
+      expect(
+        await ctx.app
+          .get(PermisosService)
+          .permisoDeContacto(enA.body.usuarioId),
+      ).toBe('SOLO_LECTURA');
+    });
+
+    it('la ficha no lista el vínculo revocado', async () => {
+      const { ficha } = await crearClienteConCuenta(ctx);
+      const queda = await agregar(ficha.id, { email: emailUnico() });
+      const sale = await agregar(ficha.id, { email: emailUnico() });
+      expect((await revocar(sale.body.id)).status).toBe(204);
+      const res = await ctx
+        .http()
+        .get(`/api/v1/clientes/${ficha.id}`)
+        .set(arq.auth);
+      expect(res.status).toBe(200);
+      expect(
+        res.body.contactosAdicionales.map((c: { id: string }) => c.id),
+      ).toEqual([queda.body.id]);
+    });
+
+    it('no se cambia el permiso de un vínculo revocado ni se revoca dos veces', async () => {
+      const { ficha } = await crearClienteConCuenta(ctx);
+      const alta = await agregar(ficha.id, { email: emailUnico() });
+      expect((await revocar(alta.body.id)).status).toBe(204);
+      esProblema(
+        await ctx
+          .http()
+          .patch(`/api/v1/contactos-adicionales/${alta.body.id}`)
+          .set(arq.auth)
+          .send({ permiso: 'COMPLETO' }),
+        404,
+        'NO_ENCONTRADO',
+      );
+      esProblema(await revocar(alta.body.id), 404, 'NO_ENCONTRADO');
+      expect(
+        await ctx.prisma.contactoAdicional.findUniqueOrThrow({
+          where: { id: alta.body.id },
+        }),
+      ).toMatchObject({ estado: 'REVOCADO', permiso: 'SOLO_LECTURA' });
+    });
+
+    it('volver a invitar al mismo contacto crea un vínculo nuevo y le devuelve el acceso', async () => {
+      const { ficha } = await crearClienteConCuenta(ctx);
+      const { vinculo, sesion } = await contactoActivo(ficha.id);
+      expect((await revocar(vinculo.id)).status).toBe(204);
+
+      const otra = await agregar(ficha.id, {
+        email: sesion.email,
+        permiso: 'COMPLETO',
+      });
+      expect(otra.status).toBe(201);
+      expect(otra.body.id).not.toBe(vinculo.id);
+      expect(otra.body).toMatchObject({
+        usuarioId: vinculo.usuarioId,
+        permiso: 'COMPLETO',
+      });
+      expect(
+        await ctx.prisma.contactoAdicional.findMany({
+          where: { usuarioId: vinculo.usuarioId, clienteId: ficha.id },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, estado: true },
+        }),
+      ).toEqual([
+        { id: vinculo.id, estado: 'REVOCADO' },
+        { id: otra.body.id, estado: 'ACTIVO' },
+      ]);
+      const nueva = await iniciarSesion(ctx, sesion.email);
+      expect(
+        (await ctx.http().get(`/api/v1/clientes/${ficha.id}`).set(nueva.auth))
+          .status,
+      ).toBe(200);
     });
   });
 
