@@ -45,6 +45,7 @@ const reprogramacion = z.strictObject({
   duracionMin: duracion.optional(),
   lugar: lugar.optional(),
   link: link.optional(),
+  enviarConfirmacion: z.boolean().default(false),
 });
 
 const cancelacion = z.strictObject({
@@ -134,11 +135,11 @@ export class AgendaController {
 
   @Post('citas/:id/reprogramar')
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
-  @Devuelve(respuestas.cita)
+  @Devuelve(respuestas.citaAgendada)
   @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA')
   @ApiOperation({
     summary:
-      'La cita queda Reprogramada y se crea otra Agendada enlazada, que se devuelve (CA-4.4)',
+      'La cita queda Reprogramada y se crea otra Agendada enlazada, que se devuelve con las superposiciones (sin bloquear) y la confirmación si se pide, como el alta (CA-4.2 a CA-4.4)',
   })
   reprogramar(
     @Param('id', id) citaId: string,

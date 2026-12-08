@@ -142,6 +142,29 @@ describe('Citas (RF-4)', () => {
       ]);
     });
 
+    it('al reprogramar también avisa, sin contar la cita original (H6)', async () => {
+      const inicio = horario();
+      const otra = await agendar({ inicio: inicio.toISOString() });
+      const original = await agendar();
+      const res = await accion(original.body.id, 'reprogramar', {
+        inicio: new Date(inicio.getTime() + 30 * 60_000).toISOString(),
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.superposiciones).toEqual([
+        expect.objectContaining({ tipo: 'CITA', citaId: otra.body.id }),
+      ]);
+      expect(res.body.confirmacionEnviada).toBe(false);
+
+      // Moverla un rato dentro de su propio horario no se avisa a sí misma.
+      const sola = await agendar();
+      const corrida = await accion(sola.body.id, 'reprogramar', {
+        inicio: new Date(
+          new Date(sola.body.inicio).getTime() + 15 * 60_000,
+        ).toISOString(),
+      });
+      expect(corrida.body.superposiciones).toEqual([]);
+    });
+
     it('las citas canceladas no cuentan, y una cita que termina justo cuando empieza otra tampoco', async () => {
       const inicio = horario();
       const cancelada = await agendar({ inicio: inicio.toISOString() });
@@ -171,6 +194,27 @@ describe('Citas (RF-4)', () => {
       expect(datos).toMatchObject({
         citaId: res.body.id,
         inicio: res.body.inicio,
+        lugar: 'Av. Siempreviva 742',
+      });
+    });
+
+    it('al reprogramar se puede enviar la confirmación del nuevo horario (H6)', async () => {
+      const cliente = await crearCliente(ctx);
+      const original = await agendar({ clienteId: cliente.id });
+      const nuevoInicio = horario();
+      const res = await accion(original.body.id, 'reprogramar', {
+        inicio: nuevoInicio.toISOString(),
+        enviarConfirmacion: true,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.confirmacionEnviada).toBe(true);
+      const { datos } = ctx.dobles.notificador.ultimo(
+        cliente.email!,
+        'CITA_CONFIRMACION',
+      );
+      expect(datos).toMatchObject({
+        citaId: res.body.id,
+        inicio: nuevoInicio.toISOString(),
         lugar: 'Av. Siempreviva 742',
       });
     });

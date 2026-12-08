@@ -3,7 +3,7 @@ import { Outbox } from '@nestjs/outbox';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import { NOTIFICADOR, type NotificadorPort } from '../../common/puertos.js';
-import type { Cita, Prisma } from '../../generated/prisma/client.js';
+import type { Cita, Cliente, Prisma } from '../../generated/prisma/client.js';
 import type { EstadoCita, MotivoCita } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
@@ -140,10 +140,20 @@ export class CitasService {
       return c;
     });
     this.outbox.notify();
+    return this.conAvisos(cita, cliente, datos.enviarConfirmacion, actorId);
+  }
 
-    const confirmacionEnviada = Boolean(
-      datos.enviarConfirmacion && cliente.email,
-    );
+  /**
+   * CA-4.2 y CA-4.3, al agendar y al reprogramar: superposiciones (sin
+   * bloquear) y la confirmación por email si se pide y el cliente tiene email.
+   */
+  private async conAvisos(
+    cita: Cita,
+    cliente: Pick<Cliente, 'email' | 'nombre'>,
+    enviarConfirmacion: boolean,
+    actorId: string,
+  ) {
+    const confirmacionEnviada = Boolean(enviarConfirmacion && cliente.email);
     if (confirmacionEnviada)
       await this.notificador.enviar({
         tipo: 'CITA_CONFIRMACION',
@@ -241,7 +251,10 @@ export class CitasService {
     return this.terminar(id, 'CANCELADA', actorId, contexto, motivo);
   }
 
-  /** CA-4.4: la original queda Reprogramada y nace otra Agendada enlazada, en una transacción. */
+  /**
+   * CA-4.4: la original queda Reprogramada y nace otra Agendada enlazada, en
+   * una transacción. Como el alta, avisa superposiciones y puede confirmar (H6).
+   */
   async reprogramar(
     id: string,
     cambios: {
@@ -249,6 +262,7 @@ export class CitasService {
       duracionMin?: number;
       lugar?: string;
       link?: string;
+      enviarConfirmacion?: boolean;
     },
     actorId: string,
     contexto?: ContextoPeticion,
@@ -291,7 +305,15 @@ export class CitasService {
       return n;
     });
     this.outbox.notify();
-    return citaPublica(nueva);
+    const cliente = await this.prisma.cliente.findUniqueOrThrow({
+      where: { id: nueva.clienteId },
+    });
+    return this.conAvisos(
+      nueva,
+      cliente,
+      cambios.enviarConfirmacion ?? false,
+      actorId,
+    );
   }
 
   /** CA-4.5: citas del rango (sin reprogramadas ni canceladas) y ocupados de Google (CA-4.7). */
