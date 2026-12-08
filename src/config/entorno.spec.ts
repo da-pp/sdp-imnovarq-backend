@@ -30,6 +30,37 @@ describe('validarEntorno', () => {
     expect(cfg.WEB_URL).toBe('http://localhost:3000');
   });
 
+  it('ORIGENES_WEB: WEB_URL siempre, más los orígenes extra de desarrollo', () => {
+    expect(validarEntorno(base).ORIGENES_WEB).toEqual([
+      'http://localhost:3000',
+    ]);
+    const cfg = validarEntorno({
+      ...base,
+      CORS_ORIGENES_EXTRA:
+        ' http://127.0.0.1:3000 , http://192.168.1.76:3000/ ',
+    });
+    expect(cfg.ORIGENES_WEB).toEqual([
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://192.168.1.76:3000',
+    ]);
+  });
+
+  it('CORS_ORIGENES_EXTRA rechaza lo que no es un origen', () => {
+    expect(() =>
+      validarEntorno({ ...base, CORS_ORIGENES_EXTRA: 'no-es-url' }),
+    ).toThrow(/CORS_ORIGENES_EXTRA/);
+  });
+
+  it('CORS_ORIGENES_EXTRA no se admite en producción', () => {
+    expect(() =>
+      validarEntorno({
+        ...produccion,
+        CORS_ORIGENES_EXTRA: 'http://192.168.1.76:3000',
+      }),
+    ).toThrow(/CORS_ORIGENES_EXTRA/);
+  });
+
   it('convierte los números que llegan como texto', () => {
     const cfg = validarEntorno({
       ...base,

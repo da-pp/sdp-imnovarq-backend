@@ -49,6 +49,18 @@ const esquema = z
 
     // Origen de la web: CORS, cookie de refresh y links en emails.
     WEB_URL: z.url().optional(),
+    // Solo desarrollo: otros orígenes de la misma web (127.0.0.1, IP de la red local para probar
+    // desde el celular), separados por comas. En producción la API acepta solo WEB_URL.
+    CORS_ORIGENES_EXTRA: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v ?? '')
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url().transform((u) => new URL(u).origin))),
 
     // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
     THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),
@@ -75,6 +87,12 @@ const esquema = z
         message: 'obligatoria con GOOGLE_DRIVE_CARPETA',
       });
     if (env.NODE_ENV !== 'production') return;
+    if (env.CORS_ORIGENES_EXTRA.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGENES_EXTRA'],
+        message: 'no se admite en producción',
+      });
     for (const clave of OBLIGATORIAS_EN_PRODUCCION) {
       if (!env[clave]) {
         ctx.addIssue({
@@ -85,13 +103,20 @@ const esquema = z
       }
     }
   })
-  .transform((env) => ({
-    ...env,
-    WEB_URL: env.WEB_URL ?? 'http://localhost:3000',
-    TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
-    ALMACENAMIENTO_DIR:
-      env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento'),
-  }));
+  .transform((env) => {
+    const web = env.WEB_URL ?? 'http://localhost:3000';
+    return {
+      ...env,
+      WEB_URL: web,
+      // Orígenes que CORS y la subida tus aceptan: la web y, en desarrollo, los extra.
+      ORIGENES_WEB: [
+        ...new Set([new URL(web).origin, ...env.CORS_ORIGENES_EXTRA]),
+      ],
+      TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
+      ALMACENAMIENTO_DIR:
+        env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento'),
+    };
+  });
 
 /** Valor de Express para 'trust proxy': booleano, saltos o lista de IPs/subredes. */
 function interpretarProxy(

@@ -58,7 +58,7 @@ export class SubidasTus {
       datastore: this.store,
       maxSize: TAMANO_MAXIMO,
       relativeLocation: true,
-      allowedOrigins: [c.get('WEB_URL', { infer: true })],
+      allowedOrigins: c.get('ORIGENES_WEB', { infer: true }),
       allowedCredentials: true,
       disableTerminationForFinishedUploads: true,
       onUploadCreate: (req, upload) => this.alCrear(req, upload),
