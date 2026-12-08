@@ -1,4 +1,4 @@
-// Semilla de la base (T008): `npx prisma db seed`.
+// Semilla de la base (T008, y catálogo base de la spec 003 T003): `npx prisma db seed`.
 // Cuenta inicial de Sis desde SEED_SIS_EMAIL, SEED_SIS_NOMBRE, SEED_SIS_APELLIDO y SEED_SIS_PASSWORD.
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -23,7 +23,7 @@ const prisma = new PrismaClient({
 try {
   const resumen = await sembrar(prisma, { sis });
   console.log(
-    `Permisos creados: ${resumen.permisosCreados} · restricciones restablecidas: ${resumen.restriccionesRestablecidas} · cuenta de Sis: ${resumen.sis}`,
+    `Permisos creados: ${resumen.permisosCreados} · restricciones restablecidas: ${resumen.restriccionesRestablecidas} · cuenta de Sis: ${resumen.sis} · rubros: ${resumen.rubrosCreados} · cláusulas: ${resumen.clausulasCreadas}`,
   );
   if (resumen.sis === 'omitida') {
     console.log(
