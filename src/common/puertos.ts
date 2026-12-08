@@ -9,6 +9,8 @@ export const RELOJ = 'RelojPort';
 export const VERIFICADOR_GOOGLE = 'VerificadorGooglePort';
 export const PRESUPUESTO_ACEPTADO = 'PresupuestoAceptadoPort';
 export const CLIENTES = 'ClientesPort';
+export const PRESUPUESTOS_DE_CLIENTE = 'PresupuestosDeClientePort';
+export const OBRAS_DE_CLIENTE = 'ObrasDeClientePort';
 export const LEGAJOS = 'LegajosPort';
 export const TAREAS_ABIERTAS = 'TareasAbiertasPort';
 export const ALMACENAMIENTO = 'AlmacenamientoPort';
@@ -86,6 +88,26 @@ export interface ClientesPort {
   }): Promise<{ clienteId: string }>;
   /** Datos de la ficha para que el cliente los confirme al crear la cuenta. */
   prellenado(clienteId: string): Promise<Prellenado>;
+}
+
+/** Presupuesto o obra en la ficha y la línea de tiempo del cliente (002/CA-2.1). */
+export type HitoDeCliente = {
+  id: string;
+  fecha: Date;
+  estado: string;
+  /** Presupuestos: versión vigente. */
+  version?: number;
+  titulo: string;
+};
+
+/** Spec 003: presupuestos de un cliente. Hasta entonces, ninguno. */
+export interface PresupuestosDeClientePort {
+  deCliente(clienteId: string): Promise<HitoDeCliente[]>;
+}
+
+/** Spec 005: obras de un cliente. Hasta entonces, ninguna. */
+export interface ObrasDeClientePort {
+  deCliente(clienteId: string): Promise<HitoDeCliente[]>;
 }
 
 /** Spec 010: legajo del contratista. */

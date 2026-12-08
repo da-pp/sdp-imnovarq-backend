@@ -16,7 +16,9 @@ import { IdPipe } from '../../common/validacion/id.js';
 import { actor, Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { Requiere } from '../permisos/requiere.js';
 import { AlcanceClientes } from './alcance.js';
-import { ClientesService, clientePublico } from './clientes.service.js';
+import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import { ClientesService } from './clientes.service.js';
+import { FichaService } from './linea-de-tiempo/ficha.service.js';
 import * as esquemas from './esquemas.js';
 import * as respuestas from './respuestas.js';
 
@@ -28,7 +30,36 @@ export class ClientesController {
   constructor(
     private readonly clientes: ClientesService,
     private readonly alcance: AlcanceClientes,
+    private readonly fichas: FichaService,
   ) {}
+
+  @Get()
+  @Requiere('clientes-citas-relevamiento', 'LEER')
+  @Devuelve(respuestas.paginaClientes)
+  @ApiOperation({
+    summary:
+      'Busca clientes por nombre, email, teléfono o dirección; los inactivos solo filtrando por ese estado (CA-2.3)',
+  })
+  async listar(
+    @Query({ schema: esquemas.listado }) q: z.infer<typeof esquemas.listado>,
+    @Actual() u: UsuarioActual,
+  ) {
+    // El cliente y sus contactos no buscan entre todos: usan /clientes/mios.
+    if ((await this.alcance.general(u)) === 'PROPIO')
+      throw new ErrorNegocio('SIN_PERMISO');
+    return this.fichas.listar(q);
+  }
+
+  @Get('mios')
+  @Requiere('clientes-citas-relevamiento', 'LEER')
+  @Devuelve(respuestas.paginaClientes)
+  @ApiOperation({
+    summary:
+      'Las fichas propias: la del cliente o las de los clientes del contacto (001/RF-8)',
+  })
+  async mios(@Actual() u: UsuarioActual) {
+    return this.fichas.varias(await this.alcance.propias(u));
+  }
 
   @Post()
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
@@ -58,18 +89,36 @@ export class ClientesController {
 
   @Get(':id')
   @Requiere('clientes-citas-relevamiento', 'LEER')
-  @Devuelve(respuestas.cliente)
+  @Devuelve(respuestas.fichaCliente)
   @Errores('NO_ENCONTRADO')
   @ApiOperation({
     summary:
-      'Ficha del cliente: completa para la Arquitecta, solo datos para Administración, la propia para el cliente y sus contactos',
+      'Ficha del cliente: completa para la Arquitecta, solo datos para Administración, la propia para el cliente y sus contactos (CA-2.1)',
   })
   async obtener(
     @Param('id', id) clienteId: string,
     @Actual() u: UsuarioActual,
   ) {
-    await this.alcance.de(u, clienteId);
-    return clientePublico(await this.clientes.buscar(clienteId));
+    const nivel = await this.alcance.de(u, clienteId);
+    await this.clientes.buscar(clienteId);
+    return this.fichas.ficha(clienteId, nivel);
+  }
+
+  @Get(':id/linea-de-tiempo')
+  @Requiere('clientes-citas-relevamiento', 'LEER')
+  @Devuelve(respuestas.lineaDeTiempo)
+  @Errores('NO_ENCONTRADO')
+  @ApiOperation({
+    summary: 'Citas, relevamientos, presupuestos y obras por fecha (CA-2.1)',
+  })
+  async lineaDeTiempo(
+    @Param('id', id) clienteId: string,
+    @Actual() u: UsuarioActual,
+  ) {
+    const nivel = await this.alcance.de(u, clienteId);
+    if (nivel === 'FICHA') throw new ErrorNegocio('SIN_PERMISO');
+    await this.clientes.buscar(clienteId);
+    return this.fichas.lineaDeTiempo(clienteId, nivel);
   }
 
   @Patch(':id')

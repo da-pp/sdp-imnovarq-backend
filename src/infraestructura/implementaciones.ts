@@ -6,7 +6,10 @@ import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
 import type {
   AlmacenamientoPort,
+  HitoDeCliente,
   LegajosPort,
+  ObrasDeClientePort,
+  PresupuestosDeClientePort,
   PerfilGoogle,
   PresupuestoAceptadoPort,
   RelojPort,
@@ -61,6 +64,16 @@ export class PresupuestosNulos implements PresupuestoAceptadoPort {
     return null;
   }
   async vincularCuenta(): Promise<void> {}
+}
+
+/** Hasta las specs 003 y 005 un cliente no tiene presupuestos ni obras. */
+@Injectable()
+export class SinHitosDeCliente
+  implements PresupuestosDeClientePort, ObrasDeClientePort
+{
+  async deCliente(): Promise<HitoDeCliente[]> {
+    return [];
+  }
 }
 
 /** Hasta la spec 010 no hay legajos. */
