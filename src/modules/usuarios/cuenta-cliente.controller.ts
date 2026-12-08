@@ -71,12 +71,20 @@ export class CuentaClienteController {
     summary:
       'Datos de la ficha del presupuesto para que el cliente los confirme o corrija (002/CA-1.4)',
   })
+  // Ruta pública: cuenta en el límite `acceso` de la 001 (RUTAS_ACCESO en
+  // limite.module.ts cubre todo `auth/registro-cliente*`).
   async prellenado(@Query({ schema: conToken }) q: z.infer<typeof conToken>) {
     const presupuesto = await this.presupuestos.resolver(q.token);
     if (!presupuesto) throw new ErrorNegocio('TOKEN_INVALIDO');
-    return presupuesto.clienteId
-      ? this.clientes.prellenado(presupuesto.clienteId)
-      : { datosFiscales: {} };
+    const vacio = { datosFiscales: {} };
+    if (!presupuesto.clienteId) return vacio;
+    // Una ficha que ya tiene cuenta no se muestra a quien tenga el link (H12).
+    const ficha = await this.prisma.cliente.findUnique({
+      where: { id: presupuesto.clienteId },
+      select: { usuarioId: true },
+    });
+    if (ficha?.usuarioId) return vacio;
+    return this.clientes.prellenado(presupuesto.clienteId);
   }
 
   @Post('registro-cliente')
