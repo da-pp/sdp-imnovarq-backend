@@ -177,7 +177,9 @@ describe('Clientes (RF-1)', () => {
           alta({ nombre: 'Uno', apellido: 'A', email }),
           alta({ nombre: 'Dos', apellido: 'B', email }),
         ]);
-        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+        expect(respuestas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          201, 409,
+        ]);
         expect(await ctx.prisma.cliente.count({ where: { email } })).toBe(1);
       }
     });
@@ -292,7 +294,9 @@ describe('Clientes (RF-1)', () => {
           accion(c.id, 'inactivar'),
           accion(c.id, 'inactivar'),
         ]);
-        expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+        expect(respuestas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
         expect(await auditorias('CLIENTE_INACTIVADO', c.id)).toHaveLength(1);
       }
     });
