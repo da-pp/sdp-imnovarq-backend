@@ -2,6 +2,7 @@
 // crea una cita nueva, transiciones simultáneas, superposición y confirmación.
 // T010 (parte e2e): el recordatorio de 24 h sigue a la cita en la cola.
 import { getQueueToken } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import {
@@ -151,7 +152,12 @@ describe('Citas (RF-4)', () => {
 
       const reintento = await agendar({ ...datos, enviarConfirmacion: true });
       expect(reintento.status).toBe(200);
-      expect(reintento.body).toEqual(primera.body);
+      expect(primera.body.confirmacionEnviada).toBe(true);
+      // El reintento no envió nada y lo dice (H20).
+      expect(reintento.body).toEqual({
+        ...primera.body,
+        confirmacionEnviada: false,
+      });
       expect(await ctx.prisma.cita.count({ where: { id: datos.id } })).toBe(1);
       expect(await auditorias('CITA_AGENDADA', datos.id)).toHaveLength(1);
       expect(
@@ -315,6 +321,82 @@ describe('Citas (RF-4)', () => {
         citaId: res.body.id,
         inicio: nuevoInicio.toISOString(),
         lugar: 'Av. Siempreviva 742',
+      });
+    });
+
+    describe('si el email falla después de guardar (H20)', () => {
+      const fallaLaConfirmacion = () => {
+        const real = ctx.dobles.notificador.enviar.bind(ctx.dobles.notificador);
+        const envio = vi
+          .spyOn(ctx.dobles.notificador, 'enviar')
+          .mockImplementation(async (m) => {
+            if (m.tipo === 'CITA_CONFIRMACION')
+              throw new Error(`SMTP caído para ${m.para}`);
+            return real(m);
+          });
+        const avisos = vi.spyOn(Logger.prototype, 'warn');
+        const errores = vi.spyOn(Logger.prototype, 'error');
+        return {
+          logs: () =>
+            JSON.stringify([...avisos.mock.calls, ...errores.mock.calls]),
+          restaurar: () => {
+            envio.mockRestore();
+            avisos.mockRestore();
+            errores.mockRestore();
+          },
+        };
+      };
+      const conNombre = () =>
+        crearCliente(ctx, { nombre: `Rigoberta${randomUUID().slice(0, 8)}` });
+
+      it('el alta responde bien con confirmacionEnviada en false y log sin datos personales', async () => {
+        const cliente = await conNombre();
+        const falla = fallaLaConfirmacion();
+        try {
+          const res = await agendar({
+            id: randomUUID(),
+            clienteId: cliente.id,
+            enviarConfirmacion: true,
+          });
+          expect(res.status).toBe(201);
+          expect(res.body).toMatchObject({
+            estado: 'AGENDADA',
+            confirmacionEnviada: false,
+          });
+          expect(
+            await ctx.prisma.cita.count({ where: { id: res.body.id } }),
+          ).toBe(1);
+          const logs = falla.logs();
+          expect(logs).toContain('confirmación');
+          expect(logs).not.toContain(cliente.email!);
+          expect(logs).not.toContain(cliente.nombre);
+        } finally {
+          falla.restaurar();
+        }
+      });
+
+      it('la reprogramación responde bien con confirmacionEnviada en false y log sin datos personales', async () => {
+        const cliente = await conNombre();
+        const original = await agendar({ clienteId: cliente.id });
+        const falla = fallaLaConfirmacion();
+        try {
+          const res = await accion(original.body.id, 'reprogramar', {
+            inicio: horario().toISOString(),
+            enviarConfirmacion: true,
+          });
+          expect(res.status).toBe(201);
+          expect(res.body).toMatchObject({
+            estado: 'AGENDADA',
+            citaAnteriorId: original.body.id,
+            confirmacionEnviada: false,
+          });
+          const logs = falla.logs();
+          expect(logs).toContain('confirmación');
+          expect(logs).not.toContain(cliente.email!);
+          expect(logs).not.toContain(cliente.nombre);
+        } finally {
+          falla.restaurar();
+        }
       });
     });
 

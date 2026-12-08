@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
 import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
@@ -54,6 +54,8 @@ export type DatosCita = {
 /** Citas de la agenda de la Arquitecta (RF-4), con la máquina de estados de estados.md. */
 @Injectable()
 export class CitasService {
+  private readonly logger = new Logger(CitasService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditoria: AuditoriaService,
@@ -119,7 +121,8 @@ export class CitasService {
   /**
    * CA-4.1 a CA-4.3, idempotente con el id del cliente (T033). El reintento
    * devuelve la cita existente sin volver a enviar la confirmación ni repetir
-   * la auditoría; `enviarConfirmacion` no se guarda y no se compara.
+   * la auditoría, con `confirmacionEnviada` en false porque no envió nada
+   * (H20); `enviarConfirmacion` no se guarda y no se compara.
    */
   agendar(datos: DatosCita, actorId: string, contexto?: ContextoPeticion) {
     return altaIdempotente({
@@ -131,8 +134,7 @@ export class CitasService {
         }),
       igual: (c) =>
         mismoCuerpo(CitasService.huella(datos), CitasService.huella(c)),
-      publicar: (c) =>
-        this.conAvisos(c, c.cliente, datos.enviarConfirmacion, actorId, false),
+      publicar: (c) => this.conAvisos(c, c.cliente, false, actorId),
       crear: () => this.crear(datos, actorId, contexto),
     });
   }
@@ -189,29 +191,17 @@ export class CitasService {
   /**
    * CA-4.2 y CA-4.3, al agendar y al reprogramar: superposiciones (sin
    * bloquear) y la confirmación por email si se pide y el cliente tiene email.
-   * En el reintento de un alta (`enviar` en false) responde como el original
-   * pero no la vuelve a mandar.
    */
   private async conAvisos(
     cita: Cita,
     cliente: Pick<Cliente, 'email' | 'nombre'>,
     enviarConfirmacion: boolean,
     actorId: string,
-    enviar = true,
   ) {
-    const confirmacionEnviada = Boolean(enviarConfirmacion && cliente.email);
-    if (confirmacionEnviada && enviar)
-      await this.notificador.enviar({
-        tipo: 'CITA_CONFIRMACION',
-        para: cliente.email!,
-        datos: {
-          citaId: cita.id,
-          inicio: cita.inicio.toISOString(),
-          lugar: cita.lugar,
-          link: cita.link,
-          nombre: cliente.nombre,
-        },
-      });
+    const confirmacionEnviada =
+      enviarConfirmacion && cliente.email
+        ? await this.confirmar(cita, cliente.email, cliente.nombre)
+        : false;
     return {
       ...citaPublica(cita),
       superposiciones: await this.superposiciones(
@@ -222,6 +212,37 @@ export class CitasService {
       ),
       confirmacionEnviada,
     };
+  }
+
+  /**
+   * La cita ya está guardada: si el email falla, la operación sigue bien y
+   * responde `confirmacionEnviada` en false (H20). El log no lleva datos
+   * personales (ni el email, ni el nombre, ni el mensaje del error).
+   */
+  private async confirmar(
+    cita: Cita,
+    email: string,
+    nombre: string,
+  ): Promise<boolean> {
+    try {
+      await this.notificador.enviar({
+        tipo: 'CITA_CONFIRMACION',
+        para: email,
+        datos: {
+          citaId: cita.id,
+          inicio: cita.inicio.toISOString(),
+          lugar: cita.lugar,
+          link: cita.link,
+          nombre,
+        },
+      });
+      return true;
+    } catch {
+      this.logger.warn(
+        `No se pudo enviar la confirmación de la cita ${cita.id}; la cita quedó guardada`,
+      );
+      return false;
+    }
   }
 
   /**
