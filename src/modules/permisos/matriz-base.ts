@@ -76,7 +76,8 @@ export const MATRIZ_BASE = {
   },
   'clientes-citas-relevamiento': {
     nombre: 'Clientes, citas, relevamiento',
-    niveles: ['E', '—', 'P', 'L', '—', '—'],
+    // Adm: P = solo lee la ficha (contacto y fiscales); el módulo recorta citas y relevamientos.
+    niveles: ['E', '—', 'P', 'P', '—', '—'],
   },
   'catalogo-trabajos-plantillas': {
     nombre: 'Catálogo de trabajos y plantillas',

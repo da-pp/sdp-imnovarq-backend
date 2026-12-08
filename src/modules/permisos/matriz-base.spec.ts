@@ -122,6 +122,17 @@ describe('Matriz de permisos de base (.sdd/base/permisos.md)', () => {
     });
   });
 
+  it('Administración solo lee la ficha del cliente (spec 002, clarificación ronda 2)', () => {
+    expect(
+      fila('ADMINISTRACION', 'clientes-citas-relevamiento', 'LEER'),
+    ).toMatchObject({ permitido: true });
+    for (const accion of ['EDITAR', 'APROBAR']) {
+      expect(
+        fila('ADMINISTRACION', 'clientes-citas-relevamiento', accion),
+      ).toMatchObject({ permitido: false });
+    }
+  });
+
   it('los demás permisos son editables por Sis', () => {
     expect(fila('ADMINISTRACION', 'reportes', 'EDITAR')).toMatchObject({
       editable: true,
