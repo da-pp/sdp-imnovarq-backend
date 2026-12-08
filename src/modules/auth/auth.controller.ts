@@ -45,6 +45,7 @@ export class AuthController {
     'DOSFA_REQUERIDO',
     'CUENTA_BLOQUEADA',
     'CUENTA_INHABILITADA',
+    'CLIENTE_DUPLICADO',
   )
   @ApiOperation({ summary: 'Login con email y contraseña (RF-3)' })
   async login(
@@ -70,6 +71,7 @@ export class AuthController {
     'CUENTA_INHABILITADA',
     'CUENTA_EXISTENTE',
     'SIN_PERMISO',
+    'CLIENTE_DUPLICADO',
   )
   @ApiOperation({
     summary: 'Login con Google para clientes y contactos (CA-3.5)',
@@ -135,7 +137,7 @@ export class AuthController {
   @Post('2fa/verificar')
   @HttpCode(200)
   @Devuelve(respuestas.sesion)
-  @Errores('CODIGO_INVALIDO')
+  @Errores('CODIGO_INVALIDO', 'CLIENTE_DUPLICADO')
   @ApiOperation({
     summary: 'Verifica el código del segundo factor y emite la sesión',
   })

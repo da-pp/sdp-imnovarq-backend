@@ -507,6 +507,16 @@
               }
             }
           },
+          "409": {
+            "description": "`CLIENTE_DUPLICADO`: Ya hay un cliente con ese email o teléfono",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
           "423": {
             "description": "`CUENTA_BLOQUEADA`: Cuenta bloqueada temporalmente (incluye `bloqueadaHasta` (fecha ISO))",
             "content": {
@@ -543,6 +553,7 @@
           "auth"
         ],
         "x-codigos-error": [
+          "CLIENTE_DUPLICADO",
           "CREDENCIALES_INVALIDAS",
           "CUENTA_BLOQUEADA",
           "CUENTA_INHABILITADA",
@@ -632,7 +643,7 @@
             }
           },
           "409": {
-            "description": "`CUENTA_EXISTENTE`: Ya tenés una cuenta: iniciá sesión",
+            "description": "`CLIENTE_DUPLICADO`: Ya hay un cliente con ese email o teléfono. `CUENTA_EXISTENTE`: Ya tenés una cuenta: iniciá sesión",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -667,6 +678,7 @@
           "auth"
         ],
         "x-codigos-error": [
+          "CLIENTE_DUPLICADO",
           "CREDENCIALES_INVALIDAS",
           "CUENTA_EXISTENTE",
           "CUENTA_INHABILITADA",
@@ -994,6 +1006,16 @@
               }
             }
           },
+          "409": {
+            "description": "`CLIENTE_DUPLICADO`: Ya hay un cliente con ese email o teléfono",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
             "content": {
@@ -1020,6 +1042,7 @@
           "auth"
         ],
         "x-codigos-error": [
+          "CLIENTE_DUPLICADO",
           "CODIGO_INVALIDO",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",
@@ -3109,7 +3132,7 @@
             }
           },
           "409": {
-            "description": "`CUENTA_EXISTENTE`: Ya tenés una cuenta: iniciá sesión",
+            "description": "`CLIENTE_DUPLICADO`: Ya hay un cliente con ese email o teléfono. `CUENTA_EXISTENTE`: Ya tenés una cuenta: iniciá sesión",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3144,6 +3167,7 @@
           "auth"
         ],
         "x-codigos-error": [
+          "CLIENTE_DUPLICADO",
           "CUENTA_EXISTENTE",
           "DEMASIADOS_INTENTOS",
           "ERROR_INTERNO",

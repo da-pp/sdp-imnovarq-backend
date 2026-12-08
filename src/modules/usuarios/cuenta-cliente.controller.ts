@@ -89,7 +89,7 @@ export class CuentaClienteController {
 
   @Post('registro-cliente')
   @Devuelve(sesion)
-  @Errores('TOKEN_INVALIDO', 'CUENTA_EXISTENTE')
+  @Errores('TOKEN_INVALIDO', 'CUENTA_EXISTENTE', 'CLIENTE_DUPLICADO')
   @ApiOperation({
     summary:
       'Crea la cuenta del cliente vinculada al presupuesto y abre la sesión (CA-2.1)',

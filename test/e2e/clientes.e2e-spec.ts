@@ -10,6 +10,7 @@ import {
 import {
   CLAVE,
   crearCliente,
+  crearUsuario,
   emailUnico,
   telefonoUnico,
 } from './apoyo/datos.js';
@@ -605,6 +606,176 @@ describe('Clientes (RF-1)', () => {
         where: { usuarioId: res.body.usuario.id },
       });
       expect(ficha).toMatchObject({ estado: 'ACTIVO', email, nombre: 'Fede' });
+    });
+
+    describe('cuando el contacto ya está en otras fichas (H23)', () => {
+      const pendientes = (usuarioId: string) =>
+        ctx.prisma.registroAuditoria.findMany({
+          where: {
+            accion: 'CLIENTE_VINCULACION_PENDIENTE',
+            entidad: 'usuario',
+            entidadId: usuarioId,
+          },
+        });
+
+      it('la ficha del presupuesto no sirve: vincula la Potencial sin cuenta con el email y nunca es 500', async () => {
+        const email = emailUnico('respaldo');
+        const telefono = telefonoUnico();
+        const inactiva = await crearCliente(ctx, { estado: 'INACTIVO', email });
+        const potencial = await crearCliente(ctx, { email });
+        // El teléfono que carga también está en otra ficha vigente.
+        await ctx.prisma.cliente.create({
+          data: {
+            nombre: 'Otra',
+            apellido: 'Ficha',
+            email: emailUnico('otra'),
+            telefonoE164: telefono,
+          },
+        });
+        const token = randomUUID();
+        ctx.dobles.presupuestos.aceptado(token, randomUUID(), inactiva.id);
+
+        const res = await registrar(token, {
+          nombre: 'Hilda',
+          apellido: 'Vera',
+          email,
+          telefono,
+        });
+        expect(res.status).toBe(201);
+        expect(
+          await ctx.prisma.cliente.findUniqueOrThrow({
+            where: { id: potencial.id },
+          }),
+        ).toMatchObject({ estado: 'ACTIVO', usuarioId: res.body.usuario.id });
+        expect(
+          await ctx.prisma.cliente.findUniqueOrThrow({
+            where: { id: inactiva.id },
+          }),
+        ).toMatchObject({ estado: 'INACTIVO', usuarioId: null });
+        expect(
+          await auditorias('CLIENTE_VINCULADO', potencial.id),
+        ).toHaveLength(1);
+      });
+
+      it('sin email ni teléfono libres no crea la ficha: 409, queda pendiente en la auditoría y el login con el token la reintenta', async () => {
+        const email = emailUnico('choque');
+        const telefono = telefonoUnico();
+        const otro = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+        // El email está en una ficha vigente que ya tiene cuenta (no sirve de respaldo).
+        const conCuenta = await crearCliente(ctx, {
+          estado: 'ACTIVO',
+          usuarioId: otro.id,
+          email,
+        });
+        const conTelefono = await ctx.prisma.cliente.create({
+          data: {
+            nombre: 'Otra',
+            apellido: 'Ficha',
+            email: emailUnico('otra'),
+            telefonoE164: telefono,
+          },
+        });
+        const token = randomUUID();
+        const presupuestoId = randomUUID();
+        ctx.dobles.presupuestos.aceptado(token, presupuestoId, conCuenta.id);
+
+        const res = await registrar(token, {
+          nombre: 'Iris',
+          apellido: 'Paz',
+          email,
+          telefono,
+        });
+        esProblema(res, 409, 'CLIENTE_DUPLICADO');
+        // A quien se registra no se le muestra la ficha de otro.
+        expect(res.body.clienteId).toBeUndefined();
+
+        // La cuenta queda creada y usable, sin ficha.
+        const usuario = await ctx.prisma.usuario.findUniqueOrThrow({
+          where: { email },
+        });
+        expect(
+          await ctx.prisma.cliente.findUnique({
+            where: { usuarioId: usuario.id },
+          }),
+        ).toBeNull();
+        const [pendiente, ...resto] = await pendientes(usuario.id);
+        expect(resto).toEqual([]);
+        expect(pendiente.detalle).toMatchObject({
+          presupuestoId,
+          camposEnChoque: ['email', 'telefono'],
+        });
+        const detalle = JSON.stringify(pendiente.detalle);
+        expect(detalle).not.toContain(email);
+        expect(detalle).not.toContain(telefono.slice(4));
+        expect(detalle).not.toContain('Iris');
+        const sinToken = await ctx
+          .http()
+          .post('/api/v1/auth/login')
+          .send({ email, password: CLAVE });
+        expect(sinToken.status).toBe(200);
+
+        // La Arquitecta libera el teléfono: el login con el token vincula.
+        await ctx.prisma.cliente.update({
+          where: { id: conTelefono.id },
+          data: { telefonoE164: null },
+        });
+        const login = await ctx
+          .http()
+          .post('/api/v1/auth/login')
+          .send({ email, password: CLAVE, tokenPresupuesto: token });
+        expect(login.status).toBe(200);
+        expect(
+          await ctx.prisma.cliente.findUniqueOrThrow({
+            where: { usuarioId: usuario.id },
+          }),
+        ).toMatchObject({
+          estado: 'ACTIVO',
+          email: null,
+          telefonoE164: telefono,
+        });
+      });
+
+      it('con Google (sin teléfono) y el email en otra ficha vigente: 409, nunca 500', async () => {
+        const email = emailUnico('google-choque');
+        const otro = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+        await crearCliente(ctx, {
+          estado: 'ACTIVO',
+          usuarioId: otro.id,
+          email,
+        });
+        const token = randomUUID();
+        ctx.dobles.presupuestos.aceptado(token, randomUUID());
+        const idToken = `h23-${email}`;
+        ctx.dobles.google.registrar(idToken, {
+          sub: `sub-${email}`,
+          email,
+          emailVerificado: true,
+          nombre: 'Juana',
+          apellido: 'Gil',
+        });
+
+        const res = await ctx
+          .http()
+          .post('/api/v1/auth/google')
+          .send({ idToken, tokenPresupuesto: token });
+        esProblema(res, 409, 'CLIENTE_DUPLICADO');
+        const usuario = await ctx.prisma.usuario.findUniqueOrThrow({
+          where: { email },
+        });
+        expect(
+          await ctx.prisma.cliente.findUnique({
+            where: { usuarioId: usuario.id },
+          }),
+        ).toBeNull();
+        const [pendiente] = await pendientes(usuario.id);
+        expect(pendiente.detalle).toMatchObject({ camposEnChoque: ['email'] });
+        // La cuenta queda usable: con Google y sin el token entra.
+        const sinToken = await ctx
+          .http()
+          .post('/api/v1/auth/google')
+          .send({ idToken });
+        expect(sinToken.status).toBe(200);
+      });
     });
   });
 });

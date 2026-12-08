@@ -65,6 +65,13 @@ const esSinContacto = (e: unknown): boolean => {
   );
 };
 
+/** H23: al vincular no queda email ni teléfono libres para crear la ficha. */
+class SinContactoLibre extends Error {
+  constructor(readonly campos: string[]) {
+    super('Sin contacto libre para la ficha');
+  }
+}
+
 /** Ficha, estados y vinculación con la cuenta del cliente (RF-1). */
 @Injectable()
 export class ClientesService implements ClientesPort {
@@ -338,7 +345,9 @@ export class ClientesService implements ClientesPort {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: datos.usuarioId },
     });
-    const telefono = datos.telefono ? aE164(datos.telefono) : null;
+    // En el login con el token (reintento, H23) el teléfono es el de la cuenta.
+    const cargado = datos.telefono ?? usuario.telefono;
+    const telefono = cargado ? aE164(cargado) : null;
     const f = datos.datosFiscales ?? {};
     // Lo que trae la cuenta, con las columnas de la ficha.
     const deLaCuenta: Partial<Record<keyof Cliente, string | null>> = {
@@ -352,7 +361,12 @@ export class ClientesService implements ClientesPort {
       razonSocial: f.razonSocial ?? null,
     };
 
-    return this.prisma.$transaction(async (tx) => {
+    const enChoque = (libres: Record<string, string>) =>
+      (['email', 'telefonoE164'] as const)
+        .filter((c) => deLaCuenta[c] && !libres[c])
+        .map((c) => (c === 'telefonoE164' ? 'telefono' : c));
+
+    const vinculo = this.prisma.$transaction(async (tx) => {
       const propia = await tx.cliente.findUnique({
         where: { usuarioId: usuario.id },
       });
@@ -365,6 +379,8 @@ export class ClientesService implements ClientesPort {
       );
       if (!ficha) {
         const libres = await this.sinChoque(tx, deLaCuenta);
+        if (!libres.email && !libres.telefonoE164)
+          throw new SinContactoLibre(enChoque(libres));
         const c = await tx.cliente.create({
           data: {
             nombre: usuario.nombre,
@@ -427,24 +443,53 @@ export class ClientesService implements ClientesPort {
       );
       return { clienteId: ficha.id };
     });
+    return vinculo.catch(async (e: unknown) => {
+      // H23: sin email ni teléfono libres no se crea la ficha; también si el
+      // CHECK de contacto lo detecta en carrera. Queda para la Arquitecta.
+      if (!(e instanceof SinContactoLibre) && !esSinContacto(e)) throw e;
+      await this.auditoria.registrar({
+        accion: 'CLIENTE_VINCULACION_PENDIENTE',
+        usuarioId: usuario.id,
+        entidad: 'usuario',
+        entidadId: usuario.id,
+        // Solo ids y nombres de campo: nunca los valores (datos personales).
+        detalle: {
+          presupuestoId: datos.presupuestoId,
+          ...(datos.clienteId ? { clienteId: datos.clienteId } : {}),
+          camposEnChoque:
+            e instanceof SinContactoLibre
+              ? e.campos
+              : enChoque({} as Record<string, string>),
+        },
+      });
+      // Sin el id de la otra ficha: quien se registra no debe verla.
+      throw new ErrorNegocio(
+        'CLIENTE_DUPLICADO',
+        'Tu cuenta quedó creada, pero ya hay otro cliente con ese email o teléfono: el estudio lo va a revisar.',
+      );
+    });
   }
 
   /**
-   * La ficha del presupuesto o, si no hay, una Potencial sin cuenta con el
-   * mismo email. Bloqueada. Una Inactivo no se vincula (Inactivo → Activo no
-   * está en estados.md y podría chocar con una ficha vigente): se crea otra (H15).
+   * La ficha del presupuesto o, si no hay o no se puede usar, una Potencial
+   * sin cuenta con el mismo email (H23). Bloqueada. Una Inactivo no se vincula
+   * (Inactivo → Activo no está en estados.md y podría chocar con una ficha
+   * vigente): se busca el respaldo o se crea otra (H15).
    */
   private async fichaParaVincular(
     tx: Tx,
     clienteId: string | undefined,
     email: string,
   ): Promise<Cliente | null> {
-    const [fila] = clienteId
+    const [delPresupuesto] = clienteId
       ? await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM clientes
           WHERE id = ${clienteId}::uuid AND usuario_id IS NULL
             AND estado <> 'INACTIVO'
           FOR UPDATE`
+      : [];
+    const [fila] = delPresupuesto
+      ? [delPresupuesto]
       : await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM clientes
           WHERE email = ${email}::citext AND estado = 'POTENCIAL' AND usuario_id IS NULL
