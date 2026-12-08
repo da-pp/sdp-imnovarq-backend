@@ -6,7 +6,6 @@ import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
 import type {
   AlmacenamientoPort,
-  ClientesPort,
   LegajosPort,
   PerfilGoogle,
   PresupuestoAceptadoPort,
@@ -62,16 +61,6 @@ export class PresupuestosNulos implements PresupuestoAceptadoPort {
     return null;
   }
   async vincularCuenta(): Promise<void> {}
-}
-
-/** Hasta la spec 002 no hay ficha de cliente. */
-@Injectable()
-export class ClientesNulos implements ClientesPort {
-  async crearOVincular(datos: {
-    usuarioId: string;
-  }): Promise<{ clienteId: string }> {
-    return { clienteId: datos.usuarioId };
-  }
 }
 
 /** Hasta la spec 010 no hay legajos. */

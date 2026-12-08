@@ -1,4 +1,13 @@
-import { Body, Controller, Inject, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -6,6 +15,8 @@ import { z } from 'zod';
 import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import {
+  CLIENTES,
+  type ClientesPort,
   PRESUPUESTO_ACEPTADO,
   type PresupuestoAceptadoPort,
 } from '../../common/puertos.js';
@@ -18,7 +29,7 @@ import { datosFiscales } from '../../common/validacion/documento.js';
 import { responderSesion } from '../auth/respuesta-sesion.js';
 import { Publico } from '../auth/sesion-actual.js';
 import { Devuelve, Errores } from '../../common/openapi/documentar.js';
-import { sesion } from '../auth/respuestas.js';
+import { prellenado, sesion } from '../auth/respuestas.js';
 
 const registro = z.object({
   tokenPresupuesto: z.string().min(1),
@@ -30,6 +41,8 @@ const registro = z.object({
   // CA-2.3: opcionales (T046: DNI o CUIT validado); la ficha fiscal es de la spec 002.
   datosFiscales: datosFiscales.optional(),
 });
+
+const conToken = z.object({ token: z.string().min(1).max(500) });
 
 /** RF-2: cuenta del cliente desde el link del presupuesto aceptado. */
 @ApiTags('auth')
@@ -43,11 +56,27 @@ export class CuentaClienteController {
     private readonly auth: AuthService,
     @Inject(PRESUPUESTO_ACEPTADO)
     private readonly presupuestos: PresupuestoAceptadoPort,
+    @Inject(CLIENTES) private readonly clientes: ClientesPort,
     config: ConfigService,
   ) {
     this.diasRefresh = tipar(config).get('JWT_REFRESH_TTL_DIAS', {
       infer: true,
     });
+  }
+
+  @Get('registro-cliente/prellenado')
+  @Devuelve(prellenado)
+  @Errores('TOKEN_INVALIDO')
+  @ApiOperation({
+    summary:
+      'Datos de la ficha del presupuesto para que el cliente los confirme o corrija (002/CA-1.4)',
+  })
+  async prellenado(@Query({ schema: conToken }) q: z.infer<typeof conToken>) {
+    const presupuesto = await this.presupuestos.resolver(q.token);
+    if (!presupuesto) throw new ErrorNegocio('TOKEN_INVALIDO');
+    return presupuesto.clienteId
+      ? this.clientes.prellenado(presupuesto.clienteId)
+      : { datosFiscales: {} };
   }
 
   @Post('registro-cliente')
@@ -84,7 +113,7 @@ export class CuentaClienteController {
       'PASSWORD',
       contexto,
     );
-    await this.auth.vincularPresupuesto(usuario, presupuesto.presupuestoId, {
+    await this.auth.vincularPresupuesto(usuario, presupuesto, {
       telefono: datos.telefono,
       datosFiscales: datos.datosFiscales,
     });

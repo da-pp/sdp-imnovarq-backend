@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import {
   ALMACENAMIENTO,
-  CLIENTES,
   FOTOS_EXTERNAS,
   LEGAJOS,
   PRESUPUESTO_ACEPTADO,
@@ -14,7 +13,6 @@ import {
 import { tipar } from '../config/configuracion.module.js';
 import {
   AlmacenamientoLocal,
-  ClientesNulos,
   LegajosNulos,
   PresupuestosNulos,
   RelojSistema,
@@ -30,14 +28,16 @@ const puertos = [
   { provide: RELOJ, useClass: RelojSistema },
   { provide: VERIFICADOR_GOOGLE, useClass: VerificadorGoogle },
   { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestosNulos },
-  { provide: CLIENTES, useClass: ClientesNulos },
   { provide: LEGAJOS, useClass: LegajosNulos },
   { provide: TAREAS_ABIERTAS, useClass: SinTareasAbiertas },
   { provide: ALMACENAMIENTO, useClass: AlmacenamientoLocal },
   { provide: FOTOS_EXTERNAS, useClass: FotosGoogle },
 ];
 
-/** Prisma, Redis y las implementaciones por defecto de los puertos. */
+/**
+ * Prisma, Redis y las implementaciones por defecto de los puertos. ClientesPort
+ * lo provee el módulo de clientes (spec 002).
+ */
 @Global()
 @Module({
   providers: [

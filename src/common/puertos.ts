@@ -51,20 +51,41 @@ export interface VerificadorGooglePort {
   verificar(idToken: string): Promise<PerfilGoogle>;
 }
 
+export type PresupuestoResuelto = {
+  presupuestoId: string;
+  /** Ficha del cliente del presupuesto (spec 002, CA-1.4). */
+  clienteId?: string;
+};
+
 /** Spec 003: link del presupuesto aceptado. */
 export interface PresupuestoAceptadoPort {
-  resolver(token: string): Promise<{ presupuestoId: string } | null>;
+  resolver(token: string): Promise<PresupuestoResuelto | null>;
   vincularCuenta(presupuestoId: string, usuarioId: string): Promise<void>;
 }
 
+export type Prellenado = {
+  nombre?: string;
+  apellido?: string;
+  email?: string;
+  telefono?: string;
+  datosFiscales: Partial<DatosFiscales>;
+};
+
 /** Spec 002: ficha del cliente. */
 export interface ClientesPort {
+  /**
+   * Vincula la cuenta a la ficha del presupuesto (o a una Potencial con su
+   * email) y la pasa a Activo; si no hay, crea la ficha Activo (CA-1.4).
+   */
   crearOVincular(datos: {
     usuarioId: string;
     presupuestoId: string;
+    clienteId?: string;
     telefono?: string;
     datosFiscales?: DatosFiscales;
   }): Promise<{ clienteId: string }>;
+  /** Datos de la ficha para que el cliente los confirme al crear la cuenta. */
+  prellenado(clienteId: string): Promise<Prellenado>;
 }
 
 /** Spec 010: legajo del contratista. */
