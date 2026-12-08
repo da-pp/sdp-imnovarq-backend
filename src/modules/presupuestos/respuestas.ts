@@ -169,6 +169,18 @@ export const presupuesto = esquema(
     enviadoEn: fecha().nullable(),
     creadoEn: fecha(),
     actualizadoEn: fecha().describe('Control optimista de la edición'),
+    avisos: z
+      .array(
+        z.strictObject({
+          codigo: z.literal('ITEM_INACTIVO_OMITIDO'),
+          itemCatalogoId: z.uuid(),
+          descripcion: z.string().nullable(),
+        }),
+      )
+      .optional()
+      .describe(
+        'Solo en el alta desde plantilla: ítems inactivos omitidos (CA-3.2)',
+      ),
   }),
   'Vista completa de la Arquitecta, con costos y margen',
 );

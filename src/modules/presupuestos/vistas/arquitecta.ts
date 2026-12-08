@@ -1,6 +1,12 @@
 import { calcular, repartirPlan, validarPlan } from '../dominio/calculadora.js';
 import { montosDelPlan } from '../dominio/montos-plan.js';
 import {
+  disparadorEnTexto,
+  planEnTexto,
+  resolver,
+  type Valores,
+} from '../dominio/variables.js';
+import {
   codigoDe,
   entradaCalculo,
   fijo,
@@ -9,12 +15,11 @@ import {
 
 const DIA = 86_400_000;
 
-/** Extras que no salen de la fila: link, aperturas y textos ya resueltos. */
+/** Extras que no salen de la fila: link y aperturas. */
 export type Extras = {
   ahora: Date;
   link?: string | null;
   aperturas?: { primera: Date; ultima: Date; cantidad: number } | null;
-  clausulas?: { texto: string; textoFinal: string }[];
 };
 
 export const diasRestantes = (venceEn: Date | null, ahora: Date) =>
@@ -64,6 +69,39 @@ export function planPropuesto(p: PresupuestoCompleto) {
     ...c,
     porcentaje: null,
   }));
+}
+
+/**
+ * Cláusulas con las variables reemplazadas (CA-4.3): en Borrador, con los
+ * datos actuales; enviado, el texto congelado al enviar. `faltan` bloquea el
+ * envío (VARIABLES_SIN_VALOR).
+ */
+export function clausulasResueltas(p: PresupuestoCompleto) {
+  if (p.estado !== 'BORRADOR')
+    return p.clausulas.map((c) => ({
+      ...c,
+      textoFinal: c.textoFinal,
+      faltan: [] as string[],
+    }));
+  const total = calcular(entradaCalculo(p)).total;
+  const valores: Valores = {
+    ...(p.variables as Valores),
+    N: p.vigenciaDias,
+    plan: p.cuotas.length
+      ? planEnTexto(
+          cuotasDe(p, total).map((c) => ({
+            monto: c.monto,
+            porcentaje: c.porcentaje,
+            disparador: disparadorEnTexto(c.disparadorTipo, c.disparadorValor),
+          })),
+          p.moneda,
+        )
+      : null,
+  };
+  return p.clausulas.map((c) => {
+    const r = resolver(c.texto, valores);
+    return { ...c, textoFinal: r.texto, faltan: r.faltan };
+  });
 }
 
 /** Vista completa de la Arquitecta: costos, precios unitarios y margen (plan §4.4). */
@@ -144,12 +182,12 @@ export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
       venceEn: q.venceEn,
     })),
     cuotas,
-    clausulas: p.clausulas.map((c, i) => ({
+    clausulas: clausulasResueltas(p).map((c) => ({
       orden: c.orden,
       clausulaId: c.clausulaId,
       titulo: c.titulo,
-      texto: x.clausulas?.[i]?.texto ?? c.texto,
-      textoFinal: x.clausulas?.[i]?.textoFinal ?? c.textoFinal,
+      texto: c.texto,
+      textoFinal: c.textoFinal,
     })),
     totales: {
       subtotal: t.subtotal,

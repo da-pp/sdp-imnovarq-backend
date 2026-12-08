@@ -33,10 +33,18 @@ export const altaPresupuesto = z
     message: 'una obra se presupuesta en pesos',
   });
 
+/** Entero positivo, como número o texto ("25"); null borra el valor. */
+const entero = (max: number) =>
+  z
+    .union([z.number(), z.string().trim().regex(/^\d+$/).transform(Number)])
+    .pipe(z.number().int().min(1).max(max))
+    .nullable();
+
+/** Valores de {dias_entrega} y {meses_garantia} (plan §6.1). */
 const variables = z
   .strictObject({
-    dias_entrega: z.number().int().min(1).max(3650).nullable(),
-    meses_garantia: z.number().int().min(1).max(600).nullable(),
+    dias_entrega: entero(3650),
+    meses_garantia: entero(600),
   })
   .partial();
 

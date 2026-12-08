@@ -16,6 +16,8 @@ import { RelevamientosModule } from '../relevamientos/relevamientos.module.js';
 import { PlanController } from './plan/plan.controller.js';
 import { PlanService } from './plan/plan.service.js';
 import { VistasService } from './vistas/vistas.service.js';
+import { ClausulasPresupuestoController } from './clausulas.controller.js';
+import { ClausulasPresupuestoService } from './clausulas.service.js';
 import { ContenidoService } from './contenido.service.js';
 import { PresupuestosController } from './presupuestos.controller.js';
 import { PresupuestosService } from './presupuestos.service.js';
@@ -32,7 +34,12 @@ import { PresupuestosService } from './presupuestos.service.js';
     PdfModule,
     BullModule.registerQueue({ name: COLA_PRESUPUESTOS }),
   ],
-  controllers: [PresupuestosController, PlanController, EnvioController],
+  controllers: [
+    PresupuestosController,
+    PlanController,
+    EnvioController,
+    ClausulasPresupuestoController,
+  ],
   providers: [
     PresupuestosService,
     ContenidoService,
@@ -40,11 +47,12 @@ import { PresupuestosService } from './presupuestos.service.js';
     VistasService,
     Enlaces,
     EnvioService,
+    ClausulasPresupuestoService,
     DocumentoService,
     TrabajosPresupuesto,
     ProgramadorPdf,
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
-  exports: [PresupuestosService, PRESUPUESTOS_DE_CLIENTE],
+  exports: [PresupuestosService, EnvioService, PRESUPUESTOS_DE_CLIENTE],
 })
 export class PresupuestosModule {}

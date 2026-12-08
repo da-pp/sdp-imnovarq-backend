@@ -6,38 +6,15 @@ import {
   IVA_PORCENTAJE,
   type PresupuestoCompleto,
 } from '../carga.js';
-import { cuotasDe, diasRestantes, totalDelPlan } from './arquitecta.js';
+import { disparadorEnTexto } from '../dominio/variables.js';
+import {
+  clausulasResueltas,
+  cuotasDe,
+  diasRestantes,
+  totalDelPlan,
+} from './arquitecta.js';
 
-const fecha = (iso: string) => {
-  const [a, m, d] = iso.split('-');
-  return `${d}/${m}/${a}`;
-};
-
-/** El disparador de una cuota en palabras, para el cliente y el PDF. */
-export function disparadorEnTexto(
-  tipo: string,
-  valor: Record<string, unknown> | null,
-): string {
-  const v = valor as {
-    fecha?: string;
-    hito?: string;
-    dias?: number;
-    desde?: string;
-  } | null;
-  switch (tipo) {
-    case 'AL_ACEPTAR':
-      return 'Al aceptar (seña)';
-    case 'FECHA':
-      return `El ${fecha(v?.fecha ?? '')}`;
-    case 'HITO_CRONOGRAMA':
-    case 'HITO_EVENTO':
-      return v?.hito ?? '';
-    case 'RELATIVO':
-      return `A los ${v?.dias ?? 0} días${v?.desde ? ` de ${v.desde.toLowerCase()}` : ''}`;
-    default:
-      return tipo;
-  }
-}
+export { disparadorEnTexto };
 
 /**
  * Vista del cliente, de sus contactos y de Administración (plan §4.4): una
@@ -45,10 +22,7 @@ export function disparadorEnTexto(
  * con el precio global de cada partida. Nunca costos ni márgenes (CA-14.1 a
  * CA-14.3). Las cláusulas van con las variables ya reemplazadas.
  */
-export function vistaCliente(
-  p: PresupuestoCompleto,
-  x: { ahora: Date; clausulas?: { titulo: string; texto: string }[] },
-) {
+export function vistaCliente(p: PresupuestoCompleto, x: { ahora: Date }) {
   const t = calcular(entradaCalculo(p));
   const pct = fijo(p.pctImprevistos)!;
   const total = totalDelPlan(p);
@@ -105,9 +79,10 @@ export function vistaCliente(
       disparadorTipo: c.disparadorTipo,
       disparador: disparadorEnTexto(c.disparadorTipo, c.disparadorValor),
     })),
-    clausulas:
-      x.clausulas ??
-      p.clausulas.map((c) => ({ titulo: c.titulo, texto: c.textoFinal })),
+    clausulas: clausulasResueltas(p).map((c) => ({
+      titulo: c.titulo,
+      texto: c.textoFinal,
+    })),
   };
 }
 

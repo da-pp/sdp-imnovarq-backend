@@ -51,7 +51,14 @@ export type AplicarPlantilla = (
   tx: Prisma.TransactionClient,
   plantillaId: string,
   presupuesto: Presupuesto,
-) => Promise<void>;
+) => Promise<Aviso[]>;
+
+/** Algo que el alta resolvió por su cuenta y conviene mostrar (CA-3.2). */
+export type Aviso = {
+  codigo: 'ITEM_INACTIVO_OMITIDO';
+  itemCatalogoId: string;
+  descripcion: string | null;
+};
 
 /** Presupuestos (spec 003, RF-5): alta, lectura, edición del borrador. */
 @Injectable()
@@ -119,8 +126,9 @@ export class PresupuestosService implements PresupuestosDeClientePort {
       publicar: (p) => this.vista(p.id),
       crear: () =>
         this.prisma.$transaction(async (tx) => {
-          const p = await this.crearEn(tx, d, u);
-          return this.vista(p.id, tx);
+          const { presupuesto, avisos } = await this.crearEn(tx, d, u);
+          const vista = await this.vista(presupuesto.id, tx);
+          return avisos.length ? { ...vista, avisos } : vista;
         }),
     });
   }
@@ -130,7 +138,7 @@ export class PresupuestosService implements PresupuestosDeClientePort {
     tx: Prisma.TransactionClient,
     d: Omit<AltaPresupuesto, 'id'> & { id?: string },
     u: UsuarioActual,
-  ): Promise<Presupuesto> {
+  ): Promise<{ presupuesto: Presupuesto; avisos: Aviso[] }> {
     if (!(await tx.cliente.findUnique({ where: { id: d.clienteId } })))
       throw new ErrorNegocio('NO_ENCONTRADO');
     await exigirClienteVigente(tx, d.clienteId);
@@ -184,9 +192,10 @@ export class PresupuestosService implements PresupuestosDeClientePort {
           },
         });
     }
+    let avisos: Aviso[] = [];
     if (d.origen.tipo === 'PLANTILLA') {
       if (!this.aplicarPlantilla) throw new ErrorNegocio('NO_ENCONTRADO');
-      await this.aplicarPlantilla(tx, d.origen.plantillaId, p);
+      avisos = await this.aplicarPlantilla(tx, d.origen.plantillaId, p);
     }
 
     await this.auditoria.registrar(
@@ -199,7 +208,7 @@ export class PresupuestosService implements PresupuestosDeClientePort {
       },
       tx,
     );
-    return p;
+    return { presupuesto: p, avisos };
   }
 
   // ── Lectura ─────────────────────────────────────────────────────────────
