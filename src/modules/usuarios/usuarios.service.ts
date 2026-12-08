@@ -269,6 +269,9 @@ export class UsuariosService {
 
     const [anterior, entrante] = await this.prisma
       .$transaction(async (tx) => {
+        // T069 · N26: las dos filas en un solo SELECT ordenado por id, el mismo
+        // orden que usa el pedido de soporte; así no se traban entre sí.
+        await tx.$queryRaw`SELECT 1 FROM usuarios WHERE id IN (${actual.id}::uuid, ${nueva.id}::uuid) ORDER BY id FOR UPDATE`;
         // Primero sale la actual: el índice único admite una sola activa.
         // T053: con condición de estado, por si otra operación cambió algo
         // entre la lectura y la transacción (otra transferencia, un bloqueo).

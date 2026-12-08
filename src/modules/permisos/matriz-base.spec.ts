@@ -98,6 +98,30 @@ describe('Matriz de permisos de base (.sdd/base/permisos.md)', () => {
     });
   });
 
+  // T069 · N26 (decisión de Dani): regla 1 y CA-11.1.
+  it('solo Sis gestiona cuentas y pide el modo soporte, aunque se edite la matriz', () => {
+    for (const perfil of [
+      'ARQUITECTA',
+      'DISENADOR',
+      'CLIENTE',
+      'CONTACTO',
+      'ADMINISTRACION',
+      'CONTRATISTA',
+    ]) {
+      for (const accion of ['EDITAR', 'APROBAR']) {
+        expect(fila(perfil, 'cuentas-usuario', accion)).toMatchObject({
+          permitido: false,
+          editable: false,
+        });
+      }
+    }
+    // Leer la lista de usuarios sigue siendo editable (la Arquitecta y Adm la ven).
+    expect(fila('ARQUITECTA', 'cuentas-usuario', 'LEER')).toMatchObject({
+      permitido: true,
+      editable: true,
+    });
+  });
+
   it('los demás permisos son editables por Sis', () => {
     expect(fila('ADMINISTRACION', 'reportes', 'EDITAR')).toMatchObject({
       editable: true,

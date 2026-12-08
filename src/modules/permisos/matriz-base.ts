@@ -282,6 +282,14 @@ export const BLOQUEOS: readonly Bloqueo[] = [
     motivo: 'La auditoría no se edita ni se borra (CA-10.3)',
   },
   {
+    perfiles: TODOS.filter((p) => p !== 'SISTEMA'),
+    recursos: ['cuentas-usuario'],
+    acciones: ['EDITAR', 'APROBAR'],
+    efecto: 'denegar',
+    motivo:
+      'Solo Sis da altas, bajas y bloqueos y pide el modo soporte (regla 1, CA-11.1)',
+  },
+  {
     perfiles: ['SISTEMA'],
     recursos: ['cuentas-usuario', 'configuracion'],
     acciones: ['LEER', 'EDITAR'],

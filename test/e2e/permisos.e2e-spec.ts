@@ -4,7 +4,7 @@ import {
   crearAppDePrueba,
   esProblema,
 } from './apoyo/app-de-prueba.js';
-import { arquitecta } from './apoyo/datos.js';
+import { arquitecta, crearUsuario } from './apoyo/datos.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { filasDePermisos } from '../../src/modules/permisos/matriz-base.js';
 import { sembrar } from '../../src/semilla/sembrar.js';
@@ -100,6 +100,33 @@ describe('Permisos editables (RF-9)', () => {
         })
       ).permitido,
     ).toBe(false);
+  });
+
+  // T069 · N26: ningún otro perfil gestiona cuentas ni pide el modo soporte.
+  it('no se puede dar a otro perfil la gestión de cuentas ni el modo soporte', async () => {
+    esProblema(
+      await cambiar([
+        {
+          perfil: 'ARQUITECTA',
+          recurso: 'cuentas-usuario',
+          accion: 'EDITAR',
+          permitido: true,
+        },
+      ]),
+      409,
+      'PERMISO_NO_EDITABLE',
+    );
+    const arq = await sesionComo(ctx, 'ARQUITECTA');
+    const u = await crearUsuario(ctx, { perfil: 'CLIENTE' });
+    esProblema(
+      await ctx
+        .http()
+        .post('/api/v1/soporte/solicitudes')
+        .set(arq.auth)
+        .send({ usuarioId: u.id, motivo: 'Ver su obra' }),
+      403,
+      'SIN_PERMISO',
+    );
   });
 
   it('el cambio aplica de inmediato (CA-9.3)', async () => {

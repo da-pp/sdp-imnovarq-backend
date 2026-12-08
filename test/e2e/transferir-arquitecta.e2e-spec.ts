@@ -344,10 +344,21 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
           .set(sesionNueva.auth),
       ]);
       expect(t.status).toBe(200);
-      if (a.status !== 200) continue; // la sesión vieja ya no vale: nada que revisar
       const final = await ctx.prisma.solicitudSoporte.findUniqueOrThrow({
         where: { id },
       });
+      if (a.status !== 200) {
+        // T069: la sesión vieja ya no valía; la solicitud sigue pendiente,
+        // sin aceptación auditada (el consentimiento se daría con el perfil nuevo).
+        esProblema(a, 401, 'NO_AUTENTICADO');
+        expect(final.estado).toBe('PENDIENTE');
+        expect(
+          await ctx.prisma.registroAuditoria.count({
+            where: { accion: 'SOPORTE_ACEPTADA', entidadId: id },
+          }),
+        ).toBe(0);
+        continue;
+      }
       const aceptada = await ctx.prisma.registroAuditoria.findFirstOrThrow({
         where: { accion: 'SOPORTE_ACEPTADA', entidadId: id },
       });
