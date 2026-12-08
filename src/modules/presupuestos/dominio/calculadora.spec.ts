@@ -180,6 +180,21 @@ describe('CalculadoraPresupuesto', () => {
       expect(r).toMatchObject({ imprevistos: '23.33', total: '356.66' });
     });
 
+    it('redondea una sola vez: 989,90 × 0,05 % = 0,49495 → 0,49 (no 0,50)', () => {
+      const r = calcular(
+        obra(
+          [
+            {
+              id: 'a',
+              items: [item('r1', '1', ['0', '989.90'], ['0', '0'])],
+            },
+          ],
+          { pctImprevistos: '0.05' },
+        ),
+      );
+      expect(r.imprevistos).toBe('0.49');
+    });
+
     it('no hay renglón de honorarios (CA-8.4)', () => {
       expect(Object.keys(calcular(obra(base)))).not.toContain('honorarios');
     });
