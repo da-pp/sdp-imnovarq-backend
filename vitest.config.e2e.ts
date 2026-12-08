@@ -15,6 +15,9 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       JWT_ACCESS_SECRET: 'secreto-de-tests-con-al-menos-32-caracteres',
+      // Todos los tests llegan desde la misma IP; seguridad.e2e-spec prueba límites bajos.
+      THROTTLE_LIMITE_GENERAL: '1000000',
+      THROTTLE_LIMITE_AUTH: '1000000',
     },
   },
 });

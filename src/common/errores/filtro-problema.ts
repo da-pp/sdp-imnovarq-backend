@@ -53,13 +53,34 @@ export class FiltroProblema implements ExceptionFilter {
       return base(codigoPorStatus(status), status);
     }
 
-    this.logger.error(
-      excepcion instanceof Error
-        ? (excepcion.stack ?? excepcion.message)
-        : excepcion,
-    );
+    this.logger.error(paraElLog(excepcion));
     return base('ERROR_INTERNO', 500);
   }
+}
+
+/**
+ * Texto del error para el log, sin datos personales: los errores de Prisma
+ * incluyen en el mensaje los argumentos de la consulta (emails, hashes), así
+ * que de ellos solo se registra el código, el modelo y los campos afectados.
+ */
+export function paraElLog(excepcion: unknown): string {
+  if (!(excepcion instanceof Error)) return 'Error no identificado';
+  if ('clientVersion' in excepcion) {
+    const e = excepcion as Error & {
+      code?: string;
+      meta?: Record<string, unknown>;
+    };
+    const meta = e.meta
+      ? ` ${JSON.stringify({ modelName: e.meta.modelName, target: e.meta.target })}`
+      : '';
+    const pila = (e.stack ?? '')
+      .split('\n')
+      .filter((l) => l.trimStart().startsWith('at '))
+      .slice(0, 5)
+      .join('\n');
+    return `${e.name} ${e.code ?? ''}${meta}\n${pila}`;
+  }
+  return excepcion.stack ?? excepcion.message;
 }
 
 function base(codigo: CodigoError, status: number): CuerpoProblema {

@@ -16,9 +16,11 @@ import { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
 import { ErrorNegocio } from '../../src/common/errores/error-negocio.js';
 import { configurarApp } from '../../src/configurar-app.js';
+import { Publico } from '../../src/modules/auth/sesion-actual.js';
 
 const alta = z.object({ email: z.email(), nombre: z.string().min(1) });
 
+@Publico()
 @Controller('prueba')
 class ControladorDePrueba {
   @Get('negocio')

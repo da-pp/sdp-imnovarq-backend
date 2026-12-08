@@ -12,6 +12,50 @@ export const CATALOGO_ERRORES = {
   CONFLICTO: { status: 409, titulo: 'Conflicto con el estado actual' },
   DEMASIADOS_INTENTOS: { status: 429, titulo: 'Demasiados intentos' },
   ERROR_INTERNO: { status: 500, titulo: 'Error interno' },
+
+  // Spec 001 (plan §6 y §6.1)
+  CREDENCIALES_INVALIDAS: {
+    status: 401,
+    titulo: 'Email o contraseña incorrectos',
+  },
+  DOSFA_REQUERIDO: { status: 401, titulo: 'Se requiere el segundo factor' },
+  CODIGO_INVALIDO: { status: 401, titulo: 'Código inválido o vencido' },
+  CUENTA_INHABILITADA: { status: 403, titulo: 'Cuenta inhabilitada' },
+  SOPORTE_SOLO_LECTURA: {
+    status: 403,
+    titulo: 'El modo soporte es de solo lectura',
+  },
+  CUENTA_BLOQUEADA: { status: 423, titulo: 'Cuenta bloqueada temporalmente' },
+  TOKEN_INVALIDO: { status: 400, titulo: 'El link es inválido o venció' },
+  EMAIL_DUPLICADO: {
+    status: 409,
+    titulo: 'Ya existe una cuenta con ese email',
+  },
+  CUENTA_EXISTENTE: {
+    status: 409,
+    titulo: 'Ya tenés una cuenta: iniciá sesión',
+  },
+  ULTIMA_ARQUITECTA: {
+    status: 409,
+    titulo: 'Debe quedar una Arquitecta activa',
+  },
+  CONTRATISTA_CON_TAREAS: {
+    status: 409,
+    titulo: 'El contratista tiene tareas abiertas',
+  },
+  TRANSICION_INVALIDA: {
+    status: 409,
+    titulo: 'Transición de estado no permitida',
+  },
+  PERMISO_NO_EDITABLE: { status: 409, titulo: 'Restricción no editable' },
+  METODO_INGRESO_UNICO: {
+    status: 409,
+    titulo: 'Debe quedar al menos un método de ingreso',
+  },
+  NOTIFICACION_OBLIGATORIA: {
+    status: 409,
+    titulo: 'Esta notificación es obligatoria',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

@@ -1,0 +1,144 @@
+import type { Mensaje } from '../../common/puertos.js';
+
+export type Email = { asunto: string; html: string; texto: string };
+
+/** Texto de un dato del mensaje: solo strings y números. */
+const txt = (v: unknown) =>
+  typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+
+const escapar = (v: unknown) =>
+  txt(v).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ]!,
+  );
+
+function email(
+  asunto: string,
+  parrafos: string[],
+  link?: { texto: string; url: string },
+): Email {
+  const html = [
+    ...parrafos.map((p) => `<p>${escapar(p)}</p>`),
+    link
+      ? `<p><a href="${escapar(link.url)}">${escapar(link.texto)}</a></p>`
+      : '',
+    '<p>Innovarq</p>',
+  ].join('\n');
+  const texto = [
+    ...parrafos,
+    link ? `${link.texto}: ${link.url}` : '',
+    'Innovarq',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  return { asunto, html, texto };
+}
+
+/** Fecha y hora del estudio (Argentina), por ejemplo 07/12/2026 12:30. */
+const fechaHora = (v: unknown) => {
+  const d = new Date(txt(v));
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+};
+
+/** Emails mínimos hasta la spec 018 (plan §4, notificación mínima). */
+export function plantilla(m: Mensaje, webUrl: string): Email {
+  const d = m.datos;
+  const enlace = (ruta: string, token: unknown) =>
+    `${webUrl}${ruta}?token=${encodeURIComponent(txt(token))}`;
+  switch (m.tipo) {
+    case 'INVITACION':
+      return email(
+        'Te invitaron a Innovarq',
+        [
+          `Hola ${txt(d.nombre)}, el estudio te creó una cuenta.`,
+          'El link vence en 72 horas.',
+        ],
+        { texto: 'Elegir mi contraseña', url: enlace('/activar', d.token) },
+      );
+    case 'RECUPERACION':
+      return email(
+        'Recuperar tu contraseña',
+        [
+          'Pediste cambiar tu contraseña. El link vence en 1 hora.',
+          'Si no fuiste vos, ignorá este email.',
+        ],
+        {
+          texto: 'Elegir una contraseña nueva',
+          url: enlace('/restablecer', d.token),
+        },
+      );
+    case 'CODIGO_DOSFA':
+      return email('Tu código de ingreso', [
+        `Tu código es ${txt(d.codigo)}.`,
+        'Vence en 5 minutos.',
+      ]);
+    case 'DOSFA_RESETEADO':
+      return email('Se reseteó tu doble factor', [
+        'El administrador del sistema reseteó tu doble factor.',
+        'En tu próximo ingreso vas a tener que configurarlo de nuevo. Si no lo pediste, avisá al estudio.',
+      ]);
+    case 'PERMISO_CAMBIADO': {
+      const cambios =
+        (d.cambios as {
+          perfil: string;
+          recurso: string;
+          accion: string;
+          antes: boolean;
+          despues: boolean;
+        }[]) ?? [];
+      const si = (v: boolean) => (v ? 'permitido' : 'denegado');
+      return email(
+        'Cambiaron permisos de la matriz',
+        [
+          `Cambio hecho por ${txt(d.porNombre) || 'el administrador del sistema'} el ${fechaHora(d.fecha)}.`,
+          ...cambios.map(
+            (c) =>
+              `${c.perfil} · ${c.recurso} · ${c.accion}: ${si(c.antes)} → ${si(c.despues)}`,
+          ),
+        ],
+        {
+          texto: 'Ver en la auditoría',
+          url: `${webUrl}/sistema/auditoria?accion=PERMISO_CAMBIADO`,
+        },
+      );
+    }
+    case 'ARQUITECTA_TRANSFERIDA':
+      return d.rol === 'ENTRANTE'
+        ? email(
+            'Ahora sos la Arquitecta del estudio en Innovarq',
+            [
+              'El administrador del sistema te transfirió el rol de Arquitecta.',
+              'Cerramos tus sesiones: al volver a entrar vas a configurar el doble factor si todavía no lo tenés.',
+            ],
+            { texto: 'Ingresar', url: `${webUrl}/login` },
+          )
+        : email('Transfirieron tu rol de Arquitecta', [
+            `El administrador del sistema transfirió el rol de Arquitecta a ${txt(d.nueva)}.`,
+            'Tu cuenta ya no tiene acceso. Si no lo esperabas, avisá al estudio.',
+          ]);
+    case 'SOLICITUD_SOPORTE':
+      return email(
+        'Pedido de acceso de soporte',
+        [
+          `El administrador del sistema pide ver tu cuenta durante 60 minutos, en solo lectura.`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        {
+          texto: 'Aceptar o rechazar',
+          url: `${webUrl}/soporte/${encodeURIComponent(txt(d.solicitudId))}`,
+        },
+      );
+  }
+}

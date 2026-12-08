@@ -1,3 +1,4 @@
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 
 const texto = z.string().trim().min(1);
@@ -9,6 +10,11 @@ const OBLIGATORIAS_EN_PRODUCCION = [
   'EMAIL_REMITENTE',
   'GOOGLE_CLIENT_ID',
   'WEB_URL',
+  'CIFRADO_CLAVE',
+  // R1 (T042): sin proxy de confianza, el límite por IP es global y la auditoría guarda la IP del proxy.
+  // Si de verdad no hay proxy delante, declararlo con TRUST_PROXY=false.
+  'TRUST_PROXY',
+  'ALMACENAMIENTO_DIR',
 ] as const;
 
 const esquema = z
@@ -27,6 +33,11 @@ const esquema = z
     JWT_ACCESS_TTL_MIN: z.coerce.number().int().positive().default(15),
     JWT_REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(30),
 
+    // Clave para cifrar secretos en la base (TOTP). Fuera de producción se deriva de JWT_ACCESS_SECRET.
+    CIFRADO_CLAVE: texto
+      .min(32, 'debe tener al menos 32 caracteres')
+      .optional(),
+
     // Email transaccional con Resend (D-012).
     RESEND_API_KEY: opcional,
     EMAIL_REMITENTE: opcional,
@@ -36,6 +47,17 @@ const esquema = z
 
     // Origen de la web: CORS, cookie de refresh y links en emails.
     WEB_URL: z.url().optional(),
+
+    // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
+    THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),
+    THROTTLE_LIMITE_AUTH: z.coerce.number().int().positive().default(20),
+    // Proxies de confianza para leer la IP real (X-Forwarded-For): false, true, un número de saltos o IPs/subredes.
+    TRUST_PROXY: texto.optional(),
+
+    // Archivos (firma, fotos) en disco hasta el módulo común de la spec 002. Ruta absoluta.
+    ALMACENAMIENTO_DIR: texto
+      .refine(isAbsolute, 'debe ser una ruta absoluta')
+      .optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -52,7 +74,19 @@ const esquema = z
   .transform((env) => ({
     ...env,
     WEB_URL: env.WEB_URL ?? 'http://localhost:3000',
+    TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
+    ALMACENAMIENTO_DIR:
+      env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento'),
   }));
+
+/** Valor de Express para 'trust proxy': booleano, saltos o lista de IPs/subredes. */
+function interpretarProxy(
+  valor: string | undefined,
+): boolean | number | string {
+  if (!valor || valor === 'false') return false;
+  if (valor === 'true') return true;
+  return /^\d+$/.test(valor) ? Number(valor) : valor;
+}
 
 export type Entorno = z.output<typeof esquema>;
 

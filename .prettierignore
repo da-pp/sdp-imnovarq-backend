@@ -1,0 +1,14 @@
+# T065: Prettier revisa solo lo que es del proyecto.
+# Skills y configuración de agentes (no versionados o de terceros)
+.agents
+.claude
+.windsurf
+skills-lock.json
+
+# Generados
+dist
+coverage
+src/generated
+openapi.json
+package-lock.json
+.almacenamiento

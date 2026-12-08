@@ -15,6 +15,9 @@ const produccion = {
   EMAIL_REMITENTE: 'Innovarq <no-responder@studioinnovarq.com>',
   GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com',
   WEB_URL: 'https://app.studioinnovarq.com',
+  CIFRADO_CLAVE: 'c'.repeat(32),
+  TRUST_PROXY: '1',
+  ALMACENAMIENTO_DIR: '/srv/innovarq/archivos',
 };
 
 describe('validarEntorno', () => {
@@ -75,14 +78,35 @@ describe('validarEntorno', () => {
     expect(validarEntorno(produccion).NODE_ENV).toBe('production');
   });
 
-  it.each(['RESEND_API_KEY', 'EMAIL_REMITENTE', 'GOOGLE_CLIENT_ID', 'WEB_URL'])(
-    'en producción exige %s',
-    (clave) => {
-      const env: Record<string, string> = { ...produccion };
-      delete env[clave];
-      expect(() => validarEntorno(env)).toThrow(clave);
-    },
-  );
+  it.each([
+    'RESEND_API_KEY',
+    'EMAIL_REMITENTE',
+    'GOOGLE_CLIENT_ID',
+    'WEB_URL',
+    'CIFRADO_CLAVE',
+    'TRUST_PROXY', // T042 · R1: sin ella el límite por IP es global y la auditoría guarda la IP del proxy
+    'ALMACENAMIENTO_DIR',
+  ])('en producción exige %s', (clave) => {
+    const env: Record<string, string> = { ...produccion };
+    delete env[clave];
+    expect(() => validarEntorno(env)).toThrow(clave);
+  });
+
+  it('en producción acepta TRUST_PROXY=false explícito (sin proxy delante)', () => {
+    expect(
+      validarEntorno({ ...produccion, TRUST_PROXY: 'false' }).TRUST_PROXY,
+    ).toBe(false);
+  });
+
+  it('ALMACENAMIENTO_DIR tiene un valor por defecto fuera de producción', () => {
+    expect(validarEntorno(base).ALMACENAMIENTO_DIR).toMatch(/.almacenamiento$/);
+  });
+
+  it('ALMACENAMIENTO_DIR debe ser una ruta absoluta', () => {
+    expect(() =>
+      validarEntorno({ ...produccion, ALMACENAMIENTO_DIR: 'relativa/dir' }),
+    ).toThrow('ALMACENAMIENTO_DIR');
+  });
 
   it('no muestra valores secretos en el error', () => {
     try {
