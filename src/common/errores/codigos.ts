@@ -66,6 +66,10 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'El cliente no tiene una cuenta activa',
   },
+  CONTACTO_REQUERIDO: {
+    status: 400,
+    titulo: 'El cliente necesita un email o un teléfono',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

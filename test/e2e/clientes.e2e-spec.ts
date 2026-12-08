@@ -248,6 +248,60 @@ describe('Clientes (RF-1)', () => {
     });
   });
 
+  describe('edición sin dejar la ficha sin contacto (CA-1.1, H4)', () => {
+    const editar = (id: string, cambios: object) =>
+      ctx.http().patch(`/api/v1/clientes/${id}`).set(arq.auth).send(cambios);
+    const sinTelefono = async () => {
+      const c = await crearCliente(ctx);
+      return ctx.prisma.cliente.update({
+        where: { id: c.id },
+        data: { telefonoE164: null },
+      });
+    };
+
+    it('borrar el único medio de contacto es 400 CONTACTO_REQUERIDO y no cambia nada', async () => {
+      const soloEmail = await sinTelefono();
+      esProblema(
+        await editar(soloEmail.id, { email: null }),
+        400,
+        'CONTACTO_REQUERIDO',
+      );
+      const soloTelefono = await crearCliente(ctx, { email: null });
+      esProblema(
+        await editar(soloTelefono.id, { telefono: null }),
+        400,
+        'CONTACTO_REQUERIDO',
+      );
+      const ambos = await crearCliente(ctx);
+      esProblema(
+        await editar(ambos.id, { email: null, telefono: null }),
+        400,
+        'CONTACTO_REQUERIDO',
+      );
+      expect(
+        await ctx.prisma.cliente.findUniqueOrThrow({
+          where: { id: ambos.id },
+        }),
+      ).toMatchObject({ email: ambos.email, telefonoE164: ambos.telefonoE164 });
+    });
+
+    it('se puede borrar uno si queda el otro, o cambiar uno por el otro', async () => {
+      const ambos = await crearCliente(ctx);
+      const sinEmail = await editar(ambos.id, { email: null });
+      expect(sinEmail.status).toBe(200);
+      expect(sinEmail.body).toMatchObject({
+        email: null,
+        telefono: ambos.telefonoE164,
+      });
+
+      const soloEmail = await sinTelefono();
+      const tel = telefonoUnico();
+      const cambio = await editar(soloEmail.id, { email: null, telefono: tel });
+      expect(cambio.status).toBe(200);
+      expect(cambio.body).toMatchObject({ email: null, telefono: tel });
+    });
+  });
+
   describe('estados (CA-1.5, regla 4)', () => {
     it('inactivar con motivo y reactivar sin cuenta vuelve a Potencial', async () => {
       const c = await crearCliente(ctx);

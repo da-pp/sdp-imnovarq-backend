@@ -127,8 +127,11 @@ export class ClientesController {
   @Patch(':id')
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
   @Devuelve(respuestas.cliente)
-  @Errores('NO_ENCONTRADO', 'CLIENTE_DUPLICADO')
-  @ApiOperation({ summary: 'Edita la ficha (auditado sin valores personales)' })
+  @Errores('NO_ENCONTRADO', 'CLIENTE_DUPLICADO', 'CONTACTO_REQUERIDO')
+  @ApiOperation({
+    summary:
+      'Edita la ficha (auditado sin valores personales); debe quedar un email o un teléfono (CA-1.1)',
+  })
   editar(
     @Param('id', id) clienteId: string,
     @Body({ schema: esquemas.edicion }) cambios: esquemas.Edicion,

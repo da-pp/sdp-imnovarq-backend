@@ -147,6 +147,11 @@ export class ClientesService implements ClientesPort {
       return antes !== despues;
     });
     if (!campos.length) return clientePublico(actual);
+    // CA-1.1 sobre los valores resultantes: la ficha no queda sin contacto (H4).
+    const email = cambios.email === undefined ? actual.email : cambios.email;
+    const telefono =
+      cambios.telefono === undefined ? actual.telefonoE164 : cambios.telefono;
+    if (!email && !telefono) throw new ErrorNegocio('CONTACTO_REQUERIDO');
     const contacto = { email: cambios.email, telefono: cambios.telefono };
     if (actual.estado !== 'INACTIVO') await this.siHayDuplicado(contacto, id);
     try {
