@@ -300,3 +300,42 @@ export const envio = esquema(
       .describe('false si el cliente no tiene email: mandá el link a mano'),
   }),
 );
+
+const renglonComparado = z
+  .object({
+    ambiente: z.string().nullable(),
+    descripcion: z.string(),
+  })
+  .catchall(z.string());
+const modificado = z.strictObject({
+  ambiente: z.string().nullable(),
+  descripcion: z.string(),
+  cambios: z.record(
+    z.string(),
+    z.strictObject({ antes: z.string(), despues: z.string() }),
+  ),
+});
+const version = z.strictObject({ id: z.uuid(), codigo: z.string() });
+
+export const comparacion = esquema(
+  'ComparacionVersiones',
+  z.strictObject({
+    antes: version,
+    despues: version,
+    items: z.strictObject({
+      agregados: z.array(renglonComparado),
+      quitados: z.array(renglonComparado),
+      modificados: z.array(modificado),
+    }),
+    partidas: z.strictObject({
+      agregadas: z.array(renglonComparado),
+      quitadas: z.array(renglonComparado),
+      modificadas: z.array(modificado),
+    }),
+    total: z.strictObject({
+      antes: monto,
+      despues: monto,
+      diferencia: decimal(2),
+    }),
+  }),
+);

@@ -18,6 +18,8 @@ import { PlanService } from './plan/plan.service.js';
 import { VistasService } from './vistas/vistas.service.js';
 import { ClausulasPresupuestoController } from './clausulas.controller.js';
 import { ClausulasPresupuestoService } from './clausulas.service.js';
+import { VersionesController } from './versiones/versiones.controller.js';
+import { VersionesService } from './versiones/versiones.service.js';
 import { ContenidoService } from './contenido.service.js';
 import { PresupuestosController } from './presupuestos.controller.js';
 import { PresupuestosService } from './presupuestos.service.js';
@@ -39,6 +41,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     PlanController,
     EnvioController,
     ClausulasPresupuestoController,
+    VersionesController,
   ],
   providers: [
     PresupuestosService,
@@ -48,6 +51,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     Enlaces,
     EnvioService,
     ClausulasPresupuestoService,
+    VersionesService,
     DocumentoService,
     TrabajosPresupuesto,
     ProgramadorPdf,
