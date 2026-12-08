@@ -9,6 +9,7 @@ import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
 import { AlcanceClientes } from '../alcance.js';
 import * as respuestas from '../respuestas.js';
+import { exigirClienteVigente } from '../vigente.js';
 
 const opcional = (max: number) => z.string().trim().min(1).max(max).optional();
 
@@ -58,17 +59,17 @@ export class ContactosExternosController {
   @Post()
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
   @Devuelve(respuestas.contactoExterno)
-  @Errores('NO_ENCONTRADO')
+  @Errores('NO_ENCONTRADO', 'CLIENTE_INACTIVO')
   @ApiOperation({
-    summary: 'Contacto sin acceso ligado a un cliente o una obra (CA-6.1)',
+    summary:
+      'Contacto sin acceso ligado a un cliente (no inactivo) o una obra (CA-6.1)',
   })
   async alta(@Body({ schema: alta }) datos: z.infer<typeof alta>) {
-    if (
-      datos.clienteId &&
-      !(await this.prisma.cliente.count({ where: { id: datos.clienteId } }))
-    )
-      throw new ErrorNegocio('NO_ENCONTRADO');
-    return publico(await this.prisma.contactoExterno.create({ data: datos }));
+    const c = await this.prisma.$transaction(async (tx) => {
+      if (datos.clienteId) await exigirClienteVigente(tx, datos.clienteId);
+      return tx.contactoExterno.create({ data: datos });
+    });
+    return publico(c);
   }
 
   @Get()

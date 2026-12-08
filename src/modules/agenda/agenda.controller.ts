@@ -91,7 +91,7 @@ export class AgendaController {
   @Post('citas')
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
   @Devuelve(respuestas.citaAgendada)
-  @Errores('NO_ENCONTRADO')
+  @Errores('NO_ENCONTRADO', 'CLIENTE_INACTIVO')
   @ApiOperation({
     summary:
       'Agenda una cita; avisa superposiciones sin bloquear y envía la confirmación si se pide (CA-4.1 a CA-4.3)',
@@ -136,7 +136,7 @@ export class AgendaController {
   @Post('citas/:id/reprogramar')
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
   @Devuelve(respuestas.citaAgendada)
-  @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA')
+  @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA', 'CLIENTE_INACTIVO')
   @ApiOperation({
     summary:
       'La cita queda Reprogramada y se crea otra Agendada enlazada, que se devuelve con las superposiciones (sin bloquear) y la confirmación si se pide, como el alta (CA-4.2 a CA-4.4)',

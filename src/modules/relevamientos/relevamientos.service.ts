@@ -13,6 +13,7 @@ import {
 } from '../archivos/archivos.service.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
 import { AlcanceClientes } from '../clientes/alcance.js';
+import { exigirClienteVigente } from '../clientes/vigente.js';
 import type {
   AltaAmbiente,
   AltaRelevamiento,
@@ -122,13 +123,16 @@ export class RelevamientosService
         throw new ErrorNegocio('CONFLICTO', 'La cita es de otro cliente');
     }
     const { servicios, reglamento, ...resto } = datos;
-    const r = await this.prisma.relevamiento.create({
-      data: {
-        ...resto,
-        servicios: aJson(servicios),
-        reglamento: aJson(reglamento),
-      },
-      include: { ambientes: true },
+    const r = await this.prisma.$transaction(async (tx) => {
+      await exigirClienteVigente(tx, cliente.id);
+      return tx.relevamiento.create({
+        data: {
+          ...resto,
+          servicios: aJson(servicios),
+          reglamento: aJson(reglamento),
+        },
+        include: { ambientes: true },
+      });
     });
     return this.publico(r);
   }

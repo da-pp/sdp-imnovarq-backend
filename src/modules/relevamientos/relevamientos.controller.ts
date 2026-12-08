@@ -25,7 +25,7 @@ export class RelevamientosController {
   @Post()
   @Requiere('clientes-citas-relevamiento', 'EDITAR')
   @Devuelve(respuestas.relevamiento)
-  @Errores('NO_ENCONTRADO', 'CONFLICTO')
+  @Errores('NO_ENCONTRADO', 'CONFLICTO', 'CLIENTE_INACTIVO')
   @ApiOperation({
     summary:
       'Crea el relevamiento del cliente, opcionalmente desde una cita suya (CA-5.1, CA-5.4)',

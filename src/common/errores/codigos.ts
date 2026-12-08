@@ -66,6 +66,10 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'El cliente no tiene una cuenta activa',
   },
+  CLIENTE_INACTIVO: {
+    status: 409,
+    titulo: 'El cliente está inactivo: reactivalo primero',
+  },
   CONTACTO_REQUERIDO: {
     status: 400,
     titulo: 'El cliente necesita un email o un teléfono',

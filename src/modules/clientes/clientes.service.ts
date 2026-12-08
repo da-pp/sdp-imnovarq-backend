@@ -387,7 +387,11 @@ export class ClientesService implements ClientesPort {
     });
   }
 
-  /** La ficha del presupuesto o, si no hay, una Potencial sin cuenta con el mismo email. Bloqueada. */
+  /**
+   * La ficha del presupuesto o, si no hay, una Potencial sin cuenta con el
+   * mismo email. Bloqueada. Una Inactivo no se vincula (Inactivo → Activo no
+   * está en estados.md y podría chocar con una ficha vigente): se crea otra (H15).
+   */
   private async fichaParaVincular(
     tx: Tx,
     clienteId: string | undefined,
@@ -397,6 +401,7 @@ export class ClientesService implements ClientesPort {
       ? await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM clientes
           WHERE id = ${clienteId}::uuid AND usuario_id IS NULL
+            AND estado <> 'INACTIVO'
           FOR UPDATE`
       : await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM clientes

@@ -231,15 +231,26 @@ ALTER TABLE "clientes" ADD CONSTRAINT "clientes_telefono_e164_formato"
 -- 1. Ficha ACTIVO para cada cuenta de cliente de la 001 y para cada usuario
 --    que la 001 usó como cliente de un contacto adicional (ClientesNulos
 --    devolvía el id del usuario como cliente_id). El teléfono se copia solo si
---    ya está en E.164.
+--    ya está en E.164 y no lo comparte otro cliente (ni otra cuenta migrada ni
+--    una ficha vigente): el índice único parcial no admite repetirlo (H16).
+WITH candidatos AS (
+  SELECT u."id", u."nombre", u."apellido", u."email",
+         CASE WHEN u."telefono" ~ '^\+[1-9][0-9]{7,14}$' THEN u."telefono" END AS "telefono"
+  FROM "usuarios" u
+  WHERE (u."perfil" = 'CLIENTE'
+         OR u."id" IN (SELECT "cliente_id" FROM "contactos_adicionales"))
+    AND NOT EXISTS (SELECT 1 FROM "clientes" c WHERE c."usuario_id" = u."id")
+)
 INSERT INTO "clientes" ("id", "nombre", "apellido", "email", "telefono_e164", "estado", "usuario_id", "updated_at")
-SELECT gen_random_uuid(), u."nombre", u."apellido", u."email",
-       CASE WHEN u."telefono" ~ '^\+[1-9][0-9]{7,14}$' THEN u."telefono" END,
-       'ACTIVO', u."id", CURRENT_TIMESTAMP
-FROM "usuarios" u
-WHERE (u."perfil" = 'CLIENTE'
-       OR u."id" IN (SELECT "cliente_id" FROM "contactos_adicionales"))
-  AND NOT EXISTS (SELECT 1 FROM "clientes" c WHERE c."usuario_id" = u."id");
+SELECT gen_random_uuid(), k."nombre", k."apellido", k."email",
+       CASE WHEN k."telefono" IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM candidatos o
+                             WHERE o."telefono" = k."telefono" AND o."id" <> k."id")
+             AND NOT EXISTS (SELECT 1 FROM "clientes" c
+                             WHERE c."telefono_e164" = k."telefono" AND c."estado" <> 'INACTIVO')
+            THEN k."telefono" END,
+       'ACTIVO', k."id", CURRENT_TIMESTAMP
+FROM candidatos k;
 
 -- 2. Los contactos adicionales apuntan a la ficha y no al usuario cliente.
 UPDATE "contactos_adicionales" ca

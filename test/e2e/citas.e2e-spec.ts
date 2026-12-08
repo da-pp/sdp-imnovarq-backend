@@ -129,6 +129,44 @@ describe('Citas (RF-4)', () => {
     });
   });
 
+  describe('cliente Inactivo (H15)', () => {
+    it('no se le agenda una cita: 409 CLIENTE_INACTIVO', async () => {
+      const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });
+      esProblema(
+        await agendar({ clienteId: inactivo.id }),
+        409,
+        'CLIENTE_INACTIVO',
+      );
+      expect(
+        await ctx.prisma.cita.count({ where: { clienteId: inactivo.id } }),
+      ).toBe(0);
+    });
+
+    it('su cita agendada no se reprograma (409), pero se puede cancelar', async () => {
+      const cliente = await crearCliente(ctx);
+      const a = await agendar({ clienteId: cliente.id });
+      await ctx.prisma.cliente.update({
+        where: { id: cliente.id },
+        data: { estado: 'INACTIVO' },
+      });
+      esProblema(
+        await accion(a.body.id, 'reprogramar', {
+          inicio: horario().toISOString(),
+        }),
+        409,
+        'CLIENTE_INACTIVO',
+      );
+      const sigue = await ctx.prisma.cita.findUniqueOrThrow({
+        where: { id: a.body.id },
+      });
+      expect(sigue.estado).toBe('AGENDADA');
+      const cancelada = await accion(a.body.id, 'cancelar', {
+        motivo: 'El cliente no sigue',
+      });
+      expect(cancelada.status).toBe(200);
+    });
+  });
+
   describe('superposición (CA-4.2)', () => {
     it('avisa si se superpone con otra cita Agendada, pero guarda', async () => {
       const inicio = horario();

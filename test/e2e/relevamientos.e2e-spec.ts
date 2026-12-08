@@ -181,6 +181,20 @@ describe('Relevamientos (RF-5)', () => {
       );
     });
 
+    it('a un cliente Inactivo es 409 CLIENTE_INACTIVO (H15)', async () => {
+      const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });
+      esProblema(
+        await crear({ clienteId: inactivo.id }),
+        409,
+        'CLIENTE_INACTIVO',
+      );
+      expect(
+        await ctx.prisma.relevamiento.count({
+          where: { clienteId: inactivo.id },
+        }),
+      ).toBe(0);
+    });
+
     it('sin dirección o con un tipo de inmueble desconocido es un error de validación', async () => {
       esProblema(await crear({ direccion: '' }), 400, 'VALIDACION');
       esProblema(await crear({ tipoInmueble: 'GALPON' }), 400, 'VALIDACION');

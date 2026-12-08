@@ -7,6 +7,7 @@ import type { Cita, Cliente, Prisma } from '../../generated/prisma/client.js';
 import type { EstadoCita, MotivoCita } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
+import { exigirClienteVigente } from '../clientes/vigente.js';
 import {
   type Bloque,
   EVENTOS_CITA,
@@ -107,6 +108,7 @@ export class CitasService {
     if (!cliente) throw new ErrorNegocio('NO_ENCONTRADO');
 
     const cita = await this.prisma.$transaction(async (tx) => {
+      await exigirClienteVigente(tx, datos.clienteId);
       const c = await tx.cita.create({
         data: {
           clienteId: datos.clienteId,
@@ -269,6 +271,8 @@ export class CitasService {
   ) {
     const nueva = await this.prisma.$transaction(async (tx) => {
       const original = await this.salirDeAgendada(tx, id, 'REPROGRAMADA');
+      // La cita nueva es una cita más: no para un cliente Inactivo (H15).
+      await exigirClienteVigente(tx, original.clienteId);
       const virtual = cambios.link !== undefined && cambios.lugar === undefined;
       const n = await tx.cita.create({
         data: {

@@ -81,6 +81,20 @@ describe('Contactos externos (RF-6)', () => {
     );
   });
 
+  it('a un cliente Inactivo es 409 CLIENTE_INACTIVO (H15)', async () => {
+    const inactivo = await crearCliente(ctx, { estado: 'INACTIVO' });
+    esProblema(
+      await alta({ clienteId: inactivo.id, nombre: 'X' }),
+      409,
+      'CLIENTE_INACTIVO',
+    );
+    expect(
+      await ctx.prisma.contactoExterno.count({
+        where: { clienteId: inactivo.id },
+      }),
+    ).toBe(0);
+  });
+
   it('solo la Arquitecta los gestiona', async () => {
     const disenador = await sesionComo(ctx, 'DISENADOR');
     esProblema(

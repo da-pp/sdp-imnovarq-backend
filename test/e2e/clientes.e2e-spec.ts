@@ -469,6 +469,36 @@ describe('Clientes (RF-1)', () => {
       expect(JSON.stringify(registro.detalle)).not.toContain('Evangelina');
     });
 
+    it('una ficha Inactivo no se vincula: se crea otra Activo y nunca es 500 (H15)', async () => {
+      // La inactiva comparte el email con otra vigente (posible por el índice
+      // parcial): pasarla a Activo chocaría con esa.
+      const email = emailUnico('inactiva');
+      const inactiva = await crearCliente(ctx, { estado: 'INACTIVO', email });
+      const vigente = await crearCliente(ctx, { email });
+      const token = randomUUID();
+      ctx.dobles.presupuestos.aceptado(token, randomUUID(), inactiva.id);
+
+      const res = await registrar(token, {
+        nombre: 'Gala',
+        apellido: 'Río',
+        email: emailUnico('gala'),
+        telefono: telefonoUnico(),
+      });
+      expect(res.status).toBe(201);
+      expect(
+        await ctx.prisma.cliente.findUniqueOrThrow({
+          where: { id: inactiva.id },
+        }),
+      ).toMatchObject({ estado: 'INACTIVO', usuarioId: null });
+      const nueva = await ctx.prisma.cliente.findUniqueOrThrow({
+        where: { usuarioId: res.body.usuario.id },
+      });
+      expect(nueva.id).not.toBe(inactiva.id);
+      expect(nueva.id).not.toBe(vigente.id);
+      expect(nueva).toMatchObject({ estado: 'ACTIVO', nombre: 'Gala' });
+      expect(await auditorias('CLIENTE_VINCULADO', inactiva.id)).toEqual([]);
+    });
+
     it('sin ficha en el presupuesto crea una ficha Activo con los datos de la cuenta', async () => {
       const token = randomUUID();
       ctx.dobles.presupuestos.aceptado(token, randomUUID());

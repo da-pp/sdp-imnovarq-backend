@@ -20,6 +20,9 @@ describe('Migración de la 002 sobre datos de la 001 (CA-1.6)', () => {
   const cliente = '11111111-1111-4111-8111-111111111111';
   const sinTelefono = '33333333-3333-4333-8333-333333333333';
   const contacto = '22222222-2222-4222-8222-222222222222';
+  // Dos cuentas de la 001 con el mismo teléfono (H16).
+  const dani = '44444444-4444-4444-8444-444444444444';
+  const eli = '55555555-5555-4555-8555-555555555555';
 
   beforeAll(async () => {
     db = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -37,7 +40,9 @@ describe('Migración de la 002 sobre datos de la 001 (CA-1.6)', () => {
       INSERT INTO usuarios (id, email, nombre, apellido, telefono, perfil, estado, updated_at) VALUES
         ('${cliente}', 'ana@prueba.com', 'Ana', 'Cliente', '+5491122334455', 'CLIENTE', 'ACTIVA', now()),
         ('${sinTelefono}', 'caro@prueba.com', 'Caro', 'Sin E164', '11 2233', 'CLIENTE', 'BLOQUEADA', now()),
-        ('${contacto}', 'beto@prueba.com', 'Beto', 'Contacto', NULL, 'CONTACTO', 'ACTIVA', now());
+        ('${contacto}', 'beto@prueba.com', 'Beto', 'Contacto', NULL, 'CONTACTO', 'ACTIVA', now()),
+        ('${dani}', 'dani@prueba.com', 'Dani', 'Compartido', '+5491166667777', 'CLIENTE', 'ACTIVA', now()),
+        ('${eli}', 'eli@prueba.com', 'Eli', 'Compartido', '+5491166667777', 'CLIENTE', 'ACTIVA', now());
       INSERT INTO contactos_adicionales (id, usuario_id, cliente_id, permiso, updated_at) VALUES
         (gen_random_uuid(), '${contacto}', '${cliente}', 'SOLO_LECTURA', now());
     `);
@@ -80,11 +85,24 @@ describe('Migración de la 002 sobre datos de la 001 (CA-1.6)', () => {
         telefono_e164: null,
         estado: 'ACTIVO',
       }),
+      // Un teléfono compartido no se copia a ninguna (H16): no se elige al azar.
+      expect.objectContaining({
+        usuario_id: dani,
+        nombre: 'Dani',
+        telefono_e164: null,
+        estado: 'ACTIVO',
+      }),
+      expect.objectContaining({
+        usuario_id: eli,
+        nombre: 'Eli',
+        telefono_e164: null,
+        estado: 'ACTIVO',
+      }),
     ]);
   });
 
   it('el contacto adicional apunta a la ficha, con la clave foránea vigente', async () => {
-    const [ana] = await fichas();
+    const ana = (await fichas()).find((f) => f.usuario_id === cliente)!;
     const { rows } = await db.query<{ cliente_id: string }>(
       'SELECT cliente_id FROM contactos_adicionales',
     );
