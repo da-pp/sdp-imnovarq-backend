@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { ContactosExternosController } from './contactos-externos/contactos-externos.controller.js';
 import { ContactosAdicionalesController } from './contactos-adicionales/contactos-adicionales.controller.js';
 import { ContactosAdicionalesService } from './contactos-adicionales/contactos-adicionales.service.js';
 import { CLIENTES } from '../../common/puertos.js';
@@ -12,7 +13,11 @@ import { FichaService } from './linea-de-tiempo/ficha.service.js';
 @Global()
 @Module({
   imports: [AuthModule],
-  controllers: [ClientesController, ContactosAdicionalesController],
+  controllers: [
+    ClientesController,
+    ContactosAdicionalesController,
+    ContactosExternosController,
+  ],
   providers: [
     ClientesService,
     AlcanceClientes,

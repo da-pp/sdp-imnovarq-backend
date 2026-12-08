@@ -141,3 +141,23 @@ export const contactoAdicional = esquema(
     estado: z.enum(EstadoUsuario),
   }),
 );
+
+export const contactoExterno = esquema(
+  'ContactoExterno',
+  z.strictObject({
+    id: z.uuid(),
+    clienteId: z.uuid().nullable(),
+    obraId: z.uuid().nullable(),
+    nombre: z.string(),
+    rol: z.string().nullable(),
+    telefono: z.string().nullable(),
+    email: z.string().nullable(),
+    notas: z.string().nullable(),
+    createdAt: fecha(),
+  }),
+);
+
+export const listaContactosExternos = esquema(
+  'ListaContactosExternos',
+  z.strictObject({ items: z.array(contactoExterno) }),
+);
