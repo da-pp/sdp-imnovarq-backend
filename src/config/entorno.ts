@@ -1,6 +1,28 @@
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 
+/**
+ * T040 (H18): origen web http/https. Sin esto, `localhost:3000` o `file:///…`
+ * pasan como URL y su origen es "null": CORS aceptaría `Origin: null` con credenciales.
+ */
+const origenHttp = z.string().transform((valor, ctx) => {
+  let url: URL;
+  try {
+    url = new URL(valor);
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'no es una URL' });
+    return z.NEVER;
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.origin === 'null') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'debe ser un origen http o https',
+    });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
 const texto = z.string().trim().min(1);
 const opcional = z.string().trim().min(1).optional();
 
@@ -60,7 +82,7 @@ const esquema = z
           .map((o) => o.trim())
           .filter(Boolean),
       )
-      .pipe(z.array(z.url().transform((u) => new URL(u).origin))),
+      .pipe(z.array(origenHttp)),
 
     // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
     THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),

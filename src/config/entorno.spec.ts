@@ -52,6 +52,29 @@ describe('validarEntorno', () => {
     ).toThrow(/CORS_ORIGENES_EXTRA/);
   });
 
+  // T040 (H18): nunca el origen "null" ni otro esquema que http/https.
+  it.each([
+    'localhost:3000',
+    'file:///tmp',
+    'ftp://192.168.1.76',
+    'javascript:alert(1)',
+    'data:text/html,x',
+    'http://127.0.0.1:3000,localhost:3000',
+  ])('CORS_ORIGENES_EXTRA rechaza %s', (valor) => {
+    expect(() =>
+      validarEntorno({ ...base, CORS_ORIGENES_EXTRA: valor }),
+    ).toThrow(/CORS_ORIGENES_EXTRA/);
+  });
+
+  it('CORS_ORIGENES_EXTRA acepta https y normaliza al origen', () => {
+    expect(
+      validarEntorno({
+        ...base,
+        CORS_ORIGENES_EXTRA: 'https://pruebas.local:8443/ruta?x=1',
+      }).ORIGENES_WEB,
+    ).toEqual(['http://localhost:3000', 'https://pruebas.local:8443']);
+  });
+
   it('CORS_ORIGENES_EXTRA no se admite en producción', () => {
     expect(() =>
       validarEntorno({
