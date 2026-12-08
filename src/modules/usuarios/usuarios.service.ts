@@ -226,11 +226,12 @@ export class UsuariosService {
             ahora: this.reloj.ahora(),
             contexto,
           });
+          // T068: en la misma transacción; si falla, no se bloquea nada.
+          await this.tokens.revocarTodas(id, tx);
         }
         return u;
       })
       .catch(siOtraArquitectaActiva);
-    if (t.hacia !== 'ACTIVA') await this.tokens.revocarTodas(id);
     return usuarioPublico(actualizado);
   }
 
@@ -333,13 +334,15 @@ export class UsuariosService {
           contexto,
           comoObservada: 'PERFIL_CAMBIADO',
         });
+        // La nueva vuelve a entrar con su perfil nuevo (y el 2FA obligatorio,
+        // CA-4.1). T068: en la misma transacción, así ninguna sesión abierta
+        // con el perfil anterior opera como Arquitecta.
+        await this.tokens.revocarTodas(actual.id, tx);
+        await this.tokens.revocarTodas(nueva.id, tx);
         return [a, n] as const;
       })
       .catch(siOtraArquitectaActiva);
 
-    // La nueva vuelve a entrar con su perfil nuevo (y el 2FA obligatorio, CA-4.1).
-    await this.tokens.revocarTodas(actual.id);
-    await this.tokens.revocarTodas(nueva.id);
     const nombreNueva = `${nueva.nombre} ${nueva.apellido}`;
     await this.notificador.enviar({
       tipo: 'ARQUITECTA_TRANSFERIDA',

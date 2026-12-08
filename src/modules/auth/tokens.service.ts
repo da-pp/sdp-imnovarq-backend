@@ -6,7 +6,7 @@ import type { ContextoPeticion } from '../../common/contexto.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../common/puertos.js';
 import { type ConfigTipada, tipar } from '../../config/configuracion.module.js';
-import type { Usuario } from '../../generated/prisma/client.js';
+import type { Prisma, Usuario } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { sha256, tokenAleatorio } from './hash.js';
 
@@ -158,8 +158,12 @@ export class TokensService {
     return sesion.usuarioId;
   }
 
-  async revocarTodas(usuarioId: string): Promise<void> {
-    await this.prisma.sesion.updateMany({
+  /** Dentro de una transacción, pasarla como `tx` (T068). */
+  async revocarTodas(
+    usuarioId: string,
+    tx: Pick<Prisma.TransactionClient, 'sesion'> = this.prisma,
+  ): Promise<void> {
+    await tx.sesion.updateMany({
       where: { usuarioId, revocadaAt: null },
       data: { revocadaAt: this.reloj.ahora() },
     });

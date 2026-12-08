@@ -5,6 +5,7 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { arquitecta, CLAVE, crearUsuario } from './apoyo/datos.js';
+import { TokensService } from '../../src/modules/auth/tokens.service.js';
 import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 
 describe('Bloqueo y baja (RF-6)', () => {
@@ -201,5 +202,27 @@ describe('Bloqueo y baja (RF-6)', () => {
         else expect(final.estado).toBe('ACTIVA');
       }
     });
+  });
+
+  // T068 · N27: bloquear y revocar las sesiones es una sola operación.
+  it('si no se pueden revocar las sesiones, el bloqueo se deshace', async () => {
+    const u = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    const espia = vi
+      .spyOn(ctx.app.get(TokensService), 'revocarTodas')
+      .mockRejectedValueOnce(new Error('falla la base de sesiones'));
+    try {
+      expect((await accion(u.id, 'bloquear')).status).toBe(500);
+    } finally {
+      espia.mockRestore();
+    }
+    const despues = await ctx.prisma.usuario.findUniqueOrThrow({
+      where: { id: u.id },
+    });
+    expect(despues.estado).toBe('ACTIVA');
+    expect(
+      await ctx.prisma.registroAuditoria.count({
+        where: { entidadId: u.id, accion: 'USUARIO_BLOQUEO' },
+      }),
+    ).toBe(0);
   });
 });

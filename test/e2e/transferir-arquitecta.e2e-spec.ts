@@ -5,6 +5,7 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { arquitecta, CLAVE, crearUsuario } from './apoyo/datos.js';
+import { TokensService } from '../../src/modules/auth/tokens.service.js';
 import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 
 describe('Transferir rol de Arquitecta (CA-6.5)', () => {
@@ -360,5 +361,33 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
         expect(perfil).toBe('DISENADOR');
       }
     }
+  });
+
+  // T068 · N27: las sesiones se revocan en la misma transacción; si la
+  // revocación falla, no queda una Arquitecta nueva con sesiones vivas.
+  it('si no se pueden revocar las sesiones, la transferencia se deshace entera', async () => {
+    const actual = await arquitecta(ctx);
+    const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    const sesion = await iniciarSesion(ctx, nueva.email);
+    const espia = vi
+      .spyOn(ctx.app.get(TokensService), 'revocarTodas')
+      .mockRejectedValueOnce(new Error('falla la base de sesiones'));
+    try {
+      const res = await transferir({
+        nuevaId: nueva.id,
+        saliente: 'BLOQUEADA',
+      });
+      expect(res.status).toBe(500);
+    } finally {
+      espia.mockRestore();
+    }
+    const [a, n] = await Promise.all([
+      ctx.prisma.usuario.findUniqueOrThrow({ where: { id: actual.id } }),
+      ctx.prisma.usuario.findUniqueOrThrow({ where: { id: nueva.id } }),
+    ]);
+    expect(a).toMatchObject({ perfil: 'ARQUITECTA', estado: 'ACTIVA' });
+    expect(n).toMatchObject({ perfil: 'DISENADOR', estado: 'ACTIVA' });
+    const yo = await ctx.http().get('/api/v1/yo').set(sesion.auth).expect(200);
+    expect(yo.body.perfil).toBe('DISENADOR');
   });
 });
