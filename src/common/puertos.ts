@@ -23,7 +23,11 @@ export type TipoMensaje =
   | 'DOSFA_RESETEADO'
   | 'PERMISO_CAMBIADO'
   | 'SOLICITUD_SOPORTE'
-  | 'ARQUITECTA_TRANSFERIDA';
+  | 'ARQUITECTA_TRANSFERIDA'
+  // Spec 002
+  | 'CITA_CONFIRMACION'
+  | 'CITA_RECORDATORIO'
+  | 'GOOGLE_CALENDAR_RECONECTAR';
 
 export type Mensaje = {
   tipo: TipoMensaje;

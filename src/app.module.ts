@@ -13,6 +13,8 @@ import { PermisosModule } from './modules/permisos/permisos.module.js';
 import { SaludModule } from './modules/salud/salud.module.js';
 import { SoporteModule } from './modules/soporte/soporte.module.js';
 import { ClientesModule } from './modules/clientes/clientes.module.js';
+import { AgendaModule } from './modules/agenda/agenda.module.js';
+import { EventosModule } from './infraestructura/eventos.module.js';
 import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
 
 @Module({
@@ -26,7 +28,9 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
     AuthModule,
     UsuariosModule,
     SoporteModule,
+    EventosModule,
     ClientesModule,
+    AgendaModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

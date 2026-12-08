@@ -67,6 +67,15 @@ describe('plantilla: todos los tipos producen asunto y texto', () => {
     ['CODIGO_DOSFA', { codigo: '123456' }],
     ['DOSFA_RESETEADO', {}],
     ['SOLICITUD_SOPORTE', { motivo: 'm', solicitudId: 's' }],
+    [
+      'CITA_CONFIRMACION',
+      { nombre: 'Ana', inicio: '2031-03-10T13:00:00.000Z', lugar: 'Estudio' },
+    ],
+    [
+      'CITA_RECORDATORIO',
+      { nombre: 'Ana', inicio: '2031-03-10T13:00:00.000Z', link: 'https://x' },
+    ],
+    ['GOOGLE_CALENDAR_RECONECTAR', {}],
   ] as const)('%s', (tipo, datos) => {
     const e = plantilla({ tipo, para: 'a@a.test', datos }, WEB);
     expect(e.asunto).not.toBe('');
