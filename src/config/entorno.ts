@@ -90,6 +90,13 @@ const esquema = z
     // Proxies de confianza para leer la IP real (X-Forwarded-For): false, true, un número de saltos o IPs/subredes.
     TRUST_PROXY: texto.optional(),
 
+    // PDF de presupuestos (spec 003, D-025): cuántos genera Chromium a la vez y,
+    // si no se usa el que instala Playwright, la ruta del ejecutable.
+    PDF_CONCURRENCIA: z.coerce.number().int().positive().default(2),
+    CHROMIUM_RUTA: texto
+      .refine(isAbsolute, 'debe ser una ruta absoluta')
+      .optional(),
+
     // Archivos (firma, fotos) en disco hasta el módulo común de la spec 002. Ruta absoluta.
     // Spec 002 (D-011): con carpeta, los archivos van a Google Drive con una
     // cuenta de servicio (JSON de credenciales en un archivo); si no, al disco.

@@ -162,6 +162,25 @@ describe('validarEntorno', () => {
     ).toThrow('ALMACENAMIENTO_DIR');
   });
 
+  it('PDF (spec 003): concurrencia 2 por defecto y Chromium opcional con ruta absoluta', () => {
+    const cfg = validarEntorno(base);
+    expect(cfg.PDF_CONCURRENCIA).toBe(2);
+    expect(cfg.CHROMIUM_RUTA).toBeUndefined();
+    expect(
+      validarEntorno({ ...base, PDF_CONCURRENCIA: '4' }).PDF_CONCURRENCIA,
+    ).toBe(4);
+    expect(() => validarEntorno({ ...base, PDF_CONCURRENCIA: '0' })).toThrow(
+      'PDF_CONCURRENCIA',
+    );
+    expect(() =>
+      validarEntorno({ ...base, CHROMIUM_RUTA: 'chromium' }),
+    ).toThrow('CHROMIUM_RUTA');
+    expect(
+      validarEntorno({ ...base, CHROMIUM_RUTA: '/usr/bin/chromium' })
+        .CHROMIUM_RUTA,
+    ).toBe('/usr/bin/chromium');
+  });
+
   it('no muestra valores secretos en el error', () => {
     try {
       validarEntorno({ ...base, JWT_ACCESS_SECRET: 'secreto-corto' });
