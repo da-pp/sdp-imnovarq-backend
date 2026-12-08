@@ -14,7 +14,6 @@ import {
 } from '../common/puertos.js';
 import { tipar } from '../config/configuracion.module.js';
 import {
-  AlmacenamientoLocal,
   LegajosNulos,
   PresupuestosNulos,
   RelojSistema,
@@ -22,6 +21,7 @@ import {
   SinTareasAbiertas,
   VerificadorGoogle,
 } from './implementaciones.js';
+import { almacenamiento } from './almacenamiento.js';
 import { FotosGoogle } from './fotos-externas.js';
 import { LimiteRedis } from './limite-redis.js';
 import { PrismaService } from './prisma.service.js';
@@ -35,7 +35,11 @@ const puertos = [
   { provide: PRESUPUESTOS_DE_CLIENTE, useClass: SinHitosDeCliente },
   { provide: OBRAS_DE_CLIENTE, useClass: SinHitosDeCliente },
   { provide: TAREAS_ABIERTAS, useClass: SinTareasAbiertas },
-  { provide: ALMACENAMIENTO, useClass: AlmacenamientoLocal },
+  {
+    provide: ALMACENAMIENTO,
+    inject: [ConfigService],
+    useFactory: almacenamiento,
+  },
   { provide: FOTOS_EXTERNAS, useClass: FotosGoogle },
 ];
 

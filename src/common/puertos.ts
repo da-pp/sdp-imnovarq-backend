@@ -128,11 +128,18 @@ export interface TareasAbiertasPort {
 
 /** Spec 002 (módulo común `almacenamiento`), Constitución IX. */
 export interface AlmacenamientoPort {
+  /** `carpeta`: agrupa los archivos (en Drive, una carpeta por cliente u obra). */
   guardar(archivo: {
     nombre: string;
     tipo: string;
     contenido: Buffer;
+    carpeta?: string;
   }): Promise<{ key: string }>;
+  descargar(key: string): Promise<Buffer>;
+  /** No falla si ya no existe. */
+  borrar(key: string): Promise<void>;
+  /** Pasa el archivo a otra carpeta; la key puede cambiar. */
+  mover(key: string, carpeta: string): Promise<{ key: string }>;
 }
 
 /** T045: descarga la foto de perfil de Google; null si no se pudo o no es válida. */

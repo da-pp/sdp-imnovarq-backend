@@ -1,0 +1,139 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { Inject, Injectable } from '@nestjs/common';
+import type { Queue } from 'bullmq';
+import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import {
+  ALMACENAMIENTO,
+  type AlmacenamientoPort,
+} from '../../common/puertos.js';
+import type { Archivo } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../infraestructura/prisma.service.js';
+import type { UsuarioActual } from '../auth/sesion-actual.js';
+import { AlcanceClientes } from '../clientes/alcance.js';
+
+export const COLA_ARCHIVOS = 'archivos';
+export const ENTIDADES = ['ambiente', 'relevamiento'] as const;
+export type Entidad = (typeof ENTIDADES)[number];
+
+export const archivoPublico = (a: Archivo) => ({
+  id: a.id,
+  nombre: a.nombre,
+  mime: a.mime,
+  bytes: a.bytes,
+  miniatura: Boolean(a.miniaturaKey),
+  createdAt: a.createdAt,
+});
+
+/**
+ * Tabla común de archivos (plan §5). Hoy sus entidades son del relevamiento;
+ * el permiso es el de la ficha del cliente a nivel COMPLETO (la Arquitecta).
+ */
+@Injectable()
+export class ArchivosService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly alcance: AlcanceClientes,
+    @Inject(ALMACENAMIENTO) private readonly almacenamiento: AlmacenamientoPort,
+    @InjectQueue(COLA_ARCHIVOS) private readonly cola: Queue,
+  ) {}
+
+  /** Cliente dueño de la entidad; 404 si no existe. */
+  async clienteDe(entidad: string, entidadId: string): Promise<string> {
+    const uuid = /^[0-9a-f-]{36}$/i.test(entidadId);
+    if (uuid && entidad === 'relevamiento') {
+      const r = await this.prisma.relevamiento.findUnique({
+        where: { id: entidadId },
+        select: { clienteId: true },
+      });
+      if (r) return r.clienteId;
+    }
+    if (uuid && entidad === 'ambiente') {
+      const a = await this.prisma.ambienteRelevado.findUnique({
+        where: { id: entidadId },
+        select: { relevamiento: { select: { clienteId: true } } },
+      });
+      if (a) return a.relevamiento.clienteId;
+    }
+    throw new ErrorNegocio('NO_ENCONTRADO');
+  }
+
+  async exigirCompleto(u: UsuarioActual, clienteId: string): Promise<void> {
+    if ((await this.alcance.de(u, clienteId)) !== 'COMPLETO')
+      throw new ErrorNegocio('SIN_PERMISO');
+  }
+
+  /** Pasa el archivo completo al almacenamiento y lo registra; las imágenes van a miniatura. */
+  async registrar(datos: {
+    entidad: string;
+    entidadId: string;
+    nombre: string;
+    mime: string;
+    contenido: Buffer;
+    subidoPorId: string;
+  }): Promise<Archivo> {
+    const clienteId = await this.clienteDe(datos.entidad, datos.entidadId);
+    const { key } = await this.almacenamiento.guardar({
+      nombre: datos.nombre,
+      tipo: datos.mime,
+      contenido: datos.contenido,
+      carpeta: `cliente-${clienteId}`,
+    });
+    try {
+      const archivo = await this.prisma.archivo.create({
+        data: {
+          entidad: datos.entidad,
+          entidadId: datos.entidadId,
+          storageKey: key,
+          nombre: datos.nombre,
+          mime: datos.mime,
+          bytes: datos.contenido.length,
+          subidoPorId: datos.subidoPorId,
+        },
+      });
+      if (datos.mime.startsWith('image/'))
+        await this.cola.add(
+          'miniatura',
+          { archivoId: archivo.id },
+          {
+            jobId: `miniatura-${archivo.id}`,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 5_000 },
+            removeOnComplete: true,
+            removeOnFail: 1000,
+          },
+        );
+      return archivo;
+    } catch (e) {
+      await this.almacenamiento.borrar(key);
+      throw e;
+    }
+  }
+
+  /** CA-5.3: la descarga pasa por la API, que valida el permiso. */
+  async descargar(id: string, u: UsuarioActual, miniatura = false) {
+    const archivo = await this.prisma.archivo.findUnique({ where: { id } });
+    if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
+    await this.exigirCompleto(
+      u,
+      await this.clienteDe(archivo.entidad, archivo.entidadId),
+    );
+    if (miniatura && !archivo.miniaturaKey)
+      throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
+    const contenido = await this.almacenamiento.descargar(
+      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    );
+    return {
+      archivo,
+      contenido,
+      mime: miniatura ? 'image/webp' : archivo.mime,
+    };
+  }
+
+  async de(entidad: Entidad, ids: string[]) {
+    if (!ids.length) return [];
+    return this.prisma.archivo.findMany({
+      where: { entidad, entidadId: { in: ids } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+}

@@ -57,11 +57,23 @@ const esquema = z
     TRUST_PROXY: texto.optional(),
 
     // Archivos (firma, fotos) en disco hasta el módulo común de la spec 002. Ruta absoluta.
+    // Spec 002 (D-011): con carpeta, los archivos van a Google Drive con una
+    // cuenta de servicio (JSON de credenciales en un archivo); si no, al disco.
+    GOOGLE_DRIVE_CARPETA: opcional,
+    GOOGLE_DRIVE_CREDENCIALES: texto
+      .refine(isAbsolute, 'debe ser una ruta absoluta')
+      .optional(),
     ALMACENAMIENTO_DIR: texto
       .refine(isAbsolute, 'debe ser una ruta absoluta')
       .optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.GOOGLE_DRIVE_CARPETA && !env.GOOGLE_DRIVE_CREDENCIALES)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_DRIVE_CREDENCIALES'],
+        message: 'obligatoria con GOOGLE_DRIVE_CARPETA',
+      });
     if (env.NODE_ENV !== 'production') return;
     for (const clave of OBLIGATORIAS_EN_PRODUCCION) {
       if (!env[clave]) {
