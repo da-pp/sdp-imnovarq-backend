@@ -453,9 +453,10 @@ model Relevamiento {
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  cliente   Cliente            @relation(fields: [clienteId], references: [id])
-  cita      Cita?              @relation(fields: [citaId], references: [id])
-  ambientes AmbienteRelevado[]
+  cliente      Cliente            @relation(fields: [clienteId], references: [id])
+  cita         Cita?              @relation(fields: [citaId], references: [id])
+  ambientes    AmbienteRelevado[]
+  presupuestos Presupuesto[]
 
   @@index([clienteId])
   @@map("relevamientos")
@@ -661,6 +662,14 @@ model Presupuesto {
   clienteId         String            @map("cliente_id") @db.Uuid
   /// Adicional de una obra (spec 005), sin FK hasta entonces.
   obraId            String?           @map("obra_id") @db.Uuid
+  /// Origen RELEVAMIENTO (RF-5).
+  relevamientoId    String?           @map("relevamiento_id") @db.Uuid
+  /// Valores de las variables de las cláusulas: dias_entrega, meses_garantia (plan §6.1).
+  variables         Json              @default("{}")
+  /// Token del link cifrado con CIFRADO_CLAVE, para volver a copiarlo (CA-12.2).
+  tokenCifrado      String?           @map("token_cifrado")
+  /// Tras una aceptación parcial, el plan repartido espera la confirmación de la Arquitecta (CA-10.4).
+  planPendiente     Boolean           @default(false) @map("plan_pendiente")
   tipo              TipoPresupuesto
   objeto            String
   direccion         String
@@ -679,6 +688,7 @@ model Presupuesto {
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   cliente      Cliente               @relation(fields: [clienteId], references: [id])
+  relevamiento Relevamiento?         @relation(fields: [relevamientoId], references: [id], onDelete: Restrict)
   anterior     Presupuesto?          @relation("versiones", fields: [versionAnteriorId], references: [id])
   siguiente    Presupuesto?          @relation("versiones")
   ambientes    AmbientePresupuesto[]
@@ -781,10 +791,14 @@ model CuotaPlan {
 
 /// Cláusulas copiadas al presupuesto con las variables ya reemplazadas.
 model ClausulaPresupuesto {
-  presupuestoId String @map("presupuesto_id") @db.Uuid
+  presupuestoId String  @map("presupuesto_id") @db.Uuid
   orden         Int
+  /// De la biblioteca (null si es propia del presupuesto).
+  clausulaId    String? @map("clausula_id") @db.Uuid
   titulo        String
-  textoFinal    String @map("texto_final")
+  /// Con las variables sin reemplazar; textoFinal es el congelado al enviar.
+  texto         String  @default("")
+  textoFinal    String  @map("texto_final")
 
   presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
 
@@ -820,7 +834,8 @@ model Aceptacion {
 
   presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
 
-  @@unique([presupuestoId, version])
+  /// Una versión puede tener varias (RF-19: partidas pendientes aceptadas después); la exclusión la dan las transiciones condicionadas.
+  @@index([presupuestoId, version])
   @@map("aceptaciones")
 }
 

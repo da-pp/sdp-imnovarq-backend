@@ -1,0 +1,173 @@
+import { calcular, validarPlan } from '../dominio/calculadora.js';
+import { montosDelPlan } from '../dominio/montos-plan.js';
+import {
+  codigoDe,
+  entradaCalculo,
+  fijo,
+  type PresupuestoCompleto,
+} from '../carga.js';
+
+const DIA = 86_400_000;
+
+/** Extras que no salen de la fila: link, aperturas y textos ya resueltos. */
+export type Extras = {
+  ahora: Date;
+  link?: string | null;
+  aperturas?: { primera: Date; ultima: Date; cantidad: number } | null;
+  clausulas?: { texto: string; textoFinal: string }[];
+};
+
+export const diasRestantes = (venceEn: Date | null, ahora: Date) =>
+  venceEn
+    ? Math.max(0, Math.ceil((venceEn.getTime() - ahora.getTime()) / DIA))
+    : null;
+
+/** Cuotas con su monto según el total (plan §6.1). */
+export function cuotasDe(p: PresupuestoCompleto, total: string) {
+  const montos = montosDelPlan(p.cuotas, total);
+  return p.cuotas.map((c, i) => ({
+    id: c.id,
+    numero: c.numero,
+    monto: montos[i],
+    porcentaje: fijo(c.porcentaje, 4),
+    disparadorTipo: c.disparadorTipo,
+    disparadorValor: (c.disparadorValor ?? null) as Record<
+      string,
+      unknown
+    > | null,
+  }));
+}
+
+/** Vista completa de la Arquitecta: costos, precios unitarios y margen (plan §4.4). */
+export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
+  const t = calcular(entradaCalculo(p));
+  const aceptadas = p.partidas
+    .filter((q) => q.estado === 'ACEPTADA')
+    .map((q) => q.id);
+  const totalAceptado =
+    p.tipo === 'ENCARGO' && aceptadas.length
+      ? calcular(entradaCalculo(p, aceptadas)).total
+      : null;
+  const cuotas = cuotasDe(p, t.total);
+  const erroresPlan = validarPlan(
+    cuotas.map((c) => ({
+      numero: c.numero,
+      monto: c.monto,
+      disparadorTipo: c.disparadorTipo,
+    })),
+    t.total,
+  );
+  let k = 0;
+  return {
+    id: p.id,
+    numero: p.numero,
+    version: p.version,
+    codigo: codigoDe(p),
+    estado: p.estado,
+    tipo: p.tipo,
+    moneda: p.moneda,
+    clienteId: p.clienteId,
+    obraId: p.obraId,
+    esAdicional: p.obraId != null,
+    relevamientoId: p.relevamientoId,
+    objeto: p.objeto,
+    direccion: p.direccion,
+    vigenciaDias: p.vigenciaDias,
+    venceEn: p.venceEn,
+    diasRestantes: diasRestantes(p.venceEn, x.ahora),
+    pctImprevistos: fijo(p.pctImprevistos)!,
+    discriminaIva: p.discriminaIva,
+    variables: (p.variables ?? {}) as Record<string, number | null>,
+    ambientes: p.ambientes.map((a, ia) => ({
+      id: a.id,
+      nombre: a.nombre,
+      subtotal: t.porAmbiente[ia].precio,
+      items: a.items.map((i) => {
+        const r = t.items[k++];
+        return {
+          id: i.id,
+          itemCatalogoId: i.itemCatalogoId,
+          rubroId: i.rubroId,
+          descripcion: i.descripcion,
+          unidad: i.unidad,
+          cantidad: fijo(i.cantidad, 3)!,
+          costoMo: fijo(i.costoMo)!,
+          precioMo: fijo(i.precioMo)!,
+          costoMat: fijo(i.costoMat)!,
+          precioMat: fijo(i.precioMat)!,
+          rendimiento: fijo(i.rendimiento, 3),
+          matACargoCliente: i.matACargoCliente,
+          precio: r.precio,
+          costo: r.costo,
+        };
+      }),
+    })),
+    partidas: p.partidas.map((q) => ({
+      id: q.id,
+      numero: q.numero,
+      titulo: q.titulo,
+      vinietas: q.vinietas,
+      incluye: q.incluye,
+      noIncluye: q.noIncluye,
+      costo: fijo(q.costo)!,
+      precio: fijo(q.precio)!,
+      estado: q.estado,
+      venceEn: q.venceEn,
+    })),
+    cuotas,
+    clausulas: p.clausulas.map((c, i) => ({
+      orden: c.orden,
+      clausulaId: c.clausulaId,
+      titulo: c.titulo,
+      texto: x.clausulas?.[i]?.texto ?? c.texto,
+      textoFinal: x.clausulas?.[i]?.textoFinal ?? c.textoFinal,
+    })),
+    totales: {
+      subtotal: t.subtotal,
+      imprevistos: t.imprevistos,
+      iva: t.iva,
+      total: t.total,
+      costo: t.costo,
+      margen: t.margen,
+      margenPct: t.margenPct,
+      porAmbiente: t.porAmbiente,
+      porRubro: t.porRubro,
+      totalAceptado,
+    },
+    planValido: erroresPlan.length === 0,
+    erroresPlan,
+    planPendienteDeConfirmar: p.planPendiente,
+    planPropuesto:
+      p.planPendiente && totalAceptado ? cuotasDe(p, totalAceptado) : null,
+    link: x.link ?? null,
+    aperturas: x.aperturas ?? null,
+    versionAnteriorId: p.versionAnteriorId,
+    versionSiguienteId: p.siguiente?.id ?? null,
+    motivoAnulacion: p.motivoAnulacion,
+    enviadoEn: p.enviadoEn,
+    creadoEn: p.createdAt,
+    actualizadoEn: p.updatedAt,
+  };
+}
+
+export type VistaArquitecta = ReturnType<typeof vistaArquitecta>;
+
+/** Resumen para listados y la ficha del cliente. */
+export function resumenArquitecta(p: PresupuestoCompleto, ahora: Date) {
+  const t = calcular(entradaCalculo(p));
+  return {
+    id: p.id,
+    numero: p.numero,
+    version: p.version,
+    codigo: codigoDe(p),
+    estado: p.estado,
+    tipo: p.tipo,
+    moneda: p.moneda,
+    clienteId: p.clienteId,
+    objeto: p.objeto,
+    total: t.total,
+    venceEn: p.venceEn,
+    diasRestantes: diasRestantes(p.venceEn, ahora),
+    actualizadoEn: p.updatedAt,
+  };
+}

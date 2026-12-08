@@ -5,7 +5,6 @@ import type {
   HitoDeCliente,
   LegajosPort,
   ObrasDeClientePort,
-  PresupuestosDeClientePort,
   PerfilGoogle,
   PresupuestoAceptadoPort,
   RelojPort,
@@ -62,11 +61,9 @@ export class PresupuestosNulos implements PresupuestoAceptadoPort {
   async vincularCuenta(): Promise<void> {}
 }
 
-/** Hasta las specs 003 y 005 un cliente no tiene presupuestos ni obras. */
+/** Hasta la spec 005 un cliente no tiene obras. */
 @Injectable()
-export class SinHitosDeCliente
-  implements PresupuestosDeClientePort, ObrasDeClientePort
-{
+export class SinHitosDeCliente implements ObrasDeClientePort {
   async deCliente(): Promise<HitoDeCliente[]> {
     return [];
   }

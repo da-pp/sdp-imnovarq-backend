@@ -1,0 +1,195 @@
+import { z } from 'zod';
+import { esquema } from '../../common/openapi/documentar.js';
+import { fecha } from '../../common/openapi/enumeraciones.js';
+import {
+  DisparadorCuota,
+  EstadoPartida,
+  EstadoPresupuesto,
+  Moneda,
+  TipoPresupuesto,
+} from '../../generated/prisma/enums.js';
+import { decimal, monto } from '../catalogo/respuestas.js';
+
+const cantidad = decimal(3);
+const subtotal = {
+  precio: monto,
+  costo: monto,
+  margen: monto,
+  margenPct: monto,
+};
+
+export const itemPresupuesto = esquema(
+  'ItemPresupuesto',
+  z.strictObject({
+    id: z.uuid(),
+    ambienteId: z.uuid(),
+    itemCatalogoId: z
+      .uuid()
+      .nullable()
+      .describe('Ítem del catálogo del que se copió (null si es libre)'),
+    rubroId: z.uuid(),
+    descripcion: z.string(),
+    unidad: z.string(),
+    cantidad,
+    costoMo: monto,
+    precioMo: monto,
+    costoMat: monto,
+    precioMat: monto,
+    rendimiento: cantidad.nullable(),
+    matACargoCliente: z.boolean(),
+    precio: monto.describe('Cantidad × precio unitario, al centavo'),
+    costo: monto,
+    actualizadoEn: fecha(),
+  }),
+);
+
+const itemEnVista = itemPresupuesto.omit({
+  ambienteId: true,
+  actualizadoEn: true,
+});
+
+export const ambientePresupuesto = esquema(
+  'AmbientePresupuesto',
+  z.strictObject({
+    id: z.uuid(),
+    nombre: z.string(),
+    orden: z.number().int(),
+    items: z.array(itemPresupuesto),
+  }),
+);
+
+export const partida = esquema(
+  'Partida',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z.number().int(),
+    titulo: z.string(),
+    vinietas: z.array(z.string()),
+    incluye: z.array(z.string()),
+    noIncluye: z.array(z.string()),
+    costo: monto,
+    precio: monto,
+    estado: z.enum(EstadoPartida),
+    venceEn: fecha().nullable(),
+  }),
+);
+
+export const cuota = esquema(
+  'CuotaPlan',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z.number().int(),
+    monto: monto.describe('Si tiene porcentaje, calculado sobre el total'),
+    porcentaje: decimal(4).nullable(),
+    disparadorTipo: z.enum(DisparadorCuota),
+    disparadorValor: z.record(z.string(), z.unknown()).nullable(),
+  }),
+);
+
+const errorPlan = z.strictObject({
+  codigo: z.enum([
+    'SENA_REQUERIDA',
+    'CUOTAS_NO_CORRELATIVAS',
+    'PLAN_NO_SUMA_TOTAL',
+  ]),
+  suma: monto.optional(),
+  total: monto.optional(),
+});
+
+export const presupuesto = esquema(
+  'Presupuesto',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z.string().describe('PRE-AAAA-NNNN'),
+    version: z.number().int(),
+    codigo: z.string().describe('Número y versión: PRE-2026-0001 v2'),
+    estado: z.enum(EstadoPresupuesto),
+    tipo: z.enum(TipoPresupuesto),
+    moneda: z.enum(Moneda),
+    clienteId: z.uuid(),
+    obraId: z.uuid().nullable(),
+    esAdicional: z.boolean(),
+    relevamientoId: z.uuid().nullable(),
+    objeto: z.string(),
+    direccion: z.string(),
+    vigenciaDias: z.number().int(),
+    venceEn: fecha().nullable(),
+    diasRestantes: z.number().int().nullable(),
+    pctImprevistos: monto,
+    discriminaIva: z.boolean(),
+    variables: z.record(z.string(), z.number().nullable()),
+    ambientes: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        nombre: z.string(),
+        subtotal: monto,
+        items: z.array(itemEnVista),
+      }),
+    ),
+    partidas: z.array(partida),
+    cuotas: z.array(cuota),
+    clausulas: z.array(
+      z.strictObject({
+        orden: z.number().int(),
+        clausulaId: z.uuid().nullable(),
+        titulo: z.string(),
+        texto: z.string().describe('Con las variables sin reemplazar'),
+        textoFinal: z.string().describe('Con las variables reemplazadas'),
+      }),
+    ),
+    totales: z.strictObject({
+      subtotal: monto,
+      imprevistos: monto,
+      iva: monto.nullable(),
+      total: monto,
+      costo: monto,
+      margen: monto,
+      margenPct: monto.describe('Margen sobre el precio sin IVA, en %'),
+      porAmbiente: z.array(z.strictObject({ id: z.uuid(), ...subtotal })),
+      porRubro: z.array(z.strictObject({ rubroId: z.uuid(), ...subtotal })),
+      totalAceptado: monto
+        .nullable()
+        .describe('Encargos con aceptación parcial: total de lo aceptado'),
+    }),
+    planValido: z.boolean(),
+    erroresPlan: z.array(errorPlan),
+    planPendienteDeConfirmar: z.boolean(),
+    planPropuesto: z.array(cuota).nullable(),
+    link: z.string().nullable(),
+    aperturas: z
+      .strictObject({
+        primera: fecha(),
+        ultima: fecha(),
+        cantidad: z.number().int(),
+      })
+      .nullable(),
+    versionAnteriorId: z.uuid().nullable(),
+    versionSiguienteId: z.uuid().nullable(),
+    motivoAnulacion: z.string().nullable(),
+    enviadoEn: fecha().nullable(),
+    creadoEn: fecha(),
+    actualizadoEn: fecha().describe('Control optimista de la edición'),
+  }),
+  'Vista completa de la Arquitecta, con costos y margen',
+);
+
+export const resumen = esquema(
+  'ResumenPresupuesto',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z.string(),
+    version: z.number().int(),
+    codigo: z.string(),
+    estado: z.enum(EstadoPresupuesto),
+    tipo: z.enum(TipoPresupuesto),
+    moneda: z.enum(Moneda),
+    clienteId: z.uuid(),
+    objeto: z.string(),
+    total: monto,
+    venceEn: fecha().nullable(),
+    diasRestantes: z.number().int().nullable(),
+    actualizadoEn: fecha(),
+  }),
+);
+
+export const resumenes = esquema('ResumenesPresupuesto', z.array(resumen));

@@ -271,7 +271,7 @@ describe('Modelo de catálogo y presupuestos (spec 003)', () => {
     );
   });
 
-  it('una versión se acepta una sola vez (plan §4.5)', async () => {
+  it('una versión admite varias aceptaciones: partidas pendientes aceptadas después (RF-19, plan §6.1)', async () => {
     const p = await presupuesto();
     const aceptacion = {
       presupuestoId: p.id,
@@ -281,9 +281,10 @@ describe('Modelo de catálogo y presupuestos (spec 003)', () => {
       terminosTexto: 'Acepto',
     };
     await prisma.aceptacion.create({ data: aceptacion });
-    await expect(
-      prisma.aceptacion.create({ data: aceptacion }),
-    ).rejects.toSatisfy((e) => codigo(e) === 'P2002');
+    await prisma.aceptacion.create({ data: aceptacion });
+    expect(
+      await prisma.aceptacion.count({ where: { presupuestoId: p.id } }),
+    ).toBe(2);
   });
 
   it('la numeración anual no repite ni salta números en concurrencia (plan §4)', async () => {

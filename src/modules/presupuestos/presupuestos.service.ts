@@ -1,0 +1,240 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import { altaIdempotente, mismoCuerpo } from '../../common/idempotencia.js';
+import {
+  type HitoDeCliente,
+  type PresupuestosDeClientePort,
+  RELOJ,
+  type RelojPort,
+} from '../../common/puertos.js';
+import type { Prisma, Presupuesto } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../infraestructura/prisma.service.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
+import { actor, type UsuarioActual } from '../auth/sesion-actual.js';
+import { exigirClienteVigente } from '../clientes/vigente.js';
+import {
+  AMBIENTES_PARA_PRESUPUESTO,
+  type AmbientesParaPresupuestoPort,
+} from '../relevamientos/puertos.js';
+import {
+  cargar,
+  codigoDe,
+  COMPLETO,
+  type PresupuestoCompleto,
+  siguienteNumero,
+  tomarBorrador,
+  VIGENCIA_DIAS,
+} from './carga.js';
+import { copiarContenido } from './copia.js';
+import type {
+  AltaPresupuesto,
+  EdicionPresupuesto,
+  FiltroPresupuestos,
+} from './esquemas.js';
+import { resumenArquitecta, vistaArquitecta } from './vistas/arquitecta.js';
+
+const NOMBRE_AMBIENTE: Record<string, string> = {
+  COCINA: 'Cocina',
+  BANO: 'Baño',
+  DORMITORIO: 'Dormitorio',
+  LIVING: 'Living',
+  OFICINA: 'Oficina',
+  OTRO: 'Otro',
+};
+
+/**
+ * Origen de un alta que no es en blanco ni desde relevamiento: lo registran
+ * las plantillas (T021). Copia la estructura al presupuesto recién creado.
+ */
+export type AplicarPlantilla = (
+  tx: Prisma.TransactionClient,
+  plantillaId: string,
+  presupuesto: Presupuesto,
+) => Promise<void>;
+
+/** Presupuestos (spec 003, RF-5): alta, lectura, edición del borrador. */
+@Injectable()
+export class PresupuestosService implements PresupuestosDeClientePort {
+  /** Lo registra PlantillasService (T021) al iniciar. */
+  aplicarPlantilla?: AplicarPlantilla;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditoria: AuditoriaService,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
+    @Inject(AMBIENTES_PARA_PRESUPUESTO)
+    private readonly relevados: AmbientesParaPresupuestoPort,
+  ) {}
+
+  ahora() {
+    return this.reloj.ahora();
+  }
+
+  /** Vista de la Arquitecta; las demás las arma el servicio de vistas (T023). */
+  async vista(id: string, db: Prisma.TransactionClient = this.prisma) {
+    return vistaArquitecta(await cargar(db, id), { ahora: this.ahora() });
+  }
+
+  // ── Alta (CA-5.1 a CA-5.4) ──────────────────────────────────────────────
+
+  crear(d: AltaPresupuesto, u: UsuarioActual) {
+    const huella = (x: {
+      clienteId: string;
+      tipo: string;
+      moneda?: string;
+      objeto: string;
+      direccion: string;
+      obraId?: string | null;
+    }) => ({
+      clienteId: x.clienteId,
+      tipo: x.tipo,
+      moneda: x.moneda ?? 'ARS',
+      objeto: x.objeto,
+      direccion: x.direccion,
+      obraId: x.obraId ?? null,
+    });
+    return altaIdempotente({
+      id: d.id,
+      buscar: (id) => this.prisma.presupuesto.findUnique({ where: { id } }),
+      igual: (p) => mismoCuerpo(huella(d), huella(p)),
+      publicar: (p) => this.vista(p.id),
+      crear: () =>
+        this.prisma.$transaction(async (tx) => {
+          const p = await this.crearEn(tx, d, u);
+          return this.vista(p.id, tx);
+        }),
+    });
+  }
+
+  /** El alta dentro de una transacción (también la usa «duplicar», T025). */
+  async crearEn(
+    tx: Prisma.TransactionClient,
+    d: Omit<AltaPresupuesto, 'id'> & { id?: string },
+    u: UsuarioActual,
+  ): Promise<Presupuesto> {
+    if (!(await tx.cliente.findUnique({ where: { id: d.clienteId } })))
+      throw new ErrorNegocio('NO_ENCONTRADO');
+    await exigirClienteVigente(tx, d.clienteId);
+
+    let duplicado: PresupuestoCompleto | null = null;
+    let relevamientoId: string | null = null;
+    if (d.origen.tipo === 'DUPLICADO') {
+      duplicado = await cargar(tx, d.origen.presupuestoId);
+      if (duplicado.tipo !== d.tipo)
+        throw new ErrorNegocio('TIPO_INCOMPATIBLE');
+    }
+    if (d.origen.tipo === 'RELEVAMIENTO') {
+      const r = await tx.relevamiento.findUnique({
+        where: { id: d.origen.relevamientoId },
+        select: { clienteId: true },
+      });
+      if (!r) throw new ErrorNegocio('NO_ENCONTRADO');
+      if (r.clienteId !== d.clienteId)
+        throw new ErrorNegocio('RELEVAMIENTO_DE_OTRO_CLIENTE');
+      if (d.tipo !== 'OBRA') throw new ErrorNegocio('TIPO_INCOMPATIBLE');
+      relevamientoId = d.origen.relevamientoId;
+    }
+
+    const p = await tx.presupuesto.create({
+      data: {
+        id: d.id,
+        numero: await siguienteNumero(tx, this.ahora().getFullYear()),
+        clienteId: d.clienteId,
+        obraId: d.obraId,
+        relevamientoId,
+        tipo: d.tipo,
+        moneda: d.moneda ?? 'ARS',
+        objeto: d.objeto,
+        direccion: d.direccion,
+        vigenciaDias: duplicado?.vigenciaDias ?? VIGENCIA_DIAS,
+        pctImprevistos: duplicado?.pctImprevistos ?? 0,
+        discriminaIva: duplicado?.discriminaIva ?? false,
+        variables: (duplicado?.variables ?? {}) as Prisma.InputJsonValue,
+      },
+    });
+
+    if (duplicado) await copiarContenido(tx, duplicado, p.id);
+    if (relevamientoId) {
+      const ambientes = await this.relevados.de(relevamientoId);
+      for (const [i, a] of ambientes.entries())
+        await tx.ambientePresupuesto.create({
+          data: {
+            presupuestoId: p.id,
+            nombre: a.nombre ?? NOMBRE_AMBIENTE[a.tipo] ?? a.tipo,
+            orden: i,
+          },
+        });
+    }
+    if (d.origen.tipo === 'PLANTILLA') {
+      if (!this.aplicarPlantilla) throw new ErrorNegocio('NO_ENCONTRADO');
+      await this.aplicarPlantilla(tx, d.origen.plantillaId, p);
+    }
+
+    await this.auditoria.registrar(
+      {
+        accion: 'PRESUPUESTO_CREADO',
+        usuarioId: actor(u),
+        entidad: 'presupuesto',
+        entidadId: p.id,
+        detalle: { origen: d.origen.tipo, numero: p.numero },
+      },
+      tx,
+    );
+    return p;
+  }
+
+  // ── Lectura ─────────────────────────────────────────────────────────────
+
+  async listar(f: FiltroPresupuestos) {
+    const ps = await this.prisma.presupuesto.findMany({
+      where: { clienteId: f.clienteId, estado: f.estado },
+      include: COMPLETO,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+    return ps.map((p) => resumenArquitecta(p, this.ahora()));
+  }
+
+  /** Versión vigente de cada presupuesto del cliente (002/CA-2.1). */
+  async deCliente(clienteId: string): Promise<HitoDeCliente[]> {
+    const ps = await this.prisma.presupuesto.findMany({
+      where: { clienteId, siguiente: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    return ps.map((p) => ({
+      id: p.id,
+      fecha: p.updatedAt,
+      estado: p.estado,
+      version: p.version,
+      titulo: `${codigoDe(p)} · ${p.objeto}`,
+    }));
+  }
+
+  // ── Edición del borrador (CA-12.3, plan §4.5) ───────────────────────────
+
+  async editar(id: string, c: EdicionPresupuesto) {
+    return this.prisma.$transaction(async (tx) => {
+      await tomarBorrador(tx, id, c.actualizadoEn);
+      const { actualizadoEn: _, variables, ...datos } = c;
+      const actual = await tx.presupuesto.findUniqueOrThrow({
+        where: { id },
+        select: { variables: true },
+      });
+      await tx.presupuesto.update({
+        where: { id },
+        data: {
+          ...datos,
+          ...(variables
+            ? {
+                variables: {
+                  ...(actual.variables as object),
+                  ...variables,
+                } as Prisma.InputJsonValue,
+              }
+            : {}),
+        },
+      });
+      return this.vista(id, tx);
+    });
+  }
+}
