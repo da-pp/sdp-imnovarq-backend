@@ -401,4 +401,55 @@ describe('Transferir rol de Arquitecta (CA-6.5)', () => {
     const yo = await ctx.http().get('/api/v1/yo').set(sesion.auth).expect(200);
     expect(yo.body.perfil).toBe('DISENADOR');
   });
+
+  // T070 · N28: una sesión no nace con un perfil que ya no es el de la cuenta.
+  // El doble hace la transferencia entre la lectura del usuario y la emisión,
+  // que es la ventana de la carrera, sin depender del timing.
+  describe('sesiones emitidas durante la transferencia (T070)', () => {
+    function transferirAntesDeEmitir(nuevaId: string) {
+      const tokens = ctx.app.get(TokensService);
+      const original = tokens.emitir.bind(tokens);
+      return vi
+        .spyOn(tokens, 'emitir')
+        .mockImplementationOnce(async (...args) => {
+          await transferir({ nuevaId, saliente: 'BLOQUEADA' }).expect(200);
+          return original(...args);
+        });
+    }
+    const sesionesVivas = (usuarioId: string) =>
+      ctx.prisma.sesion.count({ where: { usuarioId, revocadaAt: null } });
+
+    it('un login leído antes de la transferencia no emite una sesión de Arquitecta sin 2FA', async () => {
+      await arquitecta(ctx);
+      const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+      const espia = transferirAntesDeEmitir(nueva.id);
+      try {
+        const res = await ctx
+          .http()
+          .post('/api/v1/auth/login')
+          .send({ email: nueva.email, password: CLAVE });
+        esProblema(res, 401, 'NO_AUTENTICADO');
+      } finally {
+        espia.mockRestore();
+      }
+      expect(await sesionesVivas(nueva.id)).toBe(0);
+    });
+
+    it('un refresh leído antes de la transferencia tampoco', async () => {
+      await arquitecta(ctx);
+      const nueva = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+      const vieja = await iniciarSesion(ctx, nueva.email);
+      const espia = transferirAntesDeEmitir(nueva.id);
+      try {
+        const res = await ctx
+          .http()
+          .post('/api/v1/auth/refresh')
+          .set('Cookie', vieja.cookieRefresh!);
+        esProblema(res, 401, 'NO_AUTENTICADO');
+      } finally {
+        espia.mockRestore();
+      }
+      expect(await sesionesVivas(nueva.id)).toBe(0);
+    });
+  });
 });

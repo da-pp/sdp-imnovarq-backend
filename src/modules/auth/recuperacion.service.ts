@@ -84,15 +84,24 @@ export class RecuperacionService {
     contexto: ContextoPeticion,
   ): Promise<void> {
     const codigo = await this.consumir(token, 'RECUPERACION');
-    await this.prisma.usuario.update({
-      where: { id: codigo.usuarioId },
-      data: { passwordHash: await hashContrasena(password) },
-    });
-    await this.tokens.revocarTodas(codigo.usuarioId);
-    await this.auditoria.registrar({
-      accion: 'CONTRASENA_RESTABLECIDA',
-      usuarioId: codigo.usuarioId,
-      contexto,
+    // El hash es lento: se calcula fuera de la transacción.
+    const passwordHash = await hashContrasena(password);
+    // T070 · N30: contraseña, sesiones y auditoría en una sola operación; si
+    // algo falla, la contraseña no cambia y hay que pedir otro link.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.usuario.update({
+        where: { id: codigo.usuarioId },
+        data: { passwordHash },
+      });
+      await this.tokens.revocarTodas(codigo.usuarioId, tx);
+      await this.auditoria.registrar(
+        {
+          accion: 'CONTRASENA_RESTABLECIDA',
+          usuarioId: codigo.usuarioId,
+          contexto,
+        },
+        tx,
+      );
     });
   }
 

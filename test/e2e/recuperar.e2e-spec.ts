@@ -5,6 +5,7 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { CLAVE, crearUsuario, emailUnico } from './apoyo/datos.js';
+import { TokensService } from '../../src/modules/auth/tokens.service.js';
 import { iniciarSesion } from './apoyo/sesion.js';
 
 const MINUTO = 60_000;
@@ -115,5 +116,23 @@ describe('Recuperar contraseña (RF-5)', () => {
 
   it('rechaza un token inexistente', async () => {
     esProblema(await restablecer('no-existe'), 400, 'TOKEN_INVALIDO');
+  });
+
+  // T070 · N30: cambiar la contraseña y cerrar las sesiones es una sola operación.
+  it('si no se pueden cerrar las sesiones, la contraseña no cambia', async () => {
+    const { u, token } = await pedirLink();
+    const espia = vi
+      .spyOn(ctx.app.get(TokensService), 'revocarTodas')
+      .mockRejectedValueOnce(new Error('falla la base de sesiones'));
+    try {
+      expect((await restablecer(token)).status).toBe(500);
+    } finally {
+      espia.mockRestore();
+    }
+    await ctx
+      .http()
+      .post('/api/v1/auth/login')
+      .send({ email: u.email, password: CLAVE })
+      .expect(200);
   });
 });

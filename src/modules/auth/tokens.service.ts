@@ -77,15 +77,30 @@ export class TokensService {
   ): Promise<SesionEmitida> {
     const refreshToken = tokenAleatorio();
     const dias = this.config.get('JWT_REFRESH_TTL_DIAS', { infer: true });
-    const sesion = await this.prisma.sesion.create({
-      data: {
-        usuarioId: usuario.id,
-        refreshHash: sha256(refreshToken),
-        familia,
-        ip: contexto.ip,
-        userAgent: contexto.userAgent,
-        expiraAt: new Date(this.reloj.ahora().getTime() + dias * 86_400_000),
-      },
+    // T070 · N28: la sesión nace en la misma transacción que relee la cuenta
+    // con FOR SHARE. Una transferencia, un bloqueo o una baja simultáneos
+    // esperan y la revocan, o esta ve el cambio y no la emite: el 2FA y el
+    // perfil se decidieron con datos que ya no valen, hay que volver a entrar.
+    const sesion = await this.prisma.$transaction(async (tx) => {
+      const [actual] = await tx.$queryRaw<
+        { perfil: string; estado: string }[]
+      >`SELECT perfil::text, estado::text FROM usuarios WHERE id = ${usuario.id}::uuid FOR SHARE`;
+      if (
+        !actual ||
+        actual.perfil !== usuario.perfil ||
+        actual.estado !== usuario.estado
+      )
+        throw new ErrorNegocio('NO_AUTENTICADO');
+      return tx.sesion.create({
+        data: {
+          usuarioId: usuario.id,
+          refreshHash: sha256(refreshToken),
+          familia,
+          ip: contexto.ip,
+          userAgent: contexto.userAgent,
+          expiraAt: new Date(this.reloj.ahora().getTime() + dias * 86_400_000),
+        },
+      });
     });
     const minutos = this.config.get('JWT_ACCESS_TTL_MIN', { infer: true });
     const payload: PayloadAcceso = {
