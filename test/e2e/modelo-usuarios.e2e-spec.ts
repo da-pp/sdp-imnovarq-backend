@@ -133,7 +133,11 @@ describe('Modelo de usuarios (spec 001)', () => {
     await prisma.contactoAdicional.create({
       data: {
         usuarioId: u.id,
-        clienteId: randomUUID(),
+        clienteId: (
+          await prisma.cliente.create({
+            data: { nombre: 'Ficha', apellido: 'De prueba' },
+          })
+        ).id,
         relacion: 'Pareja',
         permiso: 'SOLO_LECTURA',
       },
