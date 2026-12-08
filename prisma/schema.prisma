@@ -380,6 +380,7 @@ model Cliente {
   contactosExternos ContactoExterno[]
   citas             Cita[]
   relevamientos     Relevamiento[]
+  presupuestos      Presupuesto[]
 
   @@index([estado])
   @@map("clientes")
@@ -508,4 +509,331 @@ model ConexionGoogle {
   usuario Usuario @relation(fields: [usuarioId], references: [id])
 
   @@map("conexiones_google")
+}
+
+// ── Spec 003: catálogo y presupuestos ──────────────────────────────────────
+// Montos en Decimal(14,2) y cantidades en Decimal(12,3): nunca float. Las
+// restricciones que Prisma no expresa (CHECK) están en la migración.
+
+enum EstadoItemCatalogo {
+  ACTIVO
+  INACTIVO
+
+  @@map("estado_item_catalogo")
+}
+
+enum TipoPresupuesto {
+  OBRA
+  ENCARGO
+
+  @@map("tipo_presupuesto")
+}
+
+enum Moneda {
+  ARS
+  USD
+
+  @@map("moneda")
+}
+
+/// Máquina de estados en .sdd/base/estados.md (Presupuesto).
+enum EstadoPresupuesto {
+  BORRADOR
+  ENVIADO
+  VISTO
+  ACEPTADO
+  CAMBIOS_SOLICITADOS
+  VENCIDO
+  ANULADO
+
+  @@map("estado_presupuesto")
+}
+
+enum EstadoPartida {
+  PENDIENTE
+  ACEPTADA
+
+  @@map("estado_partida")
+}
+
+enum DisparadorCuota {
+  AL_ACEPTAR
+  FECHA
+  HITO_CRONOGRAMA
+  HITO_EVENTO
+  RELATIVO
+
+  @@map("disparador_cuota")
+}
+
+model Rubro {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  nombre       String   @unique
+  /// Etapa que ve el cliente en el cronograma (spec 006).
+  etapaDefecto String   @map("etapa_defecto")
+  orden        Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items            ItemCatalogo[]
+  itemsPresupuesto ItemPresupuesto[]
+
+  @@map("rubros")
+}
+
+/// CA-1.4: usado en presupuestos no se borra (FK sin cascada); se inactiva.
+model ItemCatalogo {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  rubroId     String             @map("rubro_id") @db.Uuid
+  descripcion String             @db.VarChar(300)
+  unidad      String
+  costoMo     Decimal            @map("costo_mo") @db.Decimal(14, 2)
+  precioMo    Decimal            @map("precio_mo") @db.Decimal(14, 2)
+  costoMat    Decimal            @map("costo_mat") @db.Decimal(14, 2)
+  precioMat   Decimal            @map("precio_mat") @db.Decimal(14, 2)
+  /// Cantidad por jornada de 8 h (cronograma, spec 006).
+  rendimiento Decimal?           @db.Decimal(12, 3)
+  estado      EstadoItemCatalogo @default(ACTIVO)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rubro Rubro             @relation(fields: [rubroId], references: [id])
+  usos  ItemPresupuesto[]
+
+  @@index([rubroId, estado])
+  @@map("items_catalogo")
+}
+
+model AumentoMasivo {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  rubroIds   String[] @map("rubro_ids") @db.Uuid
+  porcentaje Decimal  @db.Decimal(7, 3)
+  /// Subconjunto de costo_mo, precio_mo, costo_mat, precio_mat.
+  campos     String[]
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("aumentos_masivos")
+}
+
+model Plantilla {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  nombre      String
+  tipo        TipoPresupuesto
+  /// Ambientes con ítems del catálogo y cantidades (versionada por `version` dentro del JSON).
+  estructura  Json
+  clausulaIds String[]        @map("clausula_ids") @db.Uuid
+  planTipo    Json?           @map("plan_tipo")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("plantillas")
+}
+
+/// Biblioteca de cláusulas; el texto admite variables ({{cliente}}, …).
+model Clausula {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  titulo    String
+  texto     String
+  orden     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("clausulas")
+}
+
+/// Contador anual de la numeración (plan §4): UPDATE … RETURNING en la
+/// transacción del alta, sin huecos ni duplicados.
+model NumeracionPresupuesto {
+  anio   Int @id
+  ultimo Int
+
+  @@map("numeracion_presupuestos")
+}
+
+/// Una versión enviada es inmutable; «nueva versión» crea otra fila con el
+/// mismo número y version_anterior_id (único: se reemplaza una sola vez).
+model Presupuesto {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  numero            String
+  version           Int               @default(1)
+  versionAnteriorId String?           @unique @map("version_anterior_id") @db.Uuid
+  clienteId         String            @map("cliente_id") @db.Uuid
+  /// Adicional de una obra (spec 005), sin FK hasta entonces.
+  obraId            String?           @map("obra_id") @db.Uuid
+  tipo              TipoPresupuesto
+  objeto            String
+  direccion         String
+  moneda            Moneda            @default(ARS)
+  estado            EstadoPresupuesto @default(BORRADOR)
+  vigenciaDias      Int               @map("vigencia_dias")
+  venceEn           DateTime?         @map("vence_en") @db.Timestamptz(3)
+  pctImprevistos    Decimal           @default(0) @map("pct_imprevistos") @db.Decimal(5, 2)
+  discriminaIva     Boolean           @default(false) @map("discrimina_iva")
+  /// SHA-256 del token del link (128 bits); el token nunca se guarda.
+  tokenHash         String?           @unique @map("token_hash")
+  pdfKey            String?           @map("pdf_key")
+  motivoAnulacion   String?           @map("motivo_anulacion")
+  enviadoEn         DateTime?         @map("enviado_en") @db.Timestamptz(3)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cliente      Cliente               @relation(fields: [clienteId], references: [id])
+  anterior     Presupuesto?          @relation("versiones", fields: [versionAnteriorId], references: [id])
+  siguiente    Presupuesto?          @relation("versiones")
+  ambientes    AmbientePresupuesto[]
+  partidas     Partida[]
+  cuotas       CuotaPlan[]
+  clausulas    ClausulaPresupuesto[]
+  aperturas    Apertura[]
+  aceptaciones Aceptacion[]
+  solicitudes  SolicitudCambios[]
+
+  @@unique([numero, version])
+  @@index([clienteId])
+  @@index([estado, venceEn])
+  @@map("presupuestos")
+}
+
+model AmbientePresupuesto {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  presupuestoId String   @map("presupuesto_id") @db.Uuid
+  nombre        String
+  orden         Int
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto       @relation(fields: [presupuestoId], references: [id])
+  items       ItemPresupuesto[]
+
+  @@index([presupuestoId])
+  @@map("ambientes_presupuesto")
+}
+
+/// Copia de los valores del catálogo (un aumento no cambia presupuestos).
+model ItemPresupuesto {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  ambienteId       String   @map("ambiente_id") @db.Uuid
+  itemCatalogoId   String?  @map("item_catalogo_id") @db.Uuid
+  rubroId          String   @map("rubro_id") @db.Uuid
+  descripcion      String   @db.VarChar(300)
+  unidad           String
+  cantidad         Decimal  @db.Decimal(12, 3)
+  costoMo          Decimal  @map("costo_mo") @db.Decimal(14, 2)
+  precioMo         Decimal  @map("precio_mo") @db.Decimal(14, 2)
+  costoMat         Decimal  @map("costo_mat") @db.Decimal(14, 2)
+  precioMat        Decimal  @map("precio_mat") @db.Decimal(14, 2)
+  rendimiento      Decimal? @db.Decimal(12, 3)
+  matACargoCliente Boolean  @default(false) @map("mat_a_cargo_cliente")
+  orden            Int
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ambiente     AmbientePresupuesto @relation(fields: [ambienteId], references: [id], onDelete: Cascade)
+  itemCatalogo ItemCatalogo?       @relation(fields: [itemCatalogoId], references: [id], onDelete: Restrict)
+  rubro        Rubro               @relation(fields: [rubroId], references: [id])
+
+  @@index([ambienteId])
+  @@index([itemCatalogoId])
+  @@map("items_presupuesto")
+}
+
+/// Partida de un encargo (RF-7); se acepta por separado (RF-15, RF-19).
+model Partida {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  presupuestoId String        @map("presupuesto_id") @db.Uuid
+  numero        Int
+  titulo        String
+  vinietas      String[]
+  incluye       String[]
+  noIncluye     String[]      @map("no_incluye")
+  planoKey      String?       @map("plano_key")
+  costo         Decimal       @db.Decimal(14, 2)
+  precio        Decimal       @db.Decimal(14, 2)
+  estado        EstadoPartida @default(PENDIENTE)
+  venceEn       DateTime?     @map("vence_en") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@unique([presupuestoId, numero])
+  @@map("partidas")
+}
+
+/// Cuota del plan (RF-10). La 1 es la seña, con disparador AL_ACEPTAR.
+model CuotaPlan {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  presupuestoId   String          @map("presupuesto_id") @db.Uuid
+  numero          Int
+  monto           Decimal         @db.Decimal(14, 2)
+  porcentaje      Decimal?        @db.Decimal(7, 4)
+  disparadorTipo  DisparadorCuota @map("disparador_tipo")
+  disparadorValor Json?           @map("disparador_valor")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@unique([presupuestoId, numero])
+  @@map("cuotas_plan")
+}
+
+/// Cláusulas copiadas al presupuesto con las variables ya reemplazadas.
+model ClausulaPresupuesto {
+  presupuestoId String @map("presupuesto_id") @db.Uuid
+  orden         Int
+  titulo        String
+  textoFinal    String @map("texto_final")
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@id([presupuestoId, orden])
+  @@map("clausulas_presupuesto")
+}
+
+model Apertura {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  presupuestoId String   @map("presupuesto_id") @db.Uuid
+  ip            String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@index([presupuestoId])
+  @@map("aperturas")
+}
+
+/// Una sola aceptación por versión (plan §4.5). usuario_id nulo: aceptada
+/// sin sesión desde el link (D-024), se completa al vincular la cuenta.
+model Aceptacion {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  presupuestoId String   @map("presupuesto_id") @db.Uuid
+  version       Int
+  partidaIds    String[] @map("partida_ids") @db.Uuid
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  ip            String
+  userAgent     String   @map("user_agent")
+  terminosTexto String   @map("terminos_texto")
+  pdfKey        String?  @map("pdf_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@unique([presupuestoId, version])
+  @@map("aceptaciones")
+}
+
+model SolicitudCambios {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  presupuestoId String   @map("presupuesto_id") @db.Uuid
+  version       Int
+  comentario    String
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@index([presupuestoId])
+  @@map("solicitudes_cambios")
 }
