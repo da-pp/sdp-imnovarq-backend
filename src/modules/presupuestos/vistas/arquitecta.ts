@@ -1,4 +1,4 @@
-import { calcular, validarPlan } from '../dominio/calculadora.js';
+import { calcular, repartirPlan, validarPlan } from '../dominio/calculadora.js';
 import { montosDelPlan } from '../dominio/montos-plan.js';
 import {
   codigoDe,
@@ -38,6 +38,34 @@ export function cuotasDe(p: PresupuestoCompleto, total: string) {
   }));
 }
 
+/** Ids de las partidas aceptadas de un encargo. */
+const aceptadasDe = (p: PresupuestoCompleto) =>
+  p.partidas.filter((q) => q.estado === 'ACEPTADA').map((q) => q.id);
+
+/**
+ * Total sobre el que se calcula el plan: el aceptado en un encargo con
+ * partidas aceptadas (CA-10.4); si no, el total.
+ */
+export function totalDelPlan(p: PresupuestoCompleto) {
+  const aceptadas = aceptadasDe(p);
+  return calcular(
+    entradaCalculo(
+      p,
+      p.tipo === 'ENCARGO' && aceptadas.length ? aceptadas : undefined,
+    ),
+  ).total;
+}
+
+/** Reparto proporcional del plan a lo aceptado, mientras espera confirmación. */
+export function planPropuesto(p: PresupuestoCompleto) {
+  if (!p.planPendiente || !p.cuotas.length) return null;
+  const completo = calcular(entradaCalculo(p)).total;
+  return repartirPlan(cuotasDe(p, completo), totalDelPlan(p)).map((c) => ({
+    ...c,
+    porcentaje: null,
+  }));
+}
+
 /** Vista completa de la Arquitecta: costos, precios unitarios y margen (plan §4.4). */
 export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
   const t = calcular(entradaCalculo(p));
@@ -48,14 +76,15 @@ export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
     p.tipo === 'ENCARGO' && aceptadas.length
       ? calcular(entradaCalculo(p, aceptadas)).total
       : null;
-  const cuotas = cuotasDe(p, t.total);
+  const base = totalDelPlan(p);
+  const cuotas = p.planPendiente ? cuotasDe(p, t.total) : cuotasDe(p, base);
   const erroresPlan = validarPlan(
     cuotas.map((c) => ({
       numero: c.numero,
       monto: c.monto,
       disparadorTipo: c.disparadorTipo,
     })),
-    t.total,
+    p.planPendiente ? t.total : base,
   );
   let k = 0;
   return {
@@ -137,8 +166,7 @@ export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
     planValido: erroresPlan.length === 0,
     erroresPlan,
     planPendienteDeConfirmar: p.planPendiente,
-    planPropuesto:
-      p.planPendiente && totalAceptado ? cuotasDe(p, totalAceptado) : null,
+    planPropuesto: planPropuesto(p),
     link: x.link ?? null,
     aperturas: x.aperturas ?? null,
     versionAnteriorId: p.versionAnteriorId,

@@ -1,6 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import { PRESUPUESTOS_DE_CLIENTE } from '../../common/puertos.js';
 import { RelevamientosModule } from '../relevamientos/relevamientos.module.js';
+import { PlanController } from './plan/plan.controller.js';
+import { PlanService } from './plan/plan.service.js';
 import { ContenidoService } from './contenido.service.js';
 import { PresupuestosController } from './presupuestos.controller.js';
 import { PresupuestosService } from './presupuestos.service.js';
@@ -12,10 +14,11 @@ import { PresupuestosService } from './presupuestos.service.js';
 @Global()
 @Module({
   imports: [RelevamientosModule],
-  controllers: [PresupuestosController],
+  controllers: [PresupuestosController, PlanController],
   providers: [
     PresupuestosService,
     ContenidoService,
+    PlanService,
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
   exports: [PresupuestosService, PRESUPUESTOS_DE_CLIENTE],
