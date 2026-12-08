@@ -5,6 +5,7 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AlcanceClientes } from '../../clientes/alcance.js';
+import { VigenciaService } from '../jobs/vigencia.service.js';
 import { cargar, codigoDe, COMPLETO, entradaCalculo } from '../carga.js';
 import { calcular } from '../dominio/calculadora.js';
 import type { FiltroPresupuestos } from '../esquemas.js';
@@ -26,6 +27,7 @@ export class VistasService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly alcance: AlcanceClientes,
+    private readonly vigencia: VigenciaService,
     private readonly presupuestos: PresupuestosService,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
@@ -55,6 +57,8 @@ export class VistasService {
 
   async ver(id: string, u: UsuarioActual) {
     const a = await this.alcanceDe(u);
+    // El reloj manda: pasada la vigencia, leerlo lo vence (plan §6).
+    await this.vigencia.vencerSiCorresponde(id);
     if (a.vista === 'ARQUITECTA') return this.presupuestos.vista(id);
     const visible = await this.prisma.presupuesto.findFirst({
       where: { id, ...this.visibles(a) },

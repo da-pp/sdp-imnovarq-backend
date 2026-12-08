@@ -5,13 +5,23 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { actor, type UsuarioActual } from '../../auth/sesion-actual.js';
-import { cargar, COMPLETO } from '../carga.js';
+import { cargar, COMPLETO, type PresupuestoCompleto } from '../carga.js';
 import { copiarContenido } from '../copia.js';
 import { PresupuestosService } from '../presupuestos.service.js';
 import { resumenArquitecta } from '../vistas/arquitecta.js';
 import { compararVersiones } from './comparar.js';
 
 type Tx = Prisma.TransactionClient;
+
+/** Una versión se reemplaza una sola vez (version_anterior_id único, plan §4.5). */
+export function yaTieneNueva(e: unknown): never {
+  if ((e as { code?: string }).code === 'P2002')
+    throw new ErrorNegocio(
+      'TRANSICION_INVALIDA',
+      'Esta versión ya tiene una nueva',
+    );
+  throw e;
+}
 
 /** Estados desde los que se genera una versión nueva (CA-12.3, CA-16.3). */
 export const REEMPLAZABLES = [
@@ -58,25 +68,7 @@ export class VersionesService {
     return this.prisma
       .$transaction(async (tx) => {
         const o = await this.tomarReemplazable(tx, id);
-        const nueva = await tx.presupuesto.create({
-          data: {
-            numero: o.numero,
-            version: o.version + 1,
-            versionAnteriorId: o.id,
-            clienteId: o.clienteId,
-            obraId: o.obraId,
-            relevamientoId: o.relevamientoId,
-            tipo: o.tipo,
-            moneda: o.moneda,
-            objeto: o.objeto,
-            direccion: o.direccion,
-            vigenciaDias: o.vigenciaDias,
-            pctImprevistos: o.pctImprevistos,
-            discriminaIva: o.discriminaIva,
-            variables: o.variables as Prisma.InputJsonValue,
-          },
-        });
-        await copiarContenido(tx, o, nueva.id);
+        const nueva = await this.crearVersion(tx, o);
         await this.auditoria.registrar(
           {
             accion: 'PRESUPUESTO_VERSION_NUEVA',
@@ -89,14 +81,38 @@ export class VersionesService {
         );
         return this.presupuestos.vista(nueva.id, tx);
       })
-      .catch((e: unknown) => {
-        if ((e as { code?: string }).code === 'P2002')
-          throw new ErrorNegocio(
-            'TRANSICION_INVALIDA',
-            'Esta versión ya tiene una nueva',
-          );
-        throw e;
-      });
+      .catch(yaTieneNueva);
+  }
+
+  /**
+   * Versión siguiente en Borrador con el contenido de `o` (las partidas
+   * indicadas, si se pasan). El llamador audita.
+   */
+  async crearVersion(
+    tx: Tx,
+    o: PresupuestoCompleto,
+    c: { partidas?: string[] } = {},
+  ) {
+    const nueva = await tx.presupuesto.create({
+      data: {
+        numero: o.numero,
+        version: o.version + 1,
+        versionAnteriorId: o.id,
+        clienteId: o.clienteId,
+        obraId: o.obraId,
+        relevamientoId: o.relevamientoId,
+        tipo: o.tipo,
+        moneda: o.moneda,
+        objeto: o.objeto,
+        direccion: o.direccion,
+        vigenciaDias: o.vigenciaDias,
+        pctImprevistos: o.pctImprevistos,
+        discriminaIva: o.discriminaIva,
+        variables: o.variables as Prisma.InputJsonValue,
+      },
+    });
+    await copiarContenido(tx, o, nueva.id, c);
+    return nueva;
   }
 
   private async tomarReemplazable(tx: Tx, id: string) {

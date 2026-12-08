@@ -17,6 +17,8 @@ import {
   PRESUPUESTOS_DE_CLIENTE,
 } from '../../common/puertos.js';
 import { PresupuestoAceptadoReal } from './aceptado.port.js';
+import { VigenciaController } from './jobs/vigencia.controller.js';
+import { VigenciaService } from './jobs/vigencia.service.js';
 import { RelevamientosModule } from '../relevamientos/relevamientos.module.js';
 import { PlanController } from './plan/plan.controller.js';
 import { PlanService } from './plan/plan.service.js';
@@ -48,6 +50,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     EnvioController,
     ClausulasPresupuestoController,
     VersionesController,
+    VigenciaController,
   ],
   providers: [
     PresupuestosService,
@@ -62,6 +65,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     TrabajosPresupuesto,
     ProgramadorPdf,
     ProgramadorConstancia,
+    VigenciaService,
     { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestoAceptadoReal },
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
@@ -70,6 +74,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     EnvioService,
     DocumentoService,
     Enlaces,
+    VigenciaService,
     PRESUPUESTOS_DE_CLIENTE,
     PRESUPUESTO_ACEPTADO,
   ],

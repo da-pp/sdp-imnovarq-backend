@@ -19,6 +19,7 @@ import {
 import { DocumentoService } from '../../presupuestos/envio/documento.service.js';
 import { Enlaces, hashDeToken } from '../../presupuestos/envio/enlace.js';
 import { EVENTOS_PRESUPUESTO } from '../../presupuestos/eventos.js';
+import { VigenciaService } from '../../presupuestos/jobs/vigencia.service.js';
 import { vistaCliente } from '../../presupuestos/vistas/cliente.js';
 
 type Tx = Prisma.TransactionClient;
@@ -26,23 +27,17 @@ type Tx = Prisma.TransactionClient;
 /** Estados en los que el cliente todavía puede responder. */
 export const ABIERTOS = ['ENVIADO', 'VISTO'];
 
-/**
- * Antes de leer o de actuar por el link, otros módulos pueden poner el
- * presupuesto al día (el vencimiento por reloj, T029).
- */
-export type AlLeer = (presupuestoId: string) => Promise<void>;
-
 /** El link público del presupuesto (RF-13, RF-14, RF-16). */
 @Injectable()
 export class PublicoService {
   private readonly logger = new Logger(PublicoService.name);
-  readonly alLeer: AlLeer[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: Outbox<Tx>,
     private readonly enlaces: Enlaces,
     private readonly documentos: DocumentoService,
+    private readonly vigencia: VigenciaService,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
@@ -56,7 +51,8 @@ export class PublicoService {
       select: { id: true },
     });
     if (!p) throw new ErrorNegocio('NO_ENCONTRADO');
-    for (const paso of this.alLeer) await paso(p.id);
+    // El reloj manda: pasada la vigencia, abrir o actuar por el link lo vence.
+    await this.vigencia.vencerSiCorresponde(p.id);
     return cargar(this.prisma, p.id);
   }
 

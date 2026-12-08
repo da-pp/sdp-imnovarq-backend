@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { actor, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { codigoDe, tomarBorrador } from '../../presupuestos/carga.js';
+import { preciosActuales } from '../../presupuestos/precios.js';
 import {
   dec,
   dividir,
@@ -136,25 +137,7 @@ export class AumentosService {
     await this.prisma.$transaction(async (tx) => {
       for (const id of ids) {
         await tomarBorrador(tx, id);
-        const items = await tx.itemPresupuesto.findMany({
-          where: {
-            ambiente: { presupuestoId: id },
-            itemCatalogoId: { not: null },
-          },
-          include: { itemCatalogo: true },
-        });
-        for (const i of items) {
-          const c = i.itemCatalogo!;
-          await tx.itemPresupuesto.update({
-            where: { id: i.id },
-            data: {
-              costoMo: c.costoMo,
-              precioMo: c.precioMo,
-              costoMat: i.matACargoCliente ? 0 : c.costoMat,
-              precioMat: i.matACargoCliente ? 0 : c.precioMat,
-            },
-          });
-        }
+        await preciosActuales(tx, id);
         await this.auditoria.registrar(
           {
             accion: 'PRESUPUESTO_PRECIOS_ACTUALIZADOS',
