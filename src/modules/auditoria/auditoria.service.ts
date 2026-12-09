@@ -67,7 +67,8 @@ export type AccionAuditoria =
   // Spec 004
   | 'PAGO_VALIDADO'
   | 'COMPROBANTE_RECHAZADO'
-  | 'PAGO_MANUAL';
+  | 'PAGO_MANUAL'
+  | 'RECIBO_ANULADO';
 
 export type Registro = {
   accion: AccionAuditoria;

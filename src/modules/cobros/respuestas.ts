@@ -135,3 +135,10 @@ export const comprobantesParaRevisar = esquema(
   'ComprobantesParaRevisar',
   z.array(comprobanteParaRevisar),
 );
+
+export const recibos = esquema('Recibos', z.array(recibo));
+
+export const reciboAnulado = esquema(
+  'ReciboAnulado',
+  z.strictObject({ anulado: recibo, nuevo: recibo }),
+);

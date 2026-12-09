@@ -72,6 +72,21 @@ export class ArchivosService {
       });
       if (c) return c.presupuesto.clienteId;
     }
+    if (uuid && entidad === 'recibo') {
+      const r = await this.prisma.recibo.findUnique({
+        where: { id: entidadId },
+        select: {
+          pago: {
+            select: {
+              cuota: {
+                select: { presupuesto: { select: { clienteId: true } } },
+              },
+            },
+          },
+        },
+      });
+      if (r) return r.pago.cuota.presupuesto.clienteId;
+    }
     throw new ErrorNegocio('NO_ENCONTRADO');
   }
 

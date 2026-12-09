@@ -1,4 +1,9 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { PdfModule } from '../../workers/pdf/pdf.module.js';
+import { COLA_COBROS } from './eventos.js';
+import { RecibosController } from './recibos/recibos.controller.js';
+import { RecibosService, TrabajosCobros } from './recibos/recibos.service.js';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { AccesoCobros } from './acceso.js';
 import {
@@ -24,11 +29,16 @@ import {
  * avance certificado (007) llegan por puertos con implementación nula.
  */
 @Module({
-  imports: [ArchivosModule],
+  imports: [
+    ArchivosModule,
+    PdfModule,
+    BullModule.registerQueue({ name: COLA_COBROS }),
+  ],
   controllers: [
     ComprobantesController,
     RevisionComprobantesController,
     PagosController,
+    RecibosController,
   ],
   providers: [
     CuotasService,
@@ -36,6 +46,8 @@ import {
     ComprobantesService,
     RegistroPagos,
     PagosService,
+    RecibosService,
+    TrabajosCobros,
     Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },
