@@ -184,3 +184,19 @@ export const historialPlan = esquema(
     }),
   ),
 );
+
+export const morosos = esquema(
+  'Morosos',
+  z.array(
+    z.strictObject({
+      cuota,
+      diasDeAtraso: z.number().int(),
+      presupuesto: z.strictObject({
+        id: z.uuid(),
+        codigo: z.string(),
+        objeto: z.string(),
+      }),
+      cliente: z.strictObject({ id: z.uuid(), nombre: z.string() }),
+    }),
+  ),
+);

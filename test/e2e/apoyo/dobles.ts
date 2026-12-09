@@ -39,7 +39,9 @@ export type TipoMensaje =
   | 'COMPROBANTE_SUBIDO' // a Administración: datos.comprobanteId
   | 'COMPROBANTE_RECHAZADO' // a quien lo subió: datos.comprobanteId, motivo
   | 'PAGO_VALIDADO' // al cliente y a la Arquitecta: datos.cuotaId
-  | 'PLAN_MODIFICADO'; // al cliente y a Administración: datos.presupuestoId, version, detalle
+  | 'PLAN_MODIFICADO' // al cliente y a Administración: datos.presupuestoId, version, detalle
+  | 'CUOTA_RECORDATORIO' // al cliente: datos.cuotaId, cuando (PREVIO, DIA o MANUAL)
+  | 'CUOTA_VENCIDA'; // a Administración: datos.cuotaId
 
 export type Mensaje = {
   tipo: TipoMensaje;

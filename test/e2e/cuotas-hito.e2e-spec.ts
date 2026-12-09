@@ -69,10 +69,14 @@ describe('Cuotas por hito y por fecha (RF-6)', () => {
   });
 
   it('por fecha: se habilita 3 días antes del vencimiento, no antes (N-004)', async () => {
-    const { cuotas, usuario } = await conSenaPagada();
-    await disparadores.barrer(new Date('2040-05-06T15:00:00Z'));
+    const { p, cuotas, usuario } = await conSenaPagada();
+    await disparadores.barrer(new Date('2040-05-06T15:00:00Z'), {
+      presupuestoIds: [p.id],
+    });
     expect(await estado(cuotas[1].id)).toBe('PROGRAMADA');
-    await disparadores.barrer(new Date('2040-05-07T15:00:00Z'));
+    await disparadores.barrer(new Date('2040-05-07T15:00:00Z'), {
+      presupuestoIds: [p.id],
+    });
     expect(await estado(cuotas[1].id)).toBe('HABILITADA');
     // CA-6.3: aviso al cliente.
     await esperarA(async () =>
@@ -88,8 +92,10 @@ describe('Cuotas por hito y por fecha (RF-6)', () => {
   });
 
   it('sin la seña pagada no se habilita ninguna otra (N-007)', async () => {
-    const { cuotas } = await api.aceptada(PLAN);
-    await disparadores.barrer(new Date('2040-05-09T15:00:00Z'));
+    const { p, cuotas } = await api.aceptada(PLAN);
+    await disparadores.barrer(new Date('2040-05-09T15:00:00Z'), {
+      presupuestoIds: [p.id],
+    });
     expect(await estado(cuotas[1].id)).toBe('PROGRAMADA');
     esProblema(
       await api.como(adm).post(`/cuotas/${cuotas[3].id}/hito-cumplido`),
@@ -142,7 +148,9 @@ describe('Cuotas por hito y por fecha (RF-6)', () => {
   it('hito del cronograma: se habilita cuando HitosPort lo da por aprobado (CA-6.1)', async () => {
     const { p, cuotas } = await conSenaPagada();
     const hitos = ctx.app.get<HitosPort>(HITOS);
-    await disparadores.barrer(new Date('2030-01-01T15:00:00Z'));
+    await disparadores.barrer(new Date('2030-01-01T15:00:00Z'), {
+      presupuestoIds: [p.id],
+    });
     expect(await estado(cuotas[2].id)).toBe('PROGRAMADA');
     const espia = vi
       .spyOn(hitos, 'aprobado')
@@ -151,7 +159,9 @@ describe('Cuotas por hito y por fecha (RF-6)', () => {
           presupuestoId === p.id && hito === 'Fin de instalaciones',
       );
     try {
-      await disparadores.barrer(new Date('2030-01-01T15:00:00Z'));
+      await disparadores.barrer(new Date('2030-01-01T15:00:00Z'), {
+        presupuestoIds: [p.id],
+      });
     } finally {
       espia.mockRestore();
     }

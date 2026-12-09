@@ -279,5 +279,33 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         { texto: 'Ver el plan', url: `${webUrl}/mi-obra/pagos` },
       );
     }
+    case 'CUOTA_RECORDATORIO': {
+      const vence = txt(d.venceEn) ? fechaDia(d.venceEn) : '';
+      const cuando =
+        d.estado === 'VENCIDA'
+          ? `venció el ${vence}`
+          : d.cuando === 'DIA'
+            ? 'vence hoy'
+            : vence
+              ? `vence el ${vence}`
+              : 'está pendiente de pago';
+      return email(
+        `Recordatorio: cuota ${txt(d.numero)} de «${txt(d.objeto)}»`,
+        [
+          `Hola ${txt(d.nombre)}, la cuota ${txt(d.numero)} (${txt(d.concepto)}) por ${monto(d.monto, d.moneda)} ${cuando}.`,
+          'Desde tu portal ves los datos para transferir y subís el comprobante. Si ya pagaste, no hace falta que hagas nada más.',
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    }
+    case 'CUOTA_VENCIDA':
+      return email(
+        `Cuota vencida: ${txt(d.cliente)}`,
+        [
+          `La cuota ${txt(d.numero)} de «${txt(d.objeto)}» (${txt(d.cliente)}) por ${monto(d.monto, d.moneda)} venció el ${fechaDia(d.venceEn)} sin pago.`,
+          'Figura en la lista de morosos, desde donde podés mandarle un recordatorio.',
+        ],
+        { texto: 'Ver morosos', url: `${webUrl}/cobros/morosos` },
+      );
   }
 }

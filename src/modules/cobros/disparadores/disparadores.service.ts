@@ -25,6 +25,12 @@ const conSenaPagada = {
   },
 };
 
+/** Para acotar el barrido (los e2e en paralelo comparten la base). */
+export type Ambito = { presupuestoIds?: string[] };
+
+export const enAmbito = (a?: Ambito) =>
+  a?.presupuestoIds ? { presupuestoId: { in: a.presupuestoIds } } : {};
+
 const hitoDe = (c: Pick<Cuota, 'disparadorValor'>) =>
   (c.disparadorValor as { hito?: string } | null)?.hito ?? '';
 
@@ -49,6 +55,7 @@ export class Disparadores {
   private async habilitar(
     cuotaId: string,
     auditar?: (tx: Tx) => Promise<void>,
+    ahora: Date = this.reloj.ahora(),
   ): Promise<Cuota> {
     const cuota = await this.prisma.$transaction(async (tx) => {
       const [fila] = await tx.$queryRaw<{ estado: EstadoCuota }[]>`
@@ -59,7 +66,7 @@ export class Disparadores {
         where: { id: cuotaId },
         data: {
           estado,
-          habilitadaEn: this.reloj.ahora(),
+          habilitadaEn: ahora,
           version: { increment: 1 },
         },
       });
@@ -76,9 +83,12 @@ export class Disparadores {
   }
 
   /** Habilita sin cortar el barrido si otro proceso la movió primero. */
-  private async habilitarEnBarrido(cuotaId: string): Promise<boolean> {
+  private async habilitarEnBarrido(
+    cuotaId: string,
+    ahora?: Date,
+  ): Promise<boolean> {
     try {
-      await this.habilitar(cuotaId);
+      await this.habilitar(cuotaId, undefined, ahora);
       return true;
     } catch (e) {
       if (e instanceof ErrorNegocio) return false;
@@ -90,7 +100,7 @@ export class Disparadores {
    * Barrido diario (lo llama el job de T023): habilita las cuotas con fecha
    * dentro del anticipo y las de hitos del cronograma ya aprobados.
    */
-  async barrer(ahora: Date): Promise<{ habilitadas: number }> {
+  async barrer(ahora: Date, ambito?: Ambito): Promise<{ habilitadas: number }> {
     const limite = masDias(hoyEnArgentina(ahora), DIAS_DE_ANTICIPO);
     let habilitadas = 0;
     const porFecha = await this.prisma.cuota.findMany({
@@ -99,24 +109,26 @@ export class Disparadores {
         disparadorTipo: { in: ['FECHA', 'RELATIVO'] },
         fechaPrevista: { lte: limite },
         ...conSenaPagada,
+        ...enAmbito(ambito),
       },
       select: { id: true },
     });
     for (const c of porFecha)
-      if (await this.habilitarEnBarrido(c.id)) habilitadas++;
+      if (await this.habilitarEnBarrido(c.id, ahora)) habilitadas++;
 
     const porHito = await this.prisma.cuota.findMany({
       where: {
         estado: 'PROGRAMADA',
         disparadorTipo: 'HITO_CRONOGRAMA',
         ...conSenaPagada,
+        ...enAmbito(ambito),
       },
       select: { id: true, presupuestoId: true, disparadorValor: true },
     });
     for (const c of porHito)
       if (
         (await this.hitos.aprobado(c.presupuestoId, hitoDe(c))) &&
-        (await this.habilitarEnBarrido(c.id))
+        (await this.habilitarEnBarrido(c.id, ahora))
       )
         habilitadas++;
     if (habilitadas) this.log.log(`Cuotas habilitadas: ${habilitadas}`);
