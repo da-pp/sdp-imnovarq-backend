@@ -35,7 +35,9 @@ export type TipoMensaje =
   | 'PRESUPUESTO_ACEPTADO'
   | 'PRESUPUESTO_CAMBIOS_SOLICITADOS'
   | 'PRESUPUESTO_PEDIDO_ACTUALIZACION'
-  | 'PRESUPUESTO_VENCIDO';
+  | 'PRESUPUESTO_VENCIDO'
+  // Spec 004
+  | 'CUOTA_HABILITADA';
 
 export type Mensaje = {
   tipo: TipoMensaje;

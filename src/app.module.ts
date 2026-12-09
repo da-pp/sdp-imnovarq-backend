@@ -22,6 +22,7 @@ import { CatalogoModule } from './modules/catalogo/catalogo.module.js';
 import { PresupuestosModule } from './modules/presupuestos/presupuestos.module.js';
 import { PublicoPresupuestosModule } from './modules/publico/presupuestos/publico.module.js';
 import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
+import { CobrosModule } from './modules/cobros/cobros.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
     CatalogoModule,
     PresupuestosModule,
     PublicoPresupuestosModule,
+    CobrosModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

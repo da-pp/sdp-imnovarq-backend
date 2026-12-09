@@ -37,6 +37,21 @@ function email(
   return { asunto, html, texto };
 }
 
+/** "2031-03-01" → "01/03/2031" (fechas sin hora, como los vencimientos). */
+const fechaDia = (v: unknown) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(txt(v));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
+/** "1250000.50" en ARS → "$ 1.250.000,50"; en USD, "US$". */
+const monto = (v: unknown, moneda: unknown) => {
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(txt(v));
+  if (!m) return txt(v);
+  const entero = m[1].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const signo = moneda === 'USD' ? 'US$' : '$';
+  return `${signo} ${entero},${(m[2] ?? '').padEnd(2, '0')}`;
+};
+
 /** Fecha y hora del estudio (Argentina), por ejemplo 07/12/2026 12:30. */
 const fechaHora = (v: unknown) => {
   const d = new Date(txt(v));
@@ -211,5 +226,16 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         },
       );
     }
+    // Spec 004: al cliente.
+    case 'CUOTA_HABILITADA':
+      return email(
+        `Cuota ${txt(d.numero)} habilitada para pagar`,
+        [
+          `Hola ${txt(d.nombre)}, la cuota ${txt(d.numero)} (${txt(d.concepto)}) de «${txt(d.objeto)}» ya se puede pagar: ${monto(d.monto, d.moneda)}.`,
+          ...(txt(d.venceEn) ? [`Vence el ${fechaDia(d.venceEn)}.`] : []),
+          'Desde tu portal ves los datos para transferir y subís el comprobante.',
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
   }
 }
