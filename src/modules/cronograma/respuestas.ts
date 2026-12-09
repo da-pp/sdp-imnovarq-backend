@@ -118,3 +118,9 @@ export const lineasBase = esquema(
     }),
   ),
 );
+
+export const feriado = esquema(
+  'Feriado',
+  z.strictObject({ fecha: dia, descripcion: z.string() }),
+);
+export const feriados = esquema('Feriados', z.array(feriado));

@@ -50,6 +50,12 @@ export const fichaTecnica = esquema(
     acopio: z.string().nullable(),
     gremios: z.array(z.string()),
     permisos: z.array(permiso),
+    franjasRuido: z
+      .array(franja)
+      .nullable()
+      .describe(
+        'Franjas con ruido permitido (006): null = sin restricción, [] = nunca',
+      ),
     mesesGarantia: z.number().int(),
     fotos: z
       .array(archivoDeFicha)

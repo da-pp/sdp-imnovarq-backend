@@ -4,11 +4,14 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { COLA_CRONOGRAMA } from './eventos.js';
 import { ParametrosCronograma } from './parametros.js';
 import { CambiosCronograma } from './cambios/cambios.service.js';
+import { RecalculosExternos } from './cambios/recalculos.js';
 import { LectorCronograma } from './cambios/estado.js';
 import { CronogramaController } from './cronograma.controller.js';
 import { CronogramaService } from './cronograma.service.js';
 import { VistaGantt } from './vistas/gantt.js';
 import { GeneracionCronograma } from './generacion/generacion.service.js';
+import { FeriadosController } from './feriados/feriados.controller.js';
+import { FeriadosService } from './feriados/feriados.service.js';
 import { LineaBaseController } from './linea-base/linea-base.controller.js';
 import { LineaBaseService } from './linea-base/linea-base.service.js';
 import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
@@ -16,7 +19,7 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
 /** Spec 006: cronograma, Gantt, líneas base, hitos, feriados y alertas. */
 @Module({
   imports: [ObrasModule, BullModule.registerQueue({ name: COLA_CRONOGRAMA })],
-  controllers: [CronogramaController, LineaBaseController],
+  controllers: [CronogramaController, LineaBaseController, FeriadosController],
   providers: [
     ParametrosCronograma,
     LectorCronograma,
@@ -25,6 +28,8 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
     CronogramaService,
     GeneracionCronograma,
     LineaBaseService,
+    FeriadosService,
+    RecalculosExternos,
     ...PUERTOS_CRONOGRAMA,
   ],
   exports: [CambiosCronograma],

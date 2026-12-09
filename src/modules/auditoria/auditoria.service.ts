@@ -76,6 +76,11 @@ export type AccionAuditoria =
   // Spec 005 (N-017)
   | 'CUOTAS_ANULADAS'
   | 'DEVOLUCION_REGISTRADA'
+  // Spec 006
+  | 'FERIADO_CREADO'
+  | 'FERIADO_EDITADO'
+  | 'FERIADO_ELIMINADO'
+  | 'HITO_APROBADO'
   // N-009
   | 'EVENTO_DESCARTADO';
 

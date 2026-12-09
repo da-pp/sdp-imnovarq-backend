@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import {
   type Archivo,
@@ -10,6 +11,7 @@ import { ArchivosService } from '../../archivos/archivos.service.js';
 import { tipoReal } from '../../archivos/tipos.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoObras, esCliente } from '../acceso.js';
+import { EVENTOS_OBRAS } from '../eventos.js';
 import type { EdicionFicha } from './esquemas.js';
 
 export const TAMANO_MAXIMO_ADJUNTO = 10 * 1024 * 1024;
@@ -42,6 +44,7 @@ function valorDe(
   if (campo === 'superficieTotal' || campo === 'superficieIntervenir')
     return dec(f[campo]);
   if (campo === 'horariosPermitidos') return f.horariosPermitidos ?? [];
+  if (campo === 'franjasRuido') return f.franjasRuido ?? null;
   if (campo === 'reglamento') return f.reglamento ?? {};
   if (campo === 'permisos') return f.permisos ?? [];
   return (f[campo] ?? null) as Prisma.JsonValue;
@@ -77,6 +80,7 @@ export class FichaService {
     private readonly prisma: PrismaService,
     private readonly acceso: AccesoObras,
     private readonly archivos: ArchivosService,
+    private readonly outbox: Outbox<Prisma.TransactionClient>,
   ) {}
 
   private async obraConFicha(u: UsuarioActual, obraId: string) {
@@ -111,6 +115,7 @@ export class FichaService {
       acopio: ficha.acopio,
       gremios: ficha.gremios,
       permisos: ficha.permisos ?? [],
+      franjasRuido: ficha.franjasRuido ?? null,
       mesesGarantia: obra.mesesGarantia,
       fotos: fotos.map(vistaArchivo),
       adjuntos: adjuntos.map(vistaArchivo),
@@ -183,7 +188,7 @@ export class FichaService {
         } as Prisma.HistorialFichaCreateManyInput);
       }
       if (!cambios.length) return;
-      const { mesesGarantia, servicios, ...resto } = datos;
+      const { mesesGarantia, servicios, franjasRuido, ...resto } = datos;
       if (mesesGarantia !== undefined)
         await tx.obra.update({
           where: { id: obraId },
@@ -196,10 +201,25 @@ export class FichaService {
           ...(servicios !== undefined
             ? { servicios: servicios ?? Prisma.DbNull }
             : {}),
+          ...(franjasRuido !== undefined
+            ? { franjasRuido: franjasRuido ?? Prisma.DbNull }
+            : {}),
         },
       });
       await tx.historialFicha.createMany({ data: cambios });
+      // 006 (CA-1.7, CA-2.3): los horarios mueven los turnos del cronograma.
+      if (
+        cambios.some(
+          (c) => c.campo === 'horariosPermitidos' || c.campo === 'franjasRuido',
+        )
+      )
+        await this.outbox.add(tx, {
+          topic: EVENTOS_OBRAS.fichaHorariosCambiados,
+          key: `ficha-${obraId}`,
+          payload: { obraId },
+        });
     });
+    this.outbox.notify();
     return this.ver(u, obraId);
   }
 
