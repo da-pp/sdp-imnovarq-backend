@@ -4,7 +4,7 @@ import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
-import { AccesoObras } from '../acceso.js';
+import { AccesoObras, esCliente } from '../acceso.js';
 import { AvisosObra } from '../avisos.js';
 import { CambiosDeEstado } from '../cambios.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../eventos.js';
@@ -83,6 +83,30 @@ export class EstadoObras {
     this.outbox.notify();
     await this.avisos.avisar('OBRA_REANUDADA', obra);
     return this.vista(obraId);
+  }
+
+  /**
+   * CA-6.1 y Constitución IV: los cambios de estado, del más nuevo al más
+   * viejo. El cliente y sus contactos ven el motivo solo si es visible, y no
+   * ven quién lo hizo.
+   */
+  async historial(u: UsuarioActual, obraId: string) {
+    await this.acceso.obra(u, obraId);
+    const cambios = await this.prisma.cambioEstadoObra.findMany({
+      where: { obraId },
+      orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+    });
+    const cliente = esCliente(u);
+    return cambios.map((c) => ({
+      id: c.id,
+      de: c.de,
+      a: c.a,
+      fecha: c.fecha.toISOString(),
+      motivo: cliente && !c.visibleCliente ? null : c.motivo,
+      ...(cliente
+        ? {}
+        : { visibleCliente: c.visibleCliente, usuarioId: c.usuarioId }),
+    }));
   }
 
   private async vista(obraId: string) {

@@ -283,3 +283,25 @@ export const dashboard = esquema(
     ),
   }),
 );
+
+export const cambiosEstado = esquema(
+  'CambiosEstadoObra',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      de: estadoObra.nullable().describe('null: el alta de la obra'),
+      a: estadoObra,
+      fecha: fecha(),
+      motivo: z
+        .string()
+        .nullable()
+        .describe('Al cliente, solo si la Arquitecta lo marcó visible'),
+      visibleCliente: z.boolean().optional().describe('No lo ve el cliente'),
+      usuarioId: z
+        .uuid()
+        .nullable()
+        .optional()
+        .describe('null: el sistema. No lo ve el cliente'),
+    }),
+  ),
+);

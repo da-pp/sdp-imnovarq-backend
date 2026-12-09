@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Devuelve, Errores } from '../../../common/openapi/documentar.js';
 import { IdPipe } from '../../../common/validacion/id.js';
@@ -14,6 +14,18 @@ const id = new IdPipe();
 @Controller('obras')
 export class EstadoController {
   constructor(private readonly estado: EstadoObras) {}
+
+  @Get(':id/cambios-estado')
+  @Requiere('obra-ficha-tecnica', 'LEER')
+  @Devuelve(respuestas.cambiosEstado)
+  @Errores('NO_ENCONTRADO')
+  @ApiOperation({
+    summary:
+      'Historial de estados, del más nuevo al más viejo; el cliente ve el motivo solo si es visible (CA-6.1)',
+  })
+  historial(@Param('id', id) obraId: string, @Actual() u: UsuarioActual) {
+    return this.estado.historial(u, obraId);
+  }
 
   @Post(':id/suspender')
   @HttpCode(200)

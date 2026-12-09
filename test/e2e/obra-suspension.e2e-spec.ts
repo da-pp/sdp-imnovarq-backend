@@ -5,7 +5,7 @@ import { type Contexto, crearAppDePrueba } from './apoyo/app-de-prueba.js';
 import { crearUsuario } from './apoyo/datos.js';
 import { apiObras } from './apoyo/obras.js';
 import { eventosOutbox } from './apoyo/presupuestos.js';
-import { type Sesion, sesionComo } from './apoyo/sesion.js';
+import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 
 const API = '/api/v1';
 
@@ -164,5 +164,58 @@ describe('Suspender y reanudar (RF-6)', () => {
       visibleCliente: false,
     });
     expect(r.status).toBe(403);
+  });
+  it('historial de estados: el cliente ve solo los motivos visibles (CA-6.1, T029)', async () => {
+    const { obra, cliente, dis } = await enCurso();
+    await accion(arq, obra.id, 'suspender', {
+      version: await version(obra.id),
+      motivo: 'Lluvia',
+      visibleCliente: true,
+    });
+    await accion(arq, obra.id, 'reanudar', {
+      version: await version(obra.id),
+      motivo: 'Paró',
+    });
+    await accion(arq, obra.id, 'suspender', {
+      version: await version(obra.id),
+      motivo: 'Lío con el electricista',
+      visibleCliente: false,
+    });
+    const ruta = `${API}/obras/${obra.id}/cambios-estado`;
+
+    const a = await ctx.http().get(ruta).set(arq.auth);
+    expect(a.status, JSON.stringify(a.body)).toBe(200);
+    expect(
+      a.body
+        .slice(0, 3)
+        .map((c: { a: string; motivo: string | null }) => [c.a, c.motivo]),
+    ).toEqual([
+      ['SUSPENDIDA', 'Lío con el electricista'],
+      ['EN_CURSO', 'Paró'],
+      ['SUSPENDIDA', 'Lluvia'],
+    ]);
+    expect(a.body[0]).toMatchObject({
+      visibleCliente: false,
+      usuarioId: arq.usuarioId,
+    });
+
+    const c = await ctx.http().get(ruta).set(cliente.auth);
+    expect(c.status).toBe(200);
+    expect(
+      c.body
+        .slice(0, 3)
+        .map((x: { a: string; motivo: string | null }) => [x.a, x.motivo]),
+    ).toEqual([
+      ['SUSPENDIDA', null],
+      ['EN_CURSO', null],
+      ['SUSPENDIDA', 'Lluvia'],
+    ]);
+    expect(c.body[0].usuarioId).toBeUndefined();
+    expect(c.body[0].visibleCliente).toBeUndefined();
+
+    const sd = await iniciarSesion(ctx, dis.email);
+    expect((await ctx.http().get(ruta).set(sd.auth)).body[0].motivo).toBe(
+      'Lío con el electricista',
+    );
   });
 });
