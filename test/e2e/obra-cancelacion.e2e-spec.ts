@@ -128,6 +128,64 @@ describe('Cancelar la obra (RF-7)', () => {
     expect((await confirmar(adm, obra.id, 'USD')).status).toBe(404);
   });
 
+  it('con cobros en dólares, propone un saldo por moneda (CA-7.2, T034)', async () => {
+    const { obra, presupuesto } = await api.obraCreada();
+    const cuota = await ctx.prisma.cuota.create({
+      data: {
+        presupuestoId: presupuesto.id,
+        numero: 90,
+        concepto: 'Equipamiento importado',
+        monto: '2500.00',
+        moneda: 'USD',
+        disparadorTipo: 'AL_ACEPTAR',
+        estado: 'PAGADA',
+        pagadaEn: new Date(),
+      },
+    });
+    await ctx.prisma.pago.create({
+      data: {
+        cuotaId: cuota.id,
+        monto: '2500.00',
+        moneda: 'USD',
+        medio: 'TRANSFERENCIA',
+        fechaAcreditacion: new Date(),
+        comprobanteIds: [],
+        registradoPorId: adm.usuarioId,
+      },
+    });
+    const montos = vi
+      .spyOn(ctx.app.get<ComprometidoPort>(COMPROMETIDO), 'montos')
+      .mockImplementation(async (_obraId, moneda) =>
+        moneda === 'USD'
+          ? { ejecutado: '3000.00', comprometido: '0', gastos: '0' }
+          : { ejecutado: '0', comprometido: '0', gastos: '0' },
+      );
+    try {
+      const r = await cancelar(arq, obra.id, {
+        version: await version(obra.id),
+        motivo: 'x',
+      });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    } finally {
+      montos.mockRestore();
+    }
+    const l = await liquidacion(adm, obra.id);
+    expect(l.body.map((x: { moneda: string }) => x.moneda)).toEqual([
+      'ARS',
+      'USD',
+    ]);
+    expect(l.body[1]).toMatchObject({
+      cobrado: '2500.00',
+      ejecutado: '3000.00',
+      saldo: '-500.00',
+      sentido: 'COBRAR',
+    });
+    expect(l.body[0].sentido).toBe('DEVOLVER');
+    const c = await confirmar(adm, obra.id, 'USD');
+    expect(c.body.estado).toBe('CONFIRMADA');
+    expect((await liquidacion(adm, obra.id)).body[0].estado).toBe('PROPUESTA');
+  });
+
   it('cancela pendiente de inicio y suspendida; no una finalizada (CA-7.1)', async () => {
     const a = await api.obraCreada();
     expect(

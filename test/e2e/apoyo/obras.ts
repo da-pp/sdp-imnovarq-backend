@@ -14,7 +14,10 @@ export function apiObras(ctx: Contexto, arq: Sesion, adm: Sesion) {
    * Cliente con cuenta, relevamiento con una cocina, presupuesto aceptado y
    * seña pagada: la obra queda en Pendiente de inicio.
    */
-  async function obraCreada(relevamiento: Record<string, unknown> = {}) {
+  async function obraCreada(
+    relevamiento: Record<string, unknown> = {},
+    opciones: { variables?: Record<string, unknown> } = {},
+  ) {
     const { usuario, ficha } = await crearClienteConCuenta(ctx);
     const cliente = await iniciarSesion(ctx, usuario.email);
     const r = await ctx.prisma.relevamiento.create({
@@ -30,6 +33,11 @@ export function apiObras(ctx: Contexto, arq: Sesion, adm: Sesion) {
       clienteId: ficha.id,
       origen: { tipo: 'RELEVAMIENTO', relevamientoId: r.id },
     });
+    if (opciones.variables)
+      await ctx.prisma.presupuesto.update({
+        where: { id: p.id },
+        data: { variables: opciones.variables as object },
+      });
     const { token } = await cobros.enviar(p.id);
     const a = await cobros.publico.aceptar(
       token,

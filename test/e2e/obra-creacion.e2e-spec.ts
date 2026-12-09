@@ -9,9 +9,16 @@ import {
 import { apiCobros } from './apoyo/cobros.js';
 import { crearClienteConCuenta } from './apoyo/datos.js';
 import { eventosOutbox } from './apoyo/presupuestos.js';
+import { apiObras } from './apoyo/obras.js';
 import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 import { hoyEnArgentina } from '../../src/modules/cobros/disparadores/fechas.js';
 import { CreacionObras } from '../../src/modules/obras/creacion/creacion.service.js';
+import {
+  DOCUMENTOS,
+  type DocumentosPort,
+  GENERADOR_TAREAS,
+  type GeneradorTareasPort,
+} from '../../src/modules/obras/puertos/puertos.js';
 
 describe('Creación de la obra por la seña (RF-1)', () => {
   let ctx: Contexto;
@@ -189,5 +196,42 @@ describe('Creación de la obra por la seña (RF-1)', () => {
     expect(
       await ctx.prisma.cambioEstadoObra.count({ where: { obraId: obra.id } }),
     ).toBe(1);
+  });
+
+  it('pide las carpetas de documentos y la propuesta de tareas (CA-1.2, CA-1.3, T034)', async () => {
+    const documentos = vi.spyOn(
+      ctx.app.get<DocumentosPort>(DOCUMENTOS),
+      'alCrearObra',
+    );
+    const tareas = vi.spyOn(
+      ctx.app.get<GeneradorTareasPort>(GENERADOR_TAREAS),
+      'solicitar',
+    );
+    try {
+      const { obra, presupuesto } = await apiObras(ctx, arq, adm).obraCreada();
+      expect(documentos).toHaveBeenCalledWith(
+        expect.objectContaining({
+          obraId: obra.id,
+          presupuestoId: presupuesto.id,
+        }),
+      );
+      expect(tareas).toHaveBeenCalledWith(obra.id);
+    } finally {
+      documentos.mockRestore();
+      tareas.mockRestore();
+    }
+  });
+
+  it('la garantía sale de las variables del presupuesto (plan §6.1, T034)', async () => {
+    const { obra } = await apiObras(ctx, arq, adm).obraCreada(
+      {},
+      { variables: { meses_garantia: 24 } },
+    );
+    expect(obra.mesesGarantia).toBe(24);
+    const { obra: otra } = await apiObras(ctx, arq, adm).obraCreada(
+      {},
+      { variables: { meses_garantia: 'x' } },
+    );
+    expect(otra.mesesGarantia).toBe(12);
   });
 });
