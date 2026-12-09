@@ -276,6 +276,15 @@ export const BLOQUEOS: readonly Bloqueo[] = [
     motivo: 'Sis solo ve el total del presupuesto de obras iniciadas',
   },
   {
+    // Spec 003, T040: los endpoints que editan presupuestos y el catálogo
+    // devuelven la vista completa; abrirlos a otro perfil filtraría costos.
+    perfiles: TODOS.filter((p) => p !== 'ARQUITECTA'),
+    recursos: ['presupuesto-costos', 'catalogo-trabajos-plantillas'],
+    efecto: 'denegar',
+    motivo:
+      'Solo la Arquitecta ve costos, márgenes y el catálogo (Constitución II)',
+  },
+  {
     perfiles: TODOS,
     recursos: ['auditoria'],
     acciones: ['EDITAR', 'APROBAR'],

@@ -59,4 +59,22 @@ describe('Visibilidad del presupuesto en la matriz', () => {
     expect(permitido('SISTEMA', 'presupuesto-cliente', 'EDITAR')).toBe(false);
     expect(permitido('SISTEMA', 'presupuesto-cliente', 'APROBAR')).toBe(false);
   });
+
+  // T040 (H1): ni Sis puede abrirle a otro perfil los costos, los márgenes
+  // ni el catálogo: los endpoints que editan devuelven la vista completa.
+  it('costos, márgenes y catálogo son de la Arquitecta y nadie lo puede cambiar', () => {
+    const filas = filasDePermisos().filter((f) =>
+      ['presupuesto-costos', 'catalogo-trabajos-plantillas'].includes(
+        f.recurso,
+      ),
+    );
+    for (const f of filas.filter((x) => x.perfil !== 'ARQUITECTA'))
+      expect(f, `${f.perfil} ${f.recurso} ${f.accion}`).toMatchObject({
+        permitido: false,
+        editable: false,
+      });
+    expect(filas.some((x) => x.perfil === 'ARQUITECTA' && x.permitido)).toBe(
+      true,
+    );
+  });
 });

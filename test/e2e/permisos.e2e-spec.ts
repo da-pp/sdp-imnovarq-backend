@@ -102,6 +102,26 @@ describe('Permisos editables (RF-9)', () => {
     ).toBe(false);
   });
 
+  // T040 (spec 003, H1): los costos y el catálogo no se abren a otro perfil.
+  it('no se puede dar a Administración los costos ni el catálogo', async () => {
+    for (const recurso of [
+      'presupuesto-costos',
+      'catalogo-trabajos-plantillas',
+    ])
+      esProblema(
+        await cambiar([
+          {
+            perfil: 'ADMINISTRACION',
+            recurso,
+            accion: 'EDITAR',
+            permitido: true,
+          },
+        ]),
+        409,
+        'PERMISO_NO_EDITABLE',
+      );
+  });
+
   // T069 · N26: ningún otro perfil gestiona cuentas ni pide el modo soporte.
   it('no se puede dar a otro perfil la gestión de cuentas ni el modo soporte', async () => {
     esProblema(
