@@ -17,6 +17,7 @@ import { tipoReal } from '../../archivos/tipos.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoCobros } from '../acceso.js';
 import { puede, siguiente } from '../cuotas/estados.js';
+import { hoyEnArgentina } from '../disparadores/fechas.js';
 import { EVENTOS_COBROS } from '../eventos.js';
 import {
   vistaComprobante,
@@ -250,14 +251,25 @@ export class ComprobantesService {
       const pendientes = await tx.comprobante.count({
         where: { cuotaId: c.cuotaId, estado: 'SUBIDO' },
       });
-      if (!pendientes && puede(fila.estado, 'rechazarTodo'))
+      if (!pendientes && puede(fila.estado, 'rechazarTodo')) {
+        // Si ya pasó el vencimiento vuelve a Vencida, no a Habilitada: sigue
+        // entre los morosos y el barrido no repite el aviso de vencimiento.
+        const { fechaPrevista } = await tx.cuota.findUniqueOrThrow({
+          where: { id: c.cuotaId },
+          select: { fechaPrevista: true },
+        });
+        const habilitada = siguiente(fila.estado, 'rechazarTodo');
+        const vencida =
+          fechaPrevista !== null &&
+          fechaPrevista < hoyEnArgentina(this.reloj.ahora());
         await tx.cuota.update({
           where: { id: c.cuotaId },
           data: {
-            estado: siguiente(fila.estado, 'rechazarTodo'),
+            estado: vencida ? siguiente(habilitada, 'vencer') : habilitada,
             version: { increment: 1 },
           },
         });
+      }
       await this.auditoria.registrar(
         {
           accion: 'COMPROBANTE_RECHAZADO',
@@ -361,29 +373,46 @@ export class ComprobantesService {
     const c = await this.prisma.comprobante.findUnique({
       where: { id: comprobanteId },
       include: {
-        cuota: { include: { presupuesto: { select: { objeto: true } } } },
+        cuota: {
+          include: {
+            presupuesto: {
+              select: {
+                objeto: true,
+                cliente: { select: { usuarioId: true } },
+              },
+            },
+          },
+        },
       },
     });
     if (!c) return;
-    const quien = await this.prisma.usuario.findUnique({
-      where: { id: c.subidoPorId },
+    // A quien lo subió y, si fue un contacto, también al titular (H9).
+    const ids = [
+      ...new Set(
+        [c.subidoPorId, c.cuota.presupuesto.cliente.usuarioId].filter(
+          (x): x is string => !!x,
+        ),
+      ),
+    ];
+    const personas = await this.prisma.usuario.findMany({
+      where: { id: { in: ids } },
       select: { email: true, nombre: true },
     });
-    if (!quien) return;
-    await this.notificador.enviar({
-      tipo: 'COMPROBANTE_RECHAZADO',
-      para: quien.email,
-      datos: {
-        comprobanteId,
-        cuotaId: c.cuotaId,
-        nombre: quien.nombre,
-        objeto: c.cuota.presupuesto.objeto,
-        numero: c.cuota.numero,
-        monto: c.montoDeclarado.toFixed(2),
-        moneda: c.cuota.moneda,
-        motivo: c.motivoRechazo,
-      },
-    });
+    for (const quien of personas)
+      await this.notificador.enviar({
+        tipo: 'COMPROBANTE_RECHAZADO',
+        para: quien.email,
+        datos: {
+          comprobanteId,
+          cuotaId: c.cuotaId,
+          nombre: quien.nombre,
+          objeto: c.cuota.presupuesto.objeto,
+          numero: c.cuota.numero,
+          monto: c.montoDeclarado.toFixed(2),
+          moneda: c.cuota.moneda,
+          motivo: c.motivoRechazo,
+        },
+      });
   }
 
   /** CA-1.3: aviso por email a cada persona de Administración (la app, con la 018). */

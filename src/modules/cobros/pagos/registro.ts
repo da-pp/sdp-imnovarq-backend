@@ -8,6 +8,7 @@ import type {
 } from '../../../generated/prisma/client.js';
 import { siguienteNumeroDe } from '../../numeracion/numeracion.js';
 import { EVENTOS_COBROS } from '../eventos.js';
+import { hoyEnArgentina } from '../disparadores/fechas.js';
 import { Sena } from '../sena/sena.js';
 
 type Tx = Prisma.TransactionClient;
@@ -96,7 +97,12 @@ export class RegistroPagos {
   ): Promise<Recibo> {
     const recibo = await tx.recibo.create({
       data: {
-        numero: await siguienteNumeroDe(tx, 'REC', r.ahora.getFullYear()),
+        // Año en hora argentina: un pago del 31/12 a la noche es de ese año.
+        numero: await siguienteNumeroDe(
+          tx,
+          'REC',
+          hoyEnArgentina(r.ahora).getUTCFullYear(),
+        ),
         pagoId: r.pagoId,
         emitidoPorId: r.emitidoPorId,
       },

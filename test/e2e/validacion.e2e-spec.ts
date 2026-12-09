@@ -10,7 +10,8 @@ import {
 } from './apoyo/app-de-prueba.js';
 import { apiCobros } from './apoyo/cobros.js';
 import { crearUsuario } from './apoyo/datos.js';
-import { type Sesion, sesionComo } from './apoyo/sesion.js';
+import { crearContacto } from './apoyo/presupuestos.js';
+import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -346,5 +347,49 @@ describe('Validación de comprobantes (RF-2)', () => {
         })
       ).estado,
     ).toBe('VALIDADO');
+  });
+
+  it('rechazar todo lo de una cuota ya vencida la deja Vencida (T035)', async () => {
+    const { cuotas, cliente } = await api.aceptada();
+    await ctx.prisma.cuota.update({
+      where: { id: cuotas[0].id },
+      data: {
+        estado: 'VENCIDA',
+        fechaPrevista: new Date('2020-01-10T00:00:00Z'),
+      },
+    });
+    const comp = await api.subirComprobante(cliente, cuotas[0].id, '1000.00');
+    const r = await api
+      .como(adm)
+      .post(`/comprobantes/${comp.id}/rechazar`, { motivo: 'Ilegible' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(
+      (
+        await ctx.prisma.cuota.findUniqueOrThrow({
+          where: { id: cuotas[0].id },
+        })
+      ).estado,
+    ).toBe('VENCIDA');
+  });
+
+  it('si lo subió un contacto, el rechazo también le llega al titular (T035)', async () => {
+    const { cuotas, ficha, usuario } = await api.aceptada();
+    const contacto = await crearContacto(ctx, ficha.id, 'COMPLETO');
+    const s = await iniciarSesion(ctx, contacto.email);
+    const comp = await api.subirComprobante(s, cuotas[0].id, '1000.00');
+    await api
+      .como(adm)
+      .post(`/comprobantes/${comp.id}/rechazar`, { motivo: 'Otro monto' });
+    const para = await esperarA(async () => {
+      const m = ctx.dobles.notificador.enviados
+        .filter(
+          (x) =>
+            x.tipo === 'COMPROBANTE_RECHAZADO' &&
+            x.datos.comprobanteId === comp.id,
+        )
+        .map((x) => x.para);
+      return m.length >= 2 ? m : null;
+    });
+    expect(para.sort()).toEqual([contacto.email, usuario.email].sort());
   });
 });
