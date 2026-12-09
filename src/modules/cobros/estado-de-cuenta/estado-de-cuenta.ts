@@ -16,6 +16,7 @@ import { IdPipe } from '../../../common/validacion/id.js';
 import { Moneda } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { Requiere } from '../../permisos/requiere.js';
 import { AccesoCobros } from '../acceso.js';
 import * as respuestas from '../respuestas.js';
@@ -156,6 +157,7 @@ export class EstadoDeCuentaController {
   constructor(
     private readonly estado: EstadoDeCuentaService,
     private readonly prisma: PrismaService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   @Get('estado-de-cuenta')
@@ -193,10 +195,24 @@ export class EstadoDeCuentaController {
     summary:
       'Alta de una cuenta del estudio; cada cuota muestra las activas de su moneda (CA-1.1)',
   })
-  alta(@Body({ schema: cuenta }) c: Cuenta) {
-    return this.prisma.cuentaBancariaEstudio.create({
-      data: { ...c, cbu: c.cbu ?? null, alias: c.alias ?? null },
-      omit: { createdAt: true, updatedAt: true },
+  alta(@Body({ schema: cuenta }) c: Cuenta, @Actual() u: UsuarioActual) {
+    // Constitución IV: los cambios de CBU se auditan (es a donde transfieren los clientes).
+    return this.prisma.$transaction(async (tx) => {
+      const creada = await tx.cuentaBancariaEstudio.create({
+        data: { ...c, cbu: c.cbu ?? null, alias: c.alias ?? null },
+        omit: { createdAt: true, updatedAt: true },
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'CUENTA_BANCARIA_CREADA',
+          usuarioId: u.id,
+          entidad: 'cuenta-bancaria',
+          entidadId: creada.id,
+          detalle: { despues: creada },
+        },
+        tx,
+      );
+      return creada;
     });
   }
 
@@ -207,18 +223,33 @@ export class EstadoDeCuentaController {
   @ApiOperation({
     summary: 'Edita o desactiva una cuenta del estudio (no se borran)',
   })
-  async editar(
+  editar(
     @Param('id', id) cuentaId: string,
     @Body({ schema: cuenta }) c: Cuenta,
+    @Actual() u: UsuarioActual,
   ) {
-    const existe = await this.prisma.cuentaBancariaEstudio.count({
-      where: { id: cuentaId },
-    });
-    if (!existe) throw new ErrorNegocio('NO_ENCONTRADO');
-    return this.prisma.cuentaBancariaEstudio.update({
-      where: { id: cuentaId },
-      data: { ...c, cbu: c.cbu ?? null, alias: c.alias ?? null },
-      omit: { createdAt: true, updatedAt: true },
+    return this.prisma.$transaction(async (tx) => {
+      const antes = await tx.cuentaBancariaEstudio.findUnique({
+        where: { id: cuentaId },
+        omit: { createdAt: true, updatedAt: true },
+      });
+      if (!antes) throw new ErrorNegocio('NO_ENCONTRADO');
+      const despues = await tx.cuentaBancariaEstudio.update({
+        where: { id: cuentaId },
+        data: { ...c, cbu: c.cbu ?? null, alias: c.alias ?? null },
+        omit: { createdAt: true, updatedAt: true },
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'CUENTA_BANCARIA_EDITADA',
+          usuarioId: u.id,
+          entidad: 'cuenta-bancaria',
+          entidadId: cuentaId,
+          detalle: { antes, despues },
+        },
+        tx,
+      );
+      return despues;
     });
   }
 }

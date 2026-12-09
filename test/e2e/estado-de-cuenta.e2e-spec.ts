@@ -200,6 +200,43 @@ describe('Estado de cuenta y pagos en USD (RF-10, RF-11)', () => {
       });
     });
 
+    it('el alta y cada cambio de la cuenta (el CBU incluido) quedan auditados (Constitución IV, T032)', async () => {
+      const alta = await api.como(sis).post('/cuentas-bancarias', {
+        moneda: 'ARS',
+        banco: 'Banco auditado',
+        titular: 'Estudio Innovarq',
+        cuit: '30-71234567-8',
+        cbu: '0110599520000001234567',
+      });
+      expect(alta.status, JSON.stringify(alta.body)).toBe(201);
+      const nuevo = '2850590940090418135201';
+      const e = await api.como(sis).put(`/cuentas-bancarias/${alta.body.id}`, {
+        moneda: 'ARS',
+        banco: 'Banco auditado',
+        titular: 'Estudio Innovarq',
+        cuit: '30-71234567-8',
+        cbu: nuevo,
+        activa: true,
+      });
+      expect(e.status, JSON.stringify(e.body)).toBe(200);
+      const registros = await ctx.prisma.registroAuditoria.findMany({
+        where: { entidad: 'cuenta-bancaria', entidadId: alta.body.id },
+        orderBy: { fecha: 'asc' },
+      });
+      expect(registros.map((r) => r.accion)).toEqual([
+        'CUENTA_BANCARIA_CREADA',
+        'CUENTA_BANCARIA_EDITADA',
+      ]);
+      expect(registros[1].usuarioId).toBe(sis.usuarioId);
+      expect(registros[1].detalle).toMatchObject({
+        antes: expect.objectContaining({ cbu: '0110599520000001234567' }),
+        despues: expect.objectContaining({ cbu: nuevo }),
+      });
+      await ctx.prisma.cuentaBancariaEstudio.delete({
+        where: { id: alta.body.id },
+      });
+    });
+
     it('exige CBU o alias y un CBU de 22 dígitos', async () => {
       const base = {
         moneda: 'ARS',

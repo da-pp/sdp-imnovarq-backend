@@ -70,7 +70,9 @@ export type AccionAuditoria =
   | 'PAGO_MANUAL'
   | 'RECIBO_ANULADO'
   | 'HITO_CUMPLIDO'
-  | 'PLAN_MODIFICADO';
+  | 'PLAN_MODIFICADO'
+  | 'CUENTA_BANCARIA_CREADA'
+  | 'CUENTA_BANCARIA_EDITADA';
 
 export type Registro = {
   accion: AccionAuditoria;
