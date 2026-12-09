@@ -229,6 +229,16 @@ describe('Cambios del cronograma (RF-3, RF-6)', () => {
       adm,
     );
     expect([403, 404]).toContain(r.status);
+    // Suspendida, el plan queda congelado hasta reanudar (N-026).
+    await ctx.prisma.obra.update({
+      where: { id: obra.id },
+      data: { estado: 'SUSPENDIDA' },
+    });
+    const suspendida = await api.lote(obra.id, [
+      { tipo: 'renombrar', tareaId: ids.a, titulo: 'x' },
+    ]);
+    esProblema(suspendida, 409, 'TRANSICION_INVALIDA');
+    expect(suspendida.body.detail).toContain('congelado');
     await ctx.prisma.obra.update({
       where: { id: obra.id },
       data: { estado: 'FINALIZADA' },

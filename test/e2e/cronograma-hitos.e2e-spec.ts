@@ -137,12 +137,18 @@ describe('Hitos y cuotas (RF-9)', () => {
       }),
     ).toBe(1);
     esProblema(await aprobar(obra.id, hitoId), 409, 'HITO_YA_APROBADO');
-    // Aprobado, no se cambia ni se quita.
+    // Aprobado, no se cambia, no se quita ni se borra con su tarea.
     esProblema(
       await api.lote(obra.id, [{ tipo: 'quitarHito', hitoId }]),
       409,
       'HITO_YA_APROBADO',
     );
+    esProblema(
+      await api.lote(obra.id, [{ tipo: 'eliminar', tareaId: ids.b }]),
+      409,
+      'HITO_YA_APROBADO',
+    );
+    expect(await ctx.prisma.hito.count({ where: { id: hitoId } })).toBe(1);
   });
 
   it('el barrido de respaldo habilita las cuotas de hitos ya aprobados (004 CA-6.1)', async () => {

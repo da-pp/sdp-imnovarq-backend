@@ -23,12 +23,13 @@ type Tx = Prisma.TransactionClient;
 /** Un solo candado para todas las obras: cuida a los contratistas compartidos (RF-5). */
 const CANDADO_CRONOGRAMA = 6006;
 
-/** Estados de obra en que el cronograma se edita y se recalcula. */
-export const ESTADOS_EDITABLES = [
-  'PENDIENTE_DE_INICIO',
-  'EN_CURSO',
-  'SUSPENDIDA',
-] as const;
+/**
+ * Estados de obra en que el cronograma se edita y se recalcula. Con la obra
+ * suspendida el plan queda congelado: al reanudar se corre N días hábiles
+ * (CA-7.2) y se recalcula con lo que haya cambiado (feriados, horarios). Así
+ * el corrimiento no se suma a otro hecho durante la suspensión (N-026, H2).
+ */
+export const ESTADOS_EDITABLES = ['PENDIENTE_DE_INICIO', 'EN_CURSO'] as const;
 
 /** Lo que ve el cliente cuando cambia el fin (plan S4). */
 export const MOTIVOS_CLIENTE = {
@@ -113,7 +114,9 @@ export class CambiosCronograma {
     if (!(ESTADOS_EDITABLES as readonly string[]).includes(obra.estado))
       throw new ErrorNegocio(
         'TRANSICION_INVALIDA',
-        'La obra ya no admite cambios de cronograma',
+        obra.estado === 'SUSPENDIDA'
+          ? 'Con la obra suspendida el cronograma queda congelado hasta reanudarla'
+          : 'La obra ya no admite cambios de cronograma',
       );
     try {
       const r = await this.prisma.$transaction(
@@ -436,10 +439,22 @@ export class CambiosCronograma {
           },
         });
         return;
-      case 'eliminar':
+      case 'eliminar': {
         await this.tarea(tx, obraId, c.tareaId);
+        // Un hito aprobado ya habilitó su cuota: no se borra con la tarea
+        // (Constitución IV). Sin aprobar, se desvincula como en quitarHito.
+        const hito = await tx.hito.findUnique({
+          where: { tareaId: c.tareaId },
+          select: { aprobadoEn: true },
+        });
+        if (hito?.aprobadoEn)
+          throw new ErrorNegocio(
+            'HITO_YA_APROBADO',
+            'La tarea tiene un hito aprobado: no se puede eliminar',
+          );
         await tx.tarea.delete({ where: { id: c.tareaId } });
         return;
+      }
       case 'asignarItems': {
         await this.tarea(tx, obraId, c.tareaId);
         const n = await tx.itemPresupuesto.count({
