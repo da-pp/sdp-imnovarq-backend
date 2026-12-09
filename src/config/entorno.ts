@@ -102,6 +102,10 @@ const esquema = z
     // Obras (spec 005, plan §9): en desarrollo, da por cumplidas las condiciones
     // de inicio que dependen de specs posteriores (cronograma, tareas, diseño).
     // Prohibido en producción.
+    // Obras (spec 005, N-015): garantía por defecto (CA-2.1) y plazo para el
+    // checklist del cliente (CA-4.1). Pasan a parámetros del estudio con la 020.
+    OBRAS_GARANTIA_MESES: z.coerce.number().int().min(0).max(120).default(12),
+    OBRAS_CHECKLIST_DIAS: z.coerce.number().int().min(1).max(365).default(14),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')
