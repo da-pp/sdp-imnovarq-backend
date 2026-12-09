@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import {
   ALMACENAMIENTO,
@@ -17,9 +17,15 @@ import { cargar, codigoDe } from '../carga.js';
 import { vistaCliente } from '../vistas/cliente.js';
 import { paraPdf } from './pdf.js';
 
+/** Cabeceras de PNG y JPG: la firma solo se acepta así (la 001 valida igual al subirla). */
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPG = Buffer.from([0xff, 0xd8, 0xff]);
+
 /** PDF de la versión enviada (CA-12.1, CA-12.4): plantilla Oscura, vista Cliente. */
 @Injectable()
 export class DocumentoService {
+  private readonly log = new Logger(DocumentoService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly generador: GeneradorPdf,
@@ -32,9 +38,28 @@ export class DocumentoService {
   async firma() {
     const a = await this.prisma.usuario.findFirst({
       where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
-      select: { nombre: true, apellido: true, email: true },
+      select: { nombre: true, apellido: true, email: true, firmaKey: true },
     });
     return a;
+  }
+
+  /** T043: la imagen de la firma como data URI; si no se puede leer, el PDF lleva solo el nombre. */
+  private async firmaImagen(key: string | null | undefined) {
+    if (!key) return undefined;
+    try {
+      const b = await this.almacenamiento.descargar(key);
+      const tipo = b.subarray(0, 8).equals(PNG)
+        ? 'png'
+        : b.subarray(0, 3).equals(JPG)
+          ? 'jpeg'
+          : null;
+      return tipo
+        ? `data:image/${tipo};base64,${b.toString('base64')}`
+        : undefined;
+    } catch (e) {
+      this.log.warn(`No se pudo leer la firma de la Arquitecta: ${String(e)}`);
+      return undefined;
+    }
   }
 
   /** Renderiza el PDF de un presupuesto ya enviado (con la constancia, si se pide). */
@@ -55,6 +80,7 @@ export class DocumentoService {
         cliente:
           cliente.razonSocial ?? `${cliente.nombre} ${cliente.apellido}`.trim(),
         firma: a ? `Arq. ${a.nombre} ${a.apellido}`.trim() : 'Innovarq',
+        firmaImagen: await this.firmaImagen(a?.firmaKey),
         emitidoEn: p.enviadoEn,
         venceEn: p.venceEn,
       }),

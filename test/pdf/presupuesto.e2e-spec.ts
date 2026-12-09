@@ -153,6 +153,40 @@ describe('PDF del presupuesto (RF-12, RF-14)', () => {
     });
     afterAll(() => ctx?.cerrar());
 
+    // T043 (CA-12.1): la firma que la Arquitecta subió en Mi perfil.
+    it('lleva la imagen de la firma de la Arquitecta', async () => {
+      const PNG = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      await ctx
+        .http()
+        .put('/api/v1/yo/firma')
+        .set(arq.auth)
+        .attach('archivo', PNG, {
+          filename: 'firma.png',
+          contentType: 'image/png',
+        })
+        .expect(200);
+      const generador = ctx.app.get(GeneradorPdf);
+      const original = generador.generar.bind(generador);
+      const htmls: string[] = [];
+      generador.generar = (html: string) => {
+        htmls.push(html);
+        return original(html);
+      };
+      try {
+        const p = await api.obraLista();
+        const { token } = await api.enviar(p.id);
+        expect((await api.publico.pdf(token)).status).toBe(200);
+      } finally {
+        generador.generar = original;
+      }
+      expect(htmls.at(-1)).toContain(
+        `<img class="firma-imagen" src="data:image/png;base64,${PNG.toString('base64')}"`,
+      );
+    });
+
     it('obra: ítems con cantidad y unidad, subtotales y total, sin costos ni precios unitarios', async () => {
       const p = await api.obraLista();
       const { token } = await api.enviar(p.id);

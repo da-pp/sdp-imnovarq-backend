@@ -48,6 +48,8 @@ export type PresupuestoParaPdf = {
   cuotas: { numero: number; monto: string; disparador: string }[];
   clausulas: { titulo: string; texto: string }[];
   firma: string;
+  /** Firma digitalizada (MVP §16.5) como data URI PNG o JPG; sin ella, solo el nombre. */
+  firmaImagen?: string;
   /** Solo en la constancia de aceptación (CA-15.3). */
   aceptacion?: {
     fecha: Date;
@@ -66,6 +68,9 @@ const escapar = (v: string) =>
         c
       ]!,
   );
+
+/** Solo imágenes embebidas: el PDF se genera sin red y no admite otro atributo. */
+const IMAGEN_EMBEBIDA = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 const conMiles = (entero: string) =>
   entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -238,6 +243,8 @@ tr.total { background: #82866f; }
 tr.total td { color: #f1ede4; font-family: 'Cormorant Garamond', serif; font-size: 17pt; padding: 2.5mm 3mm; border: none; }
 .clausula { break-inside: avoid; margin-bottom: 3mm; }
 .clausula p { margin: 1mm 0 0; white-space: pre-line; color: rgba(241,237,228,0.85); }
+.firma-imagen { display: block; margin-top: 10mm; max-width: 60mm; max-height: 25mm; }
+.firma-imagen + .firma { margin-top: 2mm; }
 .firma { margin-top: 14mm; width: 70mm; border-top: 1px solid #f1ede4; padding-top: 2mm; break-inside: avoid; }
 .pie { position: fixed; bottom: 7mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(241,237,228,0.25); padding-top: 3mm; font-size: 7.5pt; color: rgba(241,237,228,0.6); }
 .pie .logo { width: 24mm; }
@@ -310,6 +317,11 @@ export function plantillaOscura(p: PresupuestoParaPdf): string {
               `<div class="clausula"><h3>${escapar(c.titulo)}</h3><p>${escapar(c.texto)}</p></div>`,
           )
           .join('')}`
+      : ''
+  }
+  ${
+    p.firmaImagen && IMAGEN_EMBEBIDA.test(p.firmaImagen)
+      ? `<img class="firma-imagen" src="${p.firmaImagen}" alt="">`
       : ''
   }
   <div class="firma">${escapar(p.firma)}</div>

@@ -175,4 +175,25 @@ describe('plantillaOscura', () => {
       expect(html).toContain('class="total"');
     });
   });
+
+  // T043 (CA-12.1): la firma digitalizada de la Arquitecta.
+  describe('firma', () => {
+    const PNG =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    it('con imagen, la dibuja sobre el nombre', () => {
+      const html = plantillaOscura({ ...obra, firmaImagen: PNG });
+      expect(html).toContain(`<img class="firma-imagen" src="${PNG}" alt="">`);
+      expect(html).toContain(obra.firma);
+    });
+
+    it('sin imagen, o con algo que no es una imagen embebida, solo el nombre', () => {
+      expect(plantillaOscura(obra)).not.toContain('<img class="firma-imagen"');
+      const raro = plantillaOscura({
+        ...obra,
+        firmaImagen: 'https://ejemplo.com/firma.png" onerror="x',
+      });
+      expect(raro).not.toContain('<img class="firma-imagen"');
+    });
+  });
 });

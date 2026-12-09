@@ -7,6 +7,7 @@ export function paraPdf(
   o: {
     cliente: string;
     firma: string;
+    firmaImagen?: string;
     emitidoEn: Date;
     venceEn: Date;
     aceptacion?: PresupuestoParaPdf['aceptacion'];
@@ -53,6 +54,7 @@ export function paraPdf(
     })),
     clausulas: v.clausulas,
     firma: o.firma,
+    firmaImagen: o.firmaImagen,
     aceptacion: o.aceptacion,
   };
 }
