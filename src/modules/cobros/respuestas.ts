@@ -200,3 +200,21 @@ export const morosos = esquema(
     }),
   ),
 );
+
+export const ejecutadoVsPagado = esquema(
+  'EjecutadoVsPagado',
+  z.strictObject({
+    presupuestoId: z.uuid(),
+    moneda: z.enum(Moneda),
+    total: monto,
+    pagado: monto.describe('Suma de las cuotas pagadas'),
+    pagadoPct: z.string(),
+    ejecutadoPct: z
+      .string()
+      .nullable()
+      .describe('Avance certificado (spec 007); null mientras no exista'),
+    diferenciaPct: z.string().nullable().describe('Pagado − ejecutado'),
+    umbralPct: z.number(),
+    alerta: z.boolean(),
+  }),
+);

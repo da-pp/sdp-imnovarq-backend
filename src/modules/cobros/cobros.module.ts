@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { PdfModule } from '../../workers/pdf/pdf.module.js';
 import { DisparadoresController } from './disparadores/disparadores.controller.js';
 import { Disparadores } from './disparadores/disparadores.service.js';
+import { AvanceCobros, AvanceController } from './avance/avance.service.js';
+import { ParametrosCobros } from './avance/parametros.js';
 import { COLA_COBROS } from './eventos.js';
 import { BarridoCobros } from './jobs/barrido.service.js';
 import { MorososController, MorososService } from './jobs/morosos.js';
@@ -48,6 +50,7 @@ import {
     DisparadoresController,
     PlanEnCursoController,
     MorososController,
+    AvanceController,
   ],
   providers: [
     CuotasService,
@@ -61,6 +64,8 @@ import {
     PlanEnCursoService,
     BarridoCobros,
     MorososService,
+    AvanceCobros,
+    ParametrosCobros,
     Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },

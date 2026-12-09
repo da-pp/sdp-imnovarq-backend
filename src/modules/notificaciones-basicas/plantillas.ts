@@ -307,5 +307,16 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Ver morosos', url: `${webUrl}/cobros/morosos` },
       );
+    case 'ALERTA_EJECUTADO':
+      return email(
+        `Lo pagado se adelantó a lo ejecutado en «${txt(d.objeto)}»`,
+        [
+          `El cliente lleva pagado el ${txt(d.pagadoPct)} % y la obra tiene certificado el ${txt(d.ejecutadoPct)} %: más de ${txt(d.umbralPct)} puntos de diferencia.`,
+        ],
+        {
+          texto: 'Abrir el presupuesto',
+          url: `${webUrl}/presupuestos/${encodeURIComponent(txt(d.presupuestoId))}`,
+        },
+      );
   }
 }

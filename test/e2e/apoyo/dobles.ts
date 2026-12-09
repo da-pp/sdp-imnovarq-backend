@@ -41,7 +41,8 @@ export type TipoMensaje =
   | 'PAGO_VALIDADO' // al cliente y a la Arquitecta: datos.cuotaId
   | 'PLAN_MODIFICADO' // al cliente y a Administración: datos.presupuestoId, version, detalle
   | 'CUOTA_RECORDATORIO' // al cliente: datos.cuotaId, cuando (PREVIO, DIA o MANUAL)
-  | 'CUOTA_VENCIDA'; // a Administración: datos.cuotaId
+  | 'CUOTA_VENCIDA' // a Administración: datos.cuotaId
+  | 'ALERTA_EJECUTADO'; // a la Arquitecta: datos.presupuestoId, pagadoPct, ejecutadoPct
 
 export type Mensaje = {
   tipo: TipoMensaje;

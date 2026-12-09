@@ -94,6 +94,11 @@ const esquema = z
     // PDF de presupuestos (spec 003, D-025): cuántos genera Chromium a la vez y,
     // si no se usa el que instala Playwright, la ruta del ejecutable.
     PDF_CONCURRENCIA: z.coerce.number().int().positive().default(2),
+
+    // Cobros (spec 004, CA-9.3, N-010): puntos porcentuales que lo pagado puede
+    // adelantarse a lo ejecutado antes de avisar a la Arquitecta. Pasa a
+    // parámetros del estudio con la spec 020.
+    COBROS_UMBRAL_ALERTA_PCT: z.coerce.number().min(0).max(100).default(15),
     CHROMIUM_RUTA: texto
       .refine(isAbsolute, 'debe ser una ruta absoluta')
       .optional(),

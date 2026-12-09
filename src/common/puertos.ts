@@ -43,7 +43,8 @@ export type TipoMensaje =
   | 'PAGO_VALIDADO'
   | 'PLAN_MODIFICADO'
   | 'CUOTA_RECORDATORIO'
-  | 'CUOTA_VENCIDA';
+  | 'CUOTA_VENCIDA'
+  | 'ALERTA_EJECUTADO';
 
 export type Mensaje = {
   tipo: TipoMensaje;

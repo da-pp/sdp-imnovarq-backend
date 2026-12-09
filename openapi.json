@@ -16683,6 +16683,111 @@
         "description": "Requiere el permiso `comprobantes-recibos` · `APROBAR` de la matriz (RF-9)."
       }
     },
+    "/presupuestos/{id}/ejecutado-vs-pagado": {
+      "get": {
+        "operationId": "AvanceController_ver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EjecutadoVsPagado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "% ejecutado (avance certificado) contra % pagado, con la alerta por umbral (CA-9.2, CA-9.3)",
+        "tags": [
+          "cobros"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `plan-cuotas` · `LEER` de la matriz (RF-9)."
+      }
+    },
     "/salud": {
       "get": {
         "operationId": "SaludController_verificar",
@@ -22211,6 +22316,64 @@
           ],
           "additionalProperties": false
         }
+      },
+      "EjecutadoVsPagado": {
+        "type": "object",
+        "properties": {
+          "presupuestoId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Decimal exacto con 2 decimales, como texto"
+          },
+          "pagado": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "Suma de las cuotas pagadas"
+          },
+          "pagadoPct": {
+            "type": "string"
+          },
+          "ejecutadoPct": {
+            "nullable": true,
+            "description": "Avance certificado (spec 007); null mientras no exista",
+            "type": "string"
+          },
+          "diferenciaPct": {
+            "nullable": true,
+            "description": "Pagado − ejecutado",
+            "type": "string"
+          },
+          "umbralPct": {
+            "type": "number"
+          },
+          "alerta": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "presupuestoId",
+          "moneda",
+          "total",
+          "pagado",
+          "pagadoPct",
+          "ejecutadoPct",
+          "diferenciaPct",
+          "umbralPct",
+          "alerta"
+        ],
+        "additionalProperties": false
       }
     }
   }
