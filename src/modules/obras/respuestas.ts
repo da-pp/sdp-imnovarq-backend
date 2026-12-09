@@ -305,3 +305,14 @@ export const cambiosEstado = esquema(
     }),
   ),
 );
+
+export const totalesIniciadas = esquema(
+  'TotalesObrasIniciadas',
+  z.array(
+    z.strictObject({
+      moneda: z.enum(['ARS', 'USD']),
+      obras: z.number().int(),
+      total: importe,
+    }),
+  ),
+);

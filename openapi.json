@@ -20318,6 +20318,80 @@
         ]
       }
     },
+    "/totales-obras-iniciadas": {
+      "get": {
+        "operationId": "ConsultasController_totalesIniciadas",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotalesObrasIniciadas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sis (y la Arquitecta): total del presupuesto de las obras iniciadas, por moneda; nada más de las obras (spec 005 §3)",
+        "tags": [
+          "obras"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `presupuesto-cliente` · `LEER` de la matriz (RF-9).",
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO"
+        ]
+      }
+    },
     "/dashboard": {
       "get": {
         "operationId": "ConsultasController_dashboard",
@@ -27419,6 +27493,36 @@
             "a",
             "fecha",
             "motivo"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "TotalesObrasIniciadas": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "moneda": {
+              "type": "string",
+              "enum": [
+                "ARS",
+                "USD"
+              ]
+            },
+            "obras": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "total": {
+              "type": "string",
+              "pattern": "^-?\\d+\\.\\d{2}$"
+            }
+          },
+          "required": [
+            "moneda",
+            "obras",
+            "total"
           ],
           "additionalProperties": false
         }

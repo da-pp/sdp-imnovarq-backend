@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { EstadoObra, Obra } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
@@ -133,6 +134,40 @@ export class ConsultasObras {
         ejecutado: (await this.montos.montos(obra.id, moneda)).ejecutado,
       })),
     );
+  }
+
+  /**
+   * Spec 005 §3 y permisos.md fila 21: Sis ve solo el total del presupuesto
+   * de las obras iniciadas, por moneda (el plan de cuotas del presupuesto
+   * aceptado; N-019). También lo ve la Arquitecta.
+   */
+  async totalesIniciadas(u: UsuarioActual) {
+    if (u.perfil !== 'SISTEMA' && u.perfil !== 'ARQUITECTA')
+      throw new ErrorNegocio('SIN_PERMISO');
+    const obras = await this.prisma.obra.findMany({
+      where: { fechaInicio: { not: null } },
+      select: { presupuestoId: true },
+    });
+    const ids = obras.map((o) => o.presupuestoId);
+    if (!ids.length) return [];
+    const [cuotas, porMoneda] = await Promise.all([
+      this.prisma.cuota.groupBy({
+        by: ['moneda'],
+        where: { presupuestoId: { in: ids } },
+        _sum: { monto: true },
+      }),
+      this.prisma.cuota.groupBy({
+        by: ['moneda', 'presupuestoId'],
+        where: { presupuestoId: { in: ids } },
+      }),
+    ]);
+    return cuotas
+      .map((c) => ({
+        moneda: c.moneda,
+        obras: porMoneda.filter((p) => p.moneda === c.moneda).length,
+        total: monto(c._sum.monto),
+      }))
+      .sort((a, b) => a.moneda.localeCompare(b.moneda));
   }
 
   /** CA-8.4: el tablero global de la Arquitecta. */

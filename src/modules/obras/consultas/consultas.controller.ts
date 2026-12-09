@@ -55,6 +55,17 @@ export class ConsultasController {
     return this.consultas.carpeta(u, obraId);
   }
 
+  @Get('totales-obras-iniciadas')
+  @Requiere('presupuesto-cliente', 'LEER')
+  @Devuelve(respuestas.totalesIniciadas)
+  @ApiOperation({
+    summary:
+      'Sis (y la Arquitecta): total del presupuesto de las obras iniciadas, por moneda; nada más de las obras (spec 005 §3)',
+  })
+  totalesIniciadas(@Actual() u: UsuarioActual) {
+    return this.consultas.totalesIniciadas(u);
+  }
+
   @Get('dashboard')
   @Requiere('dashboard-global', 'LEER')
   @Devuelve(respuestas.dashboard)
