@@ -1,8 +1,8 @@
 import {
   cssFuentes,
+  dia,
   ESTILOS,
   escapar,
-  fecha,
   fechaLarga,
   IMAGEN_EMBEBIDA,
   imgLogo,
@@ -49,7 +49,7 @@ export function plantillaRecibo(r: ReciboParaPdf): string {
     ['Obra', escapar(r.obra)],
     ['Concepto', escapar(r.concepto)],
     ['Medio de pago', MEDIOS[r.medio]],
-    ['Acreditado el', fecha(r.fechaAcreditacion)],
+    ['Acreditado el', dia(r.fechaAcreditacion)],
   ];
   return `<!doctype html>
 <html lang="es-AR">

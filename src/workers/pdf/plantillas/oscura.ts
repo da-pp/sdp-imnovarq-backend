@@ -109,6 +109,18 @@ export const fecha = (d: Date) =>
     year: 'numeric',
   }).format(d);
 
+/**
+ * Un día calendario de una columna DATE (medianoche UTC): se muestra tal cual;
+ * con la zona de Buenos Aires saldría el día anterior.
+ */
+export const dia = (d: Date) =>
+  new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(d);
+
 // Fuentes de la marca embebidas: el render no depende de la red (D-025).
 const requerir = createRequire(import.meta.url);
 const fuente = (paquete: string, archivo: string) =>

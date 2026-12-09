@@ -15,6 +15,15 @@ const base: ReciboParaPdf = {
 };
 
 describe('Plantilla del recibo (RF-5)', () => {
+  it('muestra la fecha de acreditación guardada (columna DATE) sin correrla un día', () => {
+    const html = plantillaRecibo({
+      ...base,
+      fechaAcreditacion: new Date('2026-12-07T00:00:00Z'),
+    });
+    expect(html).toContain('07/12/2026');
+    expect(html).not.toContain('06/12/2026');
+  });
+
   it('lleva número, fecha, cliente, obra, concepto, monto, moneda y medio (CA-5.1)', () => {
     const html = plantillaRecibo(base);
     expect(html).toContain('REC-2026-0007');
