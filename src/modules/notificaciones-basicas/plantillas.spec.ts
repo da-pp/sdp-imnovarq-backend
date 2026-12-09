@@ -82,3 +82,40 @@ describe('plantilla: todos los tipos producen asunto y texto', () => {
     expect(e.texto).toContain('Innovarq');
   });
 });
+
+describe('plantilla DEVOLUCION_REGISTRADA (005, T036)', () => {
+  it('lleva monto, número de constancia y el enlace a Mis pagos', () => {
+    const e = plantilla(
+      {
+        tipo: 'DEVOLUCION_REGISTRADA',
+        para: 'ana@a.test',
+        datos: {
+          devolucionId: 'd-1',
+          numero: 'DEV-2026-0001',
+          monto: '1500.00',
+          moneda: 'ARS',
+          nombre: 'Casa Belgrano',
+        },
+      },
+      WEB,
+    );
+    expect(e.texto).toContain('DEV-2026-0001');
+    expect(e.texto).toContain('1.500,00');
+    expect(e.texto).toContain(`${WEB}/mi-obra/pagos`);
+  });
+});
+
+describe('plantilla LIQUIDACION_CANCELACION (005, CA-7.2)', () => {
+  it('lleva a la carpeta de la obra, donde se confirma el saldo', () => {
+    const e = plantilla(
+      {
+        tipo: 'LIQUIDACION_CANCELACION',
+        para: 'adm@a.test',
+        datos: { obraId: 'o-1', nombre: 'Casa Belgrano' },
+      },
+      WEB,
+    );
+    expect(e.texto).toContain(`${WEB}/obras/o-1`);
+    expect(e.texto).not.toContain('/administracion/obras');
+  });
+});

@@ -43,6 +43,15 @@ export class DocumentoService {
     return a;
   }
 
+  /** Nombre e imagen de la firma para cualquier PDF del estudio (también el recibo, 004). */
+  async firmante(): Promise<{ firma: string; firmaImagen?: string }> {
+    const a = await this.firma();
+    return {
+      firma: a ? `Arq. ${a.nombre} ${a.apellido}`.trim() : 'Innovarq',
+      firmaImagen: await this.firmaImagen(a?.firmaKey),
+    };
+  }
+
   /** T043: la imagen de la firma como data URI; si no se puede leer, el PDF lleva solo el nombre. */
   private async firmaImagen(key: string | null | undefined) {
     if (!key) return undefined;

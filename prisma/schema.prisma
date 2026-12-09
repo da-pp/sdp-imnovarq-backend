@@ -117,6 +117,8 @@ model Usuario {
   preferencias         PreferenciaNotificacion[]
   ficha                Cliente?
   conexionGoogle       ConexionGoogle?
+  /// Spec 005: obras donde es el diseñador asignado.
+  obrasDisenadas       Obra[]                    @relation("obra_disenador")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -381,6 +383,7 @@ model Cliente {
   citas             Cita[]
   relevamientos     Relevamiento[]
   presupuestos      Presupuesto[]
+  obras             Obra[]
 
   @@index([estado])
   @@map("clientes")
@@ -698,6 +701,11 @@ model Presupuesto {
   aperturas    Apertura[]
   aceptaciones Aceptacion[]
   solicitudes  SolicitudCambios[]
+  /// Spec 004: cuotas a cobrar, materializadas al aceptar.
+  cuotasCobro  Cuota[]
+  cambiosPlan  CambioPlan[]
+  /// Spec 005: la obra que nació de este presupuesto al validarse la seña.
+  obraCreada   Obra?
 
   @@unique([numero, version])
   @@index([clienteId])
@@ -851,4 +859,386 @@ model SolicitudCambios {
 
   @@index([presupuestoId])
   @@map("solicitudes_cambios")
+}
+
+// ─── Spec 004: cobros, cuotas y recibos ─────────────────────────────────
+
+/// Máquina de estados en .sdd/base/estados.md (Cuota).
+enum EstadoCuota {
+  PROGRAMADA
+  HABILITADA
+  EN_VALIDACION
+  PAGADA
+  VENCIDA
+  /// La obra se canceló sin que se pagara (N-017): no se cobra ni se recuerda.
+  ANULADA
+
+  @@map("estado_cuota")
+}
+
+enum EstadoComprobante {
+  SUBIDO
+  VALIDADO
+  RECHAZADO
+
+  @@map("estado_comprobante")
+}
+
+enum MedioPago {
+  TRANSFERENCIA
+  EFECTIVO
+
+  @@map("medio_pago")
+}
+
+enum EstadoRecibo {
+  EMITIDO
+  ANULADO
+
+  @@map("estado_recibo")
+}
+
+/// Cuota a cobrar (plan 004 §5), materializada desde el plan del presupuesto
+/// aceptado. Sin pagos parciales (D-008): se paga entera. `version` es el
+/// control optimista de las transiciones (plan §9).
+model Cuota {
+  id                   String          @id @default(uuid(7)) @db.Uuid
+  presupuestoId        String          @map("presupuesto_id") @db.Uuid
+  /// Obra de la spec 005, sin FK hasta entonces.
+  obraId               String?         @map("obra_id") @db.Uuid
+  numero               Int
+  concepto             String
+  monto                Decimal         @db.Decimal(14, 2)
+  moneda               Moneda
+  disparadorTipo       DisparadorCuota @map("disparador_tipo")
+  disparadorValor      Json?           @map("disparador_valor")
+  /// Vencimiento: la fecha fija, o la calculada al validar la seña (RELATIVO).
+  fechaPrevista        DateTime?       @map("fecha_prevista") @db.Date
+  estado               EstadoCuota     @default(PROGRAMADA)
+  esSena               Boolean         @default(false) @map("es_sena")
+  version              Int             @default(0)
+  habilitadaEn         DateTime?       @map("habilitada_en") @db.Timestamptz(3)
+  pagadaEn             DateTime?       @map("pagada_en") @db.Timestamptz(3)
+  /// Recordatorios ya enviados (CA-8.1): el job diario no los repite.
+  recordatorioPrevioEn DateTime?       @map("recordatorio_previo_en") @db.Timestamptz(3)
+  recordatorioDiaEn    DateTime?       @map("recordatorio_dia_en") @db.Timestamptz(3)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  presupuesto  Presupuesto   @relation(fields: [presupuestoId], references: [id])
+  comprobantes Comprobante[]
+  pagos        Pago[]
+
+  @@unique([presupuestoId, numero])
+  @@index([estado, fechaPrevista])
+  @@index([obraId])
+  @@map("cuotas")
+}
+
+/// Comprobante de transferencia que sube el cliente o un contacto Completo (RF-1).
+model Comprobante {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  cuotaId        String            @map("cuota_id") @db.Uuid
+  subidoPorId    String            @map("subido_por") @db.Uuid
+  montoDeclarado Decimal           @map("monto_declarado") @db.Decimal(14, 2)
+  fecha          DateTime          @db.Date
+  archivoId      String            @map("archivo_id") @db.Uuid
+  estado         EstadoComprobante @default(SUBIDO)
+  motivoRechazo  String?           @map("motivo_rechazo")
+  revisadoPorId  String?           @map("revisado_por") @db.Uuid
+  revisadoEn     DateTime?         @map("revisado_en") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  cuota Cuota @relation(fields: [cuotaId], references: [id])
+
+  @@index([cuotaId])
+  @@index([estado])
+  @@map("comprobantes")
+}
+
+/// Pago validado (RF-2) o registrado a mano por Administración (RF-4).
+model Pago {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  cuotaId           String    @map("cuota_id") @db.Uuid
+  monto             Decimal   @db.Decimal(14, 2)
+  moneda            Moneda
+  medio             MedioPago
+  fechaAcreditacion DateTime  @map("fecha_acreditacion") @db.Date
+  comprobanteIds    String[]  @map("comprobante_ids") @db.Uuid
+  /// Recibo firmado (efectivo) o comprobante (transferencia) del pago manual.
+  adjuntoId         String?   @map("adjunto_id") @db.Uuid
+  registradoPorId   String    @map("registrado_por") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  cuota   Cuota    @relation(fields: [cuotaId], references: [id])
+  recibos Recibo[]
+
+  /// Sin pagos parciales (D-008): una cuota tiene un solo pago.
+  @@unique([cuotaId])
+  @@map("pagos")
+}
+
+/// Recibo interno no fiscal (RF-5): inmutable; se anula con motivo y se reemite.
+model Recibo {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  numero           String       @unique
+  pagoId           String       @map("pago_id") @db.Uuid
+  plantilla        String       @default("oscura")
+  pdfKey           String?      @map("pdf_key")
+  estado           EstadoRecibo @default(EMITIDO)
+  motivoAnulacion  String?      @map("motivo_anulacion")
+  anuladoPorId     String?      @map("anulado_por") @db.Uuid
+  anuladoEn        DateTime?    @map("anulado_en") @db.Timestamptz(3)
+  reemplazadoPorId String?      @unique @map("reemplazado_por") @db.Uuid
+  emitidoPorId     String       @map("emitido_por") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  pago Pago @relation(fields: [pagoId], references: [id])
+
+  @@index([pagoId])
+  @@map("recibos")
+}
+
+/// Historial del plan de cuotas editado con la obra en curso (CA-7.3).
+model CambioPlan {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  presupuestoId String   @map("presupuesto_id") @db.Uuid
+  version       Int
+  /// Cuotas antes y después del cambio.
+  detalle       Json
+  usuarioId     String   @map("usuario_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@unique([presupuestoId, version])
+  @@map("cambios_plan")
+}
+
+/// Cuentas del estudio para transferir, varias por moneda (CA-1.1).
+model CuentaBancariaEstudio {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  moneda    Moneda
+  banco     String
+  titular   String
+  cuit      String
+  cbu       String?
+  alias     String?
+  activa    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([moneda, activa])
+  @@map("cuentas_bancarias_estudio")
+}
+
+/// Numeración correlativa por tipo y año (REC-2026-0001); los presupuestos
+/// conservan su tabla de la 003.
+model SecuenciaNumeracion {
+  tipo   String
+  anio   Int
+  ultimo Int
+
+  @@id([tipo, anio])
+  @@map("secuencias_numeracion")
+}
+
+// ─── Spec 005: obras, ficha técnica y checklist del cliente ──────────────────
+
+/// Estados de la obra (.sdd/base/estados.md). FINALIZADA, EN_GARANTIA y
+/// CERRADA llegan con la spec 019.
+enum EstadoObra {
+  PENDIENTE_DE_INICIO
+  EN_CURSO
+  SUSPENDIDA
+  FINALIZADA
+  EN_GARANTIA
+  CERRADA
+  CANCELADA
+
+  @@map("estado_obra")
+}
+
+enum EstadoItemChecklist {
+  PENDIENTE
+  COMPLETO
+
+  @@map("estado_item_checklist")
+}
+
+enum EstadoLiquidacion {
+  PROPUESTA
+  CONFIRMADA
+  /// Cuota de saldo pagada o devolución registrada (T036).
+  SALDADA
+
+  @@map("estado_liquidacion")
+}
+
+/// La obra (RF-1): nace al validarse la seña de un presupuesto, una sola vez.
+model Obra {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  nombre           String
+  clienteId        String     @map("cliente_id") @db.Uuid
+  presupuestoId    String     @unique @map("presupuesto_id") @db.Uuid
+  estado           EstadoObra @default(PENDIENTE_DE_INICIO)
+  /// CA-3.1: sin diseñador, la obra es "sin diseño" y no exige diseño aprobado.
+  tieneDiseno      Boolean    @default(false) @map("tiene_diseno")
+  disenadorId      String?    @map("disenador_id") @db.Uuid
+  mesesGarantia    Int        @map("meses_garantia")
+  fechaInicio      DateTime?  @map("fecha_inicio") @db.Timestamptz(3)
+  fechaFinEstimada DateTime?  @map("fecha_fin_estimada") @db.Date
+  fechaFinReal     DateTime?  @map("fecha_fin_real") @db.Date
+  /// Bloqueo optimista de las transiciones.
+  version          Int        @default(0)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cliente       Cliente                  @relation(fields: [clienteId], references: [id])
+  presupuesto   Presupuesto              @relation(fields: [presupuestoId], references: [id])
+  disenador     Usuario?                 @relation("obra_disenador", fields: [disenadorId], references: [id])
+  ficha         FichaTecnica?
+  historial     HistorialFicha[]
+  checklist     ItemChecklist[]
+  cambiosEstado CambioEstadoObra[]
+  liquidaciones LiquidacionCancelacion[]
+
+  @@index([clienteId])
+  @@index([estado, fechaFinEstimada])
+  @@index([disenadorId])
+  @@map("obras")
+}
+
+/// Ficha técnica (RF-2), 1 a 1 con la obra; se prellena desde el relevamiento.
+model FichaTecnica {
+  obraId               String        @id @map("obra_id") @db.Uuid
+  direccion            String
+  superficieTotal      Decimal?      @map("superficie_total") @db.Decimal(10, 2)
+  superficieIntervenir Decimal?      @map("superficie_intervenir") @db.Decimal(10, 2)
+  tipoInmueble         TipoInmueble? @map("tipo_inmueble")
+  piso                 String?
+  ascensor             Boolean?
+  estructura           String?
+  estadoPrevio         String?       @map("estado_previo")
+  /// { agua, luz, gas }
+  servicios            Json?
+  acopio               String?
+  /// Franjas permitidas por día: recortan turnos y entregas (CA-2.3).
+  horariosPermitidos   Json?         @map("horarios_permitidos")
+  /// Ruido, carga y descarga, uso del ascensor.
+  reglamento           Json?
+  gremios              String[]      @default([])
+  /// Municipales o del consorcio.
+  permisos             Json?
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@map("fichas_tecnicas")
+}
+
+/// CA-2.4: cada cambio de un campo de la ficha.
+model HistorialFicha {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  obraId    String   @map("obra_id") @db.Uuid
+  campo     String
+  antes     Json?
+  despues   Json?
+  usuarioId String   @map("usuario_id") @db.Uuid
+  fecha     DateTime @default(now()) @db.Timestamptz(3)
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@index([obraId, fecha])
+  @@map("historial_ficha")
+}
+
+/// Checklist de datos del cliente (RF-4): un ítem por artefacto y ambiente.
+model ItemChecklist {
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  obraId               String              @map("obra_id") @db.Uuid
+  ambiente             String
+  concepto             String
+  medidas              String?
+  modelo               String?
+  fotoArchivoId        String?             @map("foto_archivo_id") @db.Uuid
+  fechaLimite          DateTime?           @map("fecha_limite") @db.Date
+  estado               EstadoItemChecklist @default(PENDIENTE)
+  completadoPor        String?             @map("completado_por") @db.Uuid
+  completadoEn         DateTime?           @map("completado_en") @db.Timestamptz(3)
+  /// Recordatorios ya enviados (CA-4.3): el barrido diario no los repite.
+  recordatorioPrevioEn DateTime?           @map("recordatorio_previo_en") @db.Timestamptz(3)
+  recordatorioDiaEn    DateTime?           @map("recordatorio_dia_en") @db.Timestamptz(3)
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@index([obraId, ambiente])
+  @@index([estado, fechaLimite])
+  @@map("items_checklist")
+}
+
+/// Trazabilidad de cada transición (Constitución IV), con motivo y si el cliente lo ve.
+model CambioEstadoObra {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  obraId         String      @map("obra_id") @db.Uuid
+  de             EstadoObra?
+  a              EstadoObra
+  motivo         String?
+  visibleCliente Boolean     @default(false) @map("visible_cliente")
+  /// null: lo hizo el sistema (alta por la seña).
+  usuarioId      String?     @map("usuario_id") @db.Uuid
+  fecha          DateTime    @default(now()) @db.Timestamptz(3)
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@index([obraId, fecha])
+  @@map("cambios_estado_obra")
+}
+
+/// RF-7: saldo con el cliente al cancelar, por moneda. saldo > 0: a devolver.
+model LiquidacionCancelacion {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  obraId        String            @map("obra_id") @db.Uuid
+  moneda        Moneda
+  cobrado       Decimal           @db.Decimal(14, 2)
+  ejecutado     Decimal           @db.Decimal(14, 2)
+  comprometido  Decimal           @db.Decimal(14, 2)
+  gastos        Decimal           @db.Decimal(14, 2)
+  saldo         Decimal           @db.Decimal(14, 2)
+  estado        EstadoLiquidacion @default(PROPUESTA)
+  confirmadoPor String?           @map("confirmado_por") @db.Uuid
+  confirmadoEn  DateTime?         @map("confirmado_en") @db.Timestamptz(3)
+  /// Cuota «Saldo por cancelación» cuando el cliente debe (T036).
+  cuotaId       String?           @unique @map("cuota_id") @db.Uuid
+  saldadaEn     DateTime?         @map("saldada_en") @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  obra       Obra        @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  devolucion Devolucion?
+
+  @@unique([obraId, moneda])
+  @@map("liquidaciones_cancelacion")
+}
+
+/// Devolución del saldo de cancelación al cliente (T036, N-017): una por
+/// liquidación, por el total; su constancia se numera DEV-AAAA-NNNN.
+model Devolucion {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  liquidacionId String    @unique @map("liquidacion_id") @db.Uuid
+  monto         Decimal   @db.Decimal(14, 2)
+  moneda        Moneda
+  medio         MedioPago
+  fecha         DateTime  @db.Date
+  /// Comprobante de la transferencia (o recibo firmado) del estudio.
+  adjuntoId     String    @map("adjunto_id") @db.Uuid
+  numero        String    @unique
+  pdfKey        String?   @map("pdf_key")
+  registradaPor String    @map("registrada_por") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  liquidacion LiquidacionCancelacion @relation(fields: [liquidacionId], references: [id])
+
+  @@map("devoluciones")
 }

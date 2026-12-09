@@ -155,6 +155,42 @@ export const CATALOGO_ERRORES = {
     status: 403,
     titulo: 'Tu acceso no permite aceptar ni pedir cambios',
   },
+
+  // Spec 004 (plan §6)
+  CUOTA_NO_HABILITADA: {
+    status: 409,
+    titulo: 'La cuota no está habilitada para pagarse',
+  },
+  MONTO_INSUFICIENTE: {
+    status: 409,
+    titulo: 'Lo recibido no cubre el total de la cuota',
+  },
+  CUOTA_PAGADA_NO_EDITABLE: {
+    status: 409,
+    titulo: 'Una cuota pagada o en validación no se edita',
+  },
+  RECIBO_ANULADO: { status: 409, titulo: 'El recibo ya está anulado' },
+  CUOTA_MODIFICADA: {
+    status: 409,
+    titulo: 'La cuota cambió mientras la revisabas: volvé a cargarla',
+  },
+  COMPROBANTE_YA_REVISADO: {
+    status: 409,
+    titulo: 'El comprobante ya fue validado o rechazado',
+  },
+  ARCHIVO_INVALIDO: {
+    status: 400,
+    titulo: 'El archivo debe ser una imagen o un PDF de hasta 10 MB',
+  },
+  // Spec 005
+  OBRA_MODIFICADA: {
+    status: 409,
+    titulo: 'La obra cambió mientras la mirabas: volvé a cargarla',
+  },
+  CONDICIONES_INICIO_INCUMPLIDAS: {
+    status: 409,
+    titulo: 'Faltan condiciones para iniciar la obra',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

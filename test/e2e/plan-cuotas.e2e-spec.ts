@@ -244,9 +244,14 @@ describe('Plan de cuotas (RF-10)', () => {
       recurso: 'plan-cuotas',
       accion: 'EDITAR',
     } as const;
-    await ctx.prisma.permiso.update({
+    // La fila puede no existir todavía si este archivo corre solo.
+    const antes = await ctx.prisma.permiso.findUnique({
       where: { perfil_recurso_accion: fila },
-      data: { permitido: true },
+    });
+    await ctx.prisma.permiso.upsert({
+      where: { perfil_recurso_accion: fila },
+      create: { ...fila, permitido: true, editable: true },
+      update: { permitido: true, editable: true },
     });
     try {
       const adm = await sesionComo(ctx, 'ADMINISTRACION');
@@ -259,10 +264,15 @@ describe('Plan de cuotas (RF-10)', () => {
       ])
         esProblema(await pedido.set(adm.auth), 403, 'SIN_PERMISO');
     } finally {
-      await ctx.prisma.permiso.update({
-        where: { perfil_recurso_accion: fila },
-        data: { permitido: false },
-      });
+      if (antes)
+        await ctx.prisma.permiso.update({
+          where: { perfil_recurso_accion: fila },
+          data: { permitido: antes.permitido, editable: antes.editable },
+        });
+      else
+        await ctx.prisma.permiso.delete({
+          where: { perfil_recurso_accion: fila },
+        });
     }
   });
 });

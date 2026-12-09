@@ -37,6 +37,21 @@ function email(
   return { asunto, html, texto };
 }
 
+/** "2031-03-01" → "01/03/2031" (fechas sin hora, como los vencimientos). */
+const fechaDia = (v: unknown) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(txt(v));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
+/** "1250000.50" en ARS → "$ 1.250.000,50"; en USD, "US$". */
+const monto = (v: unknown, moneda: unknown) => {
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(txt(v));
+  if (!m) return txt(v);
+  const entero = m[1].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const signo = moneda === 'USD' ? 'US$' : '$';
+  return `${signo} ${entero},${(m[2] ?? '').padEnd(2, '0')}`;
+};
+
 /** Fecha y hora del estudio (Argentina), por ejemplo 07/12/2026 12:30. */
 const fechaHora = (v: unknown) => {
   const d = new Date(txt(v));
@@ -211,5 +226,197 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         },
       );
     }
+    // Spec 004: al cliente.
+    case 'CUOTA_HABILITADA':
+      return email(
+        `Cuota ${txt(d.numero)} habilitada para pagar`,
+        [
+          `Hola ${txt(d.nombre)}, la cuota ${txt(d.numero)} (${txt(d.concepto)}) de «${txt(d.objeto)}» ya se puede pagar: ${monto(d.monto, d.moneda)}.`,
+          ...(txt(d.venceEn) ? [`Vence el ${fechaDia(d.venceEn)}.`] : []),
+          'Desde tu portal ves los datos para transferir y subís el comprobante.',
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    // Spec 004: a Administración.
+    case 'COMPROBANTE_SUBIDO':
+      return email(
+        `Comprobante de ${txt(d.cliente)} para validar`,
+        [
+          `${txt(d.cliente)} subió un comprobante por ${monto(d.monto, d.moneda)} para la cuota ${txt(d.numero)} de «${txt(d.objeto)}».`,
+          'Revisalo y validalo cuando lo recibido cubra el total de la cuota, o rechazalo con un motivo.',
+        ],
+        { texto: 'Ver comprobantes', url: `${webUrl}/administracion/cobros` },
+      );
+    case 'COMPROBANTE_RECHAZADO':
+      return email(
+        `Tu comprobante de la cuota ${txt(d.numero)} fue rechazado`,
+        [
+          `Hola ${txt(d.nombre)}, el comprobante por ${monto(d.monto, d.moneda)} de la cuota ${txt(d.numero)} de «${txt(d.objeto)}» no se pudo validar.`,
+          `Motivo: ${txt(d.motivo)}`,
+          'Podés subir otro comprobante desde tu portal.',
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    case 'PAGO_VALIDADO':
+      return email(
+        `Pago recibido: cuota ${txt(d.numero)} de «${txt(d.objeto)}»`,
+        [
+          `Se registró el pago de la cuota ${txt(d.numero)} (${txt(d.concepto)}) de ${txt(d.cliente)}: ${monto(d.monto, d.moneda)}.`,
+          ...(txt(d.recibo)
+            ? [`Recibo interno ${txt(d.recibo)} (no válido como factura).`]
+            : []),
+        ],
+        { texto: 'Ver pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    case 'PLAN_MODIFICADO': {
+      const detalle = Array.isArray(d.detalle) ? d.detalle.map(txt) : [];
+      return email(
+        `Cambió el plan de cuotas de «${txt(d.objeto)}»`,
+        [
+          `La arquitecta actualizó el plan de cuotas (versión ${txt(d.version)}); el total no cambia. Montos en ${txt(d.moneda)}:`,
+          ...detalle,
+        ],
+        { texto: 'Ver el plan', url: `${webUrl}/mi-obra/pagos` },
+      );
+    }
+    case 'CUOTA_RECORDATORIO': {
+      const vence = txt(d.venceEn) ? fechaDia(d.venceEn) : '';
+      const cuando =
+        d.estado === 'VENCIDA'
+          ? `venció el ${vence}`
+          : d.cuando === 'DIA'
+            ? 'vence hoy'
+            : vence
+              ? `vence el ${vence}`
+              : 'está pendiente de pago';
+      return email(
+        `Recordatorio: cuota ${txt(d.numero)} de «${txt(d.objeto)}»`,
+        [
+          `Hola ${txt(d.nombre)}, la cuota ${txt(d.numero)} (${txt(d.concepto)}) por ${monto(d.monto, d.moneda)} ${cuando}.`,
+          'Desde tu portal ves los datos para transferir y subís el comprobante. Si ya pagaste, no hace falta que hagas nada más.',
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    }
+    case 'CUOTA_VENCIDA':
+      return email(
+        `Cuota vencida: ${txt(d.cliente)}`,
+        [
+          `La cuota ${txt(d.numero)} de «${txt(d.objeto)}» (${txt(d.cliente)}) por ${monto(d.monto, d.moneda)} venció el ${fechaDia(d.venceEn)} sin pago.`,
+          'Figura en la lista de morosos, desde donde podés mandarle un recordatorio.',
+        ],
+        { texto: 'Ver morosos', url: `${webUrl}/administracion/cobros` },
+      );
+    case 'ALERTA_EJECUTADO':
+      return email(
+        `Lo pagado se adelantó a lo ejecutado en «${txt(d.objeto)}»`,
+        [
+          `El cliente lleva pagado el ${txt(d.pagadoPct)} % y la obra tiene certificado el ${txt(d.ejecutadoPct)} %: más de ${txt(d.umbralPct)} puntos de diferencia.`,
+        ],
+        {
+          texto: 'Abrir el presupuesto',
+          url: `${webUrl}/presupuestos/${encodeURIComponent(txt(d.presupuestoId))}`,
+        },
+      );
+    case 'CHECKLIST_RECORDATORIO': {
+      const items = (Array.isArray(d.items) ? d.items : []) as {
+        ambiente?: unknown;
+        concepto?: unknown;
+      }[];
+      const cuando =
+        d.cuando === 'DIA'
+          ? 'vence hoy'
+          : `vence el ${fechaDia(d.fechaLimite)}`;
+      return email(
+        `Faltan datos de tu obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, para avanzar con el diseño necesitamos estos datos, y el plazo ${cuando}:`,
+          ...items.map(
+            (i) =>
+              `• ${txt(i.ambiente)}: ${txt(i.concepto)} (medidas y modelo)`,
+          ),
+          'Los cargás desde tu portal; si tenés una foto, sumala.',
+        ],
+        { texto: 'Completar los datos', url: `${webUrl}/mi-obra/checklist` },
+      );
+    }
+    case 'OBRA_INICIADA':
+      return email(
+        `Arrancó la obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» ya está en curso.`,
+          'Desde la app seguís el avance, el cronograma y lo que te toca.',
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'OBRA_SUSPENDIDA':
+      return email(
+        `Obra suspendida: «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» quedó suspendida${d.motivo ? `: ${txt(d.motivo)}` : '.'}`,
+          'Las tareas en curso se pausan hasta que se reanude. Te avisamos cuando eso pase.',
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'OBRA_REANUDADA':
+      return email(
+        `Se reanudó la obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» vuelve a estar en curso. El cronograma se recalculó.`,
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'OBRA_CANCELADA':
+      return email(
+        `Obra cancelada: «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» se canceló${d.motivo ? `: ${txt(d.motivo)}` : '.'}`,
+          'Las tareas abiertas se cerraron. Administración se va a comunicar para cerrar las cuentas.',
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'EVENTO_DESCARTADO':
+      return email(
+        `Un evento no se pudo procesar: ${txt(d.topico)}`,
+        [
+          `El evento ${txt(d.topico)} (${txt(d.id)}) agotó sus reintentos y quedó descartado. Mientras no se reprocese, lo que dispara no ocurre (por ejemplo, una seña validada no crea la obra).`,
+          `Último error: ${txt(d.error)}`,
+          `Para reprocesarlo, en el servidor del backend: ${txt(d.comando)}`,
+        ],
+        {
+          texto: 'Ver en la auditoría',
+          url: `${webUrl}/sistema/auditoria?accion=EVENTO_DESCARTADO`,
+        },
+      );
+    case 'LIQUIDACION_CANCELACION':
+      return email(
+        `Saldo a confirmar: «${txt(d.nombre)}» se canceló`,
+        [
+          `La obra «${txt(d.nombre)}» se canceló. El sistema calculó el saldo con el cliente por moneda: revisalo, confirmalo y registrá la devolución o el cobro final.`,
+        ],
+        {
+          texto: 'Revisar el saldo',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    case 'DEVOLUCION_REGISTRADA':
+      return email(
+        `Te devolvimos el saldo de «${txt(d.nombre)}»`,
+        [
+          `Registramos la devolución del saldo a tu favor por la cancelación de la obra «${txt(d.nombre)}»: ${monto(d.monto, d.moneda)}. Constancia ${txt(d.numero)} (comprobante interno, no válido como factura).`,
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    case 'OBRA_ASIGNADA':
+      return email(
+        `Te sumaron a la obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, te asignaron como diseñador de la obra «${txt(d.nombre)}». Ya la ves en tu lista de obras, con su ficha técnica.`,
+        ],
+        {
+          texto: 'Abrir la obra',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
   }
 }

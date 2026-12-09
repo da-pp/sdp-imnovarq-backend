@@ -1,6 +1,7 @@
 // Dobles de los puertos de la spec 001 (plan §6.1). El token de inyección de
 // cada puerto es su nombre; la implementación real se registra con ese token.
 
+import { randomUUID } from 'node:crypto';
 export const PUERTOS = {
   notificador: 'NotificadorPort',
   reloj: 'RelojPort',
@@ -32,7 +33,25 @@ export type TipoMensaje =
   | 'PRESUPUESTO_ACEPTADO' // a la Arquitecta: datos.presupuestoId, datos.codigo
   | 'PRESUPUESTO_CAMBIOS_SOLICITADOS' // a la Arquitecta: datos.comentario
   | 'PRESUPUESTO_PEDIDO_ACTUALIZACION' // a la Arquitecta, desde un link vencido
-  | 'PRESUPUESTO_VENCIDO'; // a la Arquitecta: datos.presupuestoId
+  | 'PRESUPUESTO_VENCIDO' // a la Arquitecta: datos.presupuestoId
+  // Spec 004
+  | 'CUOTA_HABILITADA' // al cliente: datos.cuotaId
+  | 'COMPROBANTE_SUBIDO' // a Administración: datos.comprobanteId
+  | 'COMPROBANTE_RECHAZADO' // a quien lo subió: datos.comprobanteId, motivo
+  | 'PAGO_VALIDADO' // al cliente y a la Arquitecta: datos.cuotaId
+  | 'PLAN_MODIFICADO' // al cliente y a Administración: datos.presupuestoId, version, detalle
+  | 'CUOTA_RECORDATORIO' // al cliente: datos.cuotaId, cuando (PREVIO, DIA o MANUAL)
+  | 'CUOTA_VENCIDA' // a Administración: datos.cuotaId
+  | 'ALERTA_EJECUTADO' // a la Arquitecta: datos.presupuestoId, pagadoPct, ejecutadoPct
+  | 'OBRA_ASIGNADA' // a quien se suma al equipo: datos.obraId, nombre, rol
+  | 'CHECKLIST_RECORDATORIO' // al cliente: datos.obraId, cuando (PREVIO o DIA), items
+  | 'OBRA_INICIADA' // a cliente, diseñador y contratistas: datos.obraId
+  | 'OBRA_SUSPENDIDA' // a todos; al cliente, el motivo solo si es visible
+  | 'OBRA_REANUDADA' // a todos: datos.obraId
+  | 'OBRA_CANCELADA' // a todos: datos.obraId, motivo (al cliente)
+  | 'LIQUIDACION_CANCELACION' // a Administración: datos.obraId
+  | 'DEVOLUCION_REGISTRADA' // al titular: datos.devolucionId, numero, monto, moneda, nombre
+  | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
   tipo: TipoMensaje;
@@ -210,7 +229,8 @@ export class AlmacenamientoEnMemoria {
     tipo: string;
     contenido: Buffer;
   }): Promise<{ key: string }> {
-    const key = `memoria/${this.guardados.length + 1}-${archivo.nombre}`;
+    // Único entre procesos: los archivos de e2e en paralelo comparten la base (storage_key único).
+    const key = `memoria/${randomUUID()}-${archivo.nombre}`;
     this.contenidos.set(key, archivo.contenido);
     this.guardados.push({
       key,

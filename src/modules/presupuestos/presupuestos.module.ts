@@ -28,6 +28,7 @@ import { ClausulasPresupuestoService } from './clausulas.service.js';
 import { VersionesController } from './versiones/versiones.controller.js';
 import { VersionesService } from './versiones/versiones.service.js';
 import { ContenidoService } from './contenido.service.js';
+import { EventosPresupuestoSinConsumidor } from './eventos-sin-consumidor.js';
 import { PresupuestosController } from './presupuestos.controller.js';
 import { PresupuestosService } from './presupuestos.service.js';
 
@@ -66,6 +67,7 @@ import { PresupuestosService } from './presupuestos.service.js';
     ProgramadorPdf,
     ProgramadorConstancia,
     VigenciaService,
+    EventosPresupuestoSinConsumidor,
     { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestoAceptadoReal },
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],

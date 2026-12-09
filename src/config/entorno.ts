@@ -94,6 +94,22 @@ const esquema = z
     // PDF de presupuestos (spec 003, D-025): cuántos genera Chromium a la vez y,
     // si no se usa el que instala Playwright, la ruta del ejecutable.
     PDF_CONCURRENCIA: z.coerce.number().int().positive().default(2),
+
+    // Cobros (spec 004, CA-9.3, N-010): puntos porcentuales que lo pagado puede
+    // adelantarse a lo ejecutado antes de avisar a la Arquitecta. Pasa a
+    // parámetros del estudio con la spec 020.
+    COBROS_UMBRAL_ALERTA_PCT: z.coerce.number().min(0).max(100).default(15),
+    // Obras (spec 005, plan §9): en desarrollo, da por cumplidas las condiciones
+    // de inicio que dependen de specs posteriores (cronograma, tareas, diseño).
+    // Prohibido en producción.
+    // Obras (spec 005, N-015): garantía por defecto (CA-2.1) y plazo para el
+    // checklist del cliente (CA-4.1). Pasan a parámetros del estudio con la 020.
+    OBRAS_GARANTIA_MESES: z.coerce.number().int().min(0).max(120).default(12),
+    OBRAS_CHECKLIST_DIAS: z.coerce.number().int().min(1).max(365).default(14),
+    OBRAS_SIMULAR_CONDICIONES: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     CHROMIUM_RUTA: texto
       .refine(isAbsolute, 'debe ser una ruta absoluta')
       .optional(),
@@ -117,6 +133,12 @@ const esquema = z
         message: 'obligatoria con GOOGLE_DRIVE_CARPETA',
       });
     if (env.NODE_ENV !== 'production') return;
+    if (env.OBRAS_SIMULAR_CONDICIONES)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OBRAS_SIMULAR_CONDICIONES'],
+        message: 'no se admite en producción',
+      });
     if (env.CORS_ORIGENES_EXTRA.length)
       ctx.addIssue({
         code: 'custom',

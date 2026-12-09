@@ -92,3 +92,17 @@ export const Binario = (mime: string, description = 'El archivo') =>
     description,
     content: { [mime]: { schema: { type: 'string', format: 'binary' } } },
   });
+
+export type ArchivoDeFormulario = {
+  campo: string;
+  descripcion: string;
+  requerido?: boolean;
+};
+
+/**
+ * Campo de archivo de un cuerpo multipart validado con `@Body({ schema })`:
+ * el esquema de Zod describe los campos de texto y Nest lo publica como
+ * cuerpo, sin el archivo; `completarDocumento` lo suma.
+ */
+export const ArchivoEnFormulario = (archivo: ArchivoDeFormulario) =>
+  ApiExtension('x-archivos', [archivo]);

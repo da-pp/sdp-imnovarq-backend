@@ -64,6 +64,45 @@ export class ArchivosService {
       });
       if (p) return p.clienteId;
     }
+    // Spec 004: comprobantes de una cuota.
+    if (uuid && entidad === 'cuota') {
+      const c = await this.prisma.cuota.findUnique({
+        where: { id: entidadId },
+        select: { presupuesto: { select: { clienteId: true } } },
+      });
+      if (c) return c.presupuesto.clienteId;
+    }
+    if (uuid && entidad === 'recibo') {
+      const r = await this.prisma.recibo.findUnique({
+        where: { id: entidadId },
+        select: {
+          pago: {
+            select: {
+              cuota: {
+                select: { presupuesto: { select: { clienteId: true } } },
+              },
+            },
+          },
+        },
+      });
+      if (r) return r.pago.cuota.presupuesto.clienteId;
+    }
+    // Spec 005: foto de un ítem del checklist.
+    if (uuid && entidad === 'item-checklist') {
+      const i = await this.prisma.itemChecklist.findUnique({
+        where: { id: entidadId },
+        select: { obra: { select: { clienteId: true } } },
+      });
+      if (i) return i.obra.clienteId;
+    }
+    // Spec 005: adjuntos de la ficha técnica de una obra.
+    if (uuid && entidad === 'obra') {
+      const o = await this.prisma.obra.findUnique({
+        where: { id: entidadId },
+        select: { clienteId: true },
+      });
+      if (o) return o.clienteId;
+    }
     throw new ErrorNegocio('NO_ENCONTRADO');
   }
 
@@ -137,6 +176,14 @@ export class ArchivosService {
       contenido,
       mime: miniatura ? 'image/webp' : archivo.mime,
     };
+  }
+
+  /** Sin control de permiso: el módulo dueño de la entidad ya lo validó (004, comprobantes). */
+  async contenido(id: string) {
+    const archivo = await this.prisma.archivo.findUnique({ where: { id } });
+    if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
+    const contenido = await this.almacenamiento.descargar(archivo.storageKey);
+    return { archivo, contenido, mime: archivo.mime };
   }
 
   async de(entidad: Entidad, ids: string[]) {

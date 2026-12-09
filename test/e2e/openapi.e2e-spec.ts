@@ -172,6 +172,38 @@ describe('OpenAPI (e2e)', () => {
       expect(op('/auth/google', 'post').responses['201']).toBeDefined();
     });
 
+    it('documenta las rutas de obras de la spec 005 (T028)', () => {
+      const obras = Object.entries(doc.paths).filter(
+        ([p]) => p.startsWith('/obras') || p === '/dashboard',
+      );
+      expect(obras.length).toBeGreaterThanOrEqual(15);
+      for (const [p, ops] of obras)
+        for (const [m, o] of Object.entries(
+          ops as Record<string, { summary?: string; tags?: string[] }>,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain('obras');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'Obra',
+          'CarpetaObra',
+          'ListaObras',
+          'FichaTecnica',
+          'ItemChecklist',
+          'CondicionesInicio',
+          'LiquidacionCancelacion',
+          'DashboardObras',
+        ]),
+      );
+      const inicio = codigos('/obras/{id}/iniciar', 'post', 409);
+      expect(inicio).toContain('CONDICIONES_INICIO_INCUMPLIDAS');
+      expect(inicio).toContain('OBRA_MODIFICADA');
+      const completar = op('/obras/{id}/checklist/{item}/completar', 'patch')
+        .requestBody?.content['multipart/form-data'];
+      expect(JSON.stringify(completar?.schema)).toContain('binary');
+    });
+
     it('documenta los cuerpos que no se validan con @Body({ schema })', () => {
       const editar = op('/yo', 'patch').requestBody?.content[
         'application/json'
