@@ -70,6 +70,6 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
     CreacionObras,
     ...PUERTOS_OBRAS,
   ],
-  exports: [CambiosDeEstado, CHECKLIST_COMPLETO],
+  exports: [CambiosDeEstado, CHECKLIST_COMPLETO, AccesoObras],
 })
 export class ObrasModule {}
