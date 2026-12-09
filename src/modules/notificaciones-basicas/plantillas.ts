@@ -375,6 +375,19 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
       );
+    case 'EVENTO_DESCARTADO':
+      return email(
+        `Un evento no se pudo procesar: ${txt(d.topico)}`,
+        [
+          `El evento ${txt(d.topico)} (${txt(d.id)}) agotó sus reintentos y quedó descartado. Mientras no se reprocese, lo que dispara no ocurre (por ejemplo, una seña validada no crea la obra).`,
+          `Último error: ${txt(d.error)}`,
+          `Para reprocesarlo, en el servidor del backend: ${txt(d.comando)}`,
+        ],
+        {
+          texto: 'Ver en la auditoría',
+          url: `${webUrl}/sistema/auditoria?accion=EVENTO_DESCARTADO`,
+        },
+      );
     case 'LIQUIDACION_CANCELACION':
       return email(
         `Saldo a confirmar: «${txt(d.nombre)}» se canceló`,

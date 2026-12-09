@@ -49,7 +49,8 @@ export type TipoMensaje =
   | 'OBRA_SUSPENDIDA' // a todos; al cliente, el motivo solo si es visible
   | 'OBRA_REANUDADA' // a todos: datos.obraId
   | 'OBRA_CANCELADA' // a todos: datos.obraId, motivo (al cliente)
-  | 'LIQUIDACION_CANCELACION'; // a Administración: datos.obraId
+  | 'LIQUIDACION_CANCELACION' // a Administración: datos.obraId
+  | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
   tipo: TipoMensaje;

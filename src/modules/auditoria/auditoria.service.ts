@@ -74,7 +74,9 @@ export type AccionAuditoria =
   | 'CUENTA_BANCARIA_CREADA'
   | 'CUENTA_BANCARIA_EDITADA'
   // Spec 005 (N-017)
-  | 'CUOTAS_ANULADAS';
+  | 'CUOTAS_ANULADAS'
+  // N-009
+  | 'EVENTO_DESCARTADO';
 
 export type Registro = {
   accion: AccionAuditoria;

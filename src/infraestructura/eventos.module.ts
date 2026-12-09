@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { OutboxModule, OutboxStorage } from '@nestjs/outbox';
 import { fromPrisma, PostgresOutboxStore } from '@nestjs/outbox/postgres';
+import { ReprocesoDescartes, VigiaDescartes } from './descartes.js';
 import { PrismaService } from './prisma.service.js';
 
 /**
@@ -21,6 +22,9 @@ import { PrismaService } from './prisma.service.js';
       useFactory: (prisma: PrismaService, storage: OutboxStorage) =>
         new PostgresOutboxStore({ executor: fromPrisma(prisma) }, storage),
     },
+    VigiaDescartes,
+    ReprocesoDescartes,
   ],
+  exports: [ReprocesoDescartes],
 })
 export class EventosModule {}

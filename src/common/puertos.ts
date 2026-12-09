@@ -52,7 +52,9 @@ export type TipoMensaje =
   | 'OBRA_SUSPENDIDA'
   | 'OBRA_REANUDADA'
   | 'OBRA_CANCELADA'
-  | 'LIQUIDACION_CANCELACION';
+  | 'LIQUIDACION_CANCELACION'
+  // N-009: a Sistema
+  | 'EVENTO_DESCARTADO';
 
 export type Mensaje = {
   tipo: TipoMensaje;
