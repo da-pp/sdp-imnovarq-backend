@@ -113,6 +113,16 @@ export class PublicoService {
         puedeAceptar: abierto,
         puedePedirCambios: abierto,
         puedePedirActualizacion: p.estado === 'VENCIDO' && !masNueva,
+        // CA-19.1: encargo aceptado en parte con partidas pendientes vigentes.
+        puedeAceptarPendientes:
+          p.estado === 'ACEPTADO' &&
+          !masNueva &&
+          p.partidas.some(
+            (x) =>
+              x.estado === 'PENDIENTE' &&
+              x.venceEn != null &&
+              x.venceEn > this.reloj.ahora(),
+          ),
       },
     };
   }

@@ -20,6 +20,8 @@ import {
   SesionOpcional,
   type UsuarioActual,
 } from '../../auth/sesion-actual.js';
+import { Requiere } from '../../permisos/requiere.js';
+import { PartidasPendientesService } from '../../presupuestos/partidas/partidas-pendientes.service.js';
 import { AceptacionService } from './aceptacion.service.js';
 import * as e from './esquemas.js';
 import { PublicoService } from './publico.service.js';
@@ -31,6 +33,7 @@ export class PublicoPresupuestosController {
   constructor(
     private readonly publico: PublicoService,
     private readonly aceptacion: AceptacionService,
+    private readonly pendientes: PartidasPendientesService,
   ) {}
 
   @Get(':token')
@@ -71,6 +74,32 @@ export class PublicoPresupuestosController {
     @Actual() u?: UsuarioActual,
   ) {
     return this.aceptacion.aceptar(token, d, c, u);
+  }
+
+  @Post(':token/partidas/aceptar')
+  @HttpCode(200)
+  @Requiere('presupuesto-cliente', 'APROBAR')
+  @Devuelve(respuestas.aceptado)
+  @Errores(
+    'NO_ENCONTRADO',
+    'TERMINOS_REQUERIDOS',
+    'SIN_PARTIDAS_ACEPTADAS',
+    'PERMISO_INSUFICIENTE',
+    'PARTIDA_VENCIDA',
+    'TRANSICION_INVALIDA',
+  )
+  @ApiOperation({
+    summary:
+      'Desde el link y con sesión, acepta partidas pendientes y vigentes de un encargo aceptado en parte (CA-19.1)',
+  })
+  async aceptarPendientes(
+    @Param('token') token: string,
+    @Body({ schema: e.aceptacion }) d: e.Aceptacion,
+    @Contexto() c: ContextoPeticion,
+    @Actual() u: UsuarioActual,
+  ) {
+    const p = await this.publico.porToken(token);
+    return this.pendientes.aceptar(p.id, d, c, u);
   }
 
   @Post(':token/pedir-cambios')

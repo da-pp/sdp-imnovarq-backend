@@ -250,7 +250,7 @@ describe('Vigencia, regeneración y anulación (RF-17, RF-18, RF-19)', () => {
         cliente.auth,
       );
       await api.post(`/presupuestos/${p.id}/confirmar-plan`, {});
-      return { p, cliente, placares, instalacion };
+      return { p, cliente, placares, instalacion, token };
     }
     const aceptarDespues = (
       cliente: Sesion,
@@ -336,6 +336,39 @@ describe('Vigencia, regeneración y anulación (RF-17, RF-18, RF-19)', () => {
       expect((await api.planSimple(res.body.id)).status).toBe(200);
       const envio = await api.post(`/presupuestos/${res.body.id}/enviar`);
       expect(envio.status, JSON.stringify(envio.body)).toBe(200);
+    });
+
+    // T044: desde el mismo link, con la sesión del cliente.
+    it('el link ofrece las pendientes vigentes y las acepta con la sesión del cliente', async () => {
+      const { cliente, placares, instalacion, token } = await encargoParcial();
+      const vista = (await api.publico.ver(token, cliente.auth)).body;
+      expect(vista.acciones).toMatchObject({
+        puedeAceptar: false,
+        puedeAceptarPendientes: true,
+      });
+
+      const porLink = (auth: Record<string, string>) =>
+        ctx
+          .http()
+          .post(`/api/v1/publico/presupuestos/${token}/partidas/aceptar`)
+          .set(auth)
+          .send({
+            aceptaTerminos: true,
+            partidas: [placares.id, instalacion.id],
+          });
+      expect((await porLink({})).status).toBe(401);
+      const res = await porLink(cliente.auth);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body).toMatchObject({ siguiente: 'ESPERAR_PLAN' });
+      const despues = (await api.publico.ver(token, cliente.auth)).body;
+      expect(despues.acciones.puedeAceptarPendientes).toBe(false);
+    });
+
+    it('vencidas las pendientes, el link ya no las ofrece', async () => {
+      const { cliente, token } = await encargoParcial();
+      ctx.dobles.reloj.avanzar(7 * DIA + 60_000);
+      const vista = (await api.publico.ver(token, cliente.auth)).body;
+      expect(vista.acciones.puedeAceptarPendientes).toBe(false);
     });
 
     it('otro cliente no acepta partidas ajenas', async () => {

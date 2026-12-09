@@ -19,6 +19,11 @@ export const presupuestoPublico = esquema(
       puedeAceptar: z.boolean(),
       puedePedirCambios: z.boolean(),
       puedePedirActualizacion: z.boolean(),
+      puedeAceptarPendientes: z
+        .boolean()
+        .describe(
+          'Encargo aceptado en parte con partidas pendientes vigentes (CA-19.1); exige sesión',
+        ),
     }),
   }),
 );
