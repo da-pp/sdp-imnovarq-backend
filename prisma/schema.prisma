@@ -454,8 +454,6 @@ model Relevamiento {
   servicios            Json?
   acopio               String?
   reglamento           Json?
-  /// Franjas en que el reglamento permite ruido (006, CA-2.3): null = sin restricción; [] = nunca.
-  franjasRuido         Json?         @map("franjas_ruido")
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1136,6 +1134,8 @@ model FichaTecnica {
   acopio               String?
   /// Franjas permitidas por día: recortan turnos y entregas (CA-2.3).
   horariosPermitidos   Json?         @map("horarios_permitidos")
+  /// Franjas en que el reglamento permite ruido (006, CA-2.3): null = sin restricción; [] = nunca.
+  franjasRuido         Json?         @map("franjas_ruido")
   /// Ruido, carga y descarga, uso del ascensor.
   reglamento           Json?
   gremios              String[]      @default([])

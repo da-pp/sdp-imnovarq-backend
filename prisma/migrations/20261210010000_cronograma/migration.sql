@@ -8,7 +8,7 @@ CREATE TYPE "turno_obra" AS ENUM ('M', 'T', 'S');
 CREATE TYPE "tipo_linea_base" AS ENUM ('INICIO', 'SUSPENSION', 'ADICIONAL');
 
 -- AlterTable
-ALTER TABLE "relevamientos" ADD COLUMN     "franjas_ruido" JSONB;
+ALTER TABLE "fichas_tecnicas" ADD COLUMN     "franjas_ruido" JSONB;
 
 -- CreateTable
 CREATE TABLE "cronogramas" (
