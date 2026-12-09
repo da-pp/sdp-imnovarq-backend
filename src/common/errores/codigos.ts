@@ -182,6 +182,15 @@ export const CATALOGO_ERRORES = {
     status: 400,
     titulo: 'El archivo debe ser una imagen o un PDF de hasta 10 MB',
   },
+  // Spec 005
+  OBRA_MODIFICADA: {
+    status: 409,
+    titulo: 'La obra cambió mientras la mirabas: volvé a cargarla',
+  },
+  CONDICIONES_INICIO_INCUMPLIDAS: {
+    status: 409,
+    titulo: 'Faltan condiciones para iniciar la obra',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;
