@@ -68,7 +68,8 @@ export type AccionAuditoria =
   | 'PAGO_VALIDADO'
   | 'COMPROBANTE_RECHAZADO'
   | 'PAGO_MANUAL'
-  | 'RECIBO_ANULADO';
+  | 'RECIBO_ANULADO'
+  | 'HITO_CUMPLIDO';
 
 export type Registro = {
   accion: AccionAuditoria;

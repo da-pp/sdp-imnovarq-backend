@@ -1,6 +1,8 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { PdfModule } from '../../workers/pdf/pdf.module.js';
+import { DisparadoresController } from './disparadores/disparadores.controller.js';
+import { Disparadores } from './disparadores/disparadores.service.js';
 import { COLA_COBROS } from './eventos.js';
 import { RecibosController } from './recibos/recibos.controller.js';
 import { RecibosService, TrabajosCobros } from './recibos/recibos.service.js';
@@ -39,6 +41,7 @@ import {
     RevisionComprobantesController,
     PagosController,
     RecibosController,
+    DisparadoresController,
   ],
   providers: [
     CuotasService,
@@ -48,11 +51,12 @@ import {
     PagosService,
     RecibosService,
     TrabajosCobros,
+    Disparadores,
     Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },
     { provide: AVANCE_CERTIFICADO, useClass: AvanceCertificadoNulo },
   ],
-  exports: [CuotasService],
+  exports: [CuotasService, Disparadores],
 })
 export class CobrosModule {}
