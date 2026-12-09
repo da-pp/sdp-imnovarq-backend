@@ -99,6 +99,22 @@ describe('Cuotas a cobrar (RF-1, RF-3)', () => {
     expect(cuotas[4].fechaPrevista).toBeNull();
   });
 
+  it('si el cliente abrió el link antes de aceptar, las cuotas se crean igual (eventos sin consumidor no traban la cola)', async () => {
+    const { usuario, ficha } = await crearClienteConCuenta(ctx);
+    const cliente = await iniciarSesion(ctx, usuario.email);
+    const p = await api.obraLista({ clienteId: ficha.id });
+    const { token } = await api.enviar(p.id);
+    expect((await api.publico.ver(token)).status).toBe(200);
+    const r = await api.publico.aceptar(
+      token,
+      { aceptaTerminos: true },
+      cliente.auth,
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const cuotas = await api.esperarCuotas(p.id);
+    expect(cuotas).toHaveLength(1);
+  });
+
   it('avisa al cliente que la seña está habilitada para pagar (CA-6.3)', async () => {
     const { usuario, cuotas } = await api.aceptada();
     const aviso = await esperarA(async () =>
