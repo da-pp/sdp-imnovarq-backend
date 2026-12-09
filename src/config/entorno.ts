@@ -99,6 +99,13 @@ const esquema = z
     // adelantarse a lo ejecutado antes de avisar a la Arquitecta. Pasa a
     // parámetros del estudio con la spec 020.
     COBROS_UMBRAL_ALERTA_PCT: z.coerce.number().min(0).max(100).default(15),
+    // Obras (spec 005, plan §9): en desarrollo, da por cumplidas las condiciones
+    // de inicio que dependen de specs posteriores (cronograma, tareas, diseño).
+    // Prohibido en producción.
+    OBRAS_SIMULAR_CONDICIONES: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     CHROMIUM_RUTA: texto
       .refine(isAbsolute, 'debe ser una ruta absoluta')
       .optional(),
@@ -122,6 +129,12 @@ const esquema = z
         message: 'obligatoria con GOOGLE_DRIVE_CARPETA',
       });
     if (env.NODE_ENV !== 'production') return;
+    if (env.OBRAS_SIMULAR_CONDICIONES)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OBRAS_SIMULAR_CONDICIONES'],
+        message: 'no se admite en producción',
+      });
     if (env.CORS_ORIGENES_EXTRA.length)
       ctx.addIssue({
         code: 'custom',

@@ -128,6 +128,20 @@ describe('validarEntorno', () => {
     ).toThrow('JWT_ACCESS_SECRET: debe tener al menos 32 caracteres');
   });
 
+  it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
+    expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
+    expect(
+      validarEntorno({ ...base, OBRAS_SIMULAR_CONDICIONES: 'true' })
+        .OBRAS_SIMULAR_CONDICIONES,
+    ).toBe(true);
+    expect(() =>
+      validarEntorno({ ...produccion, OBRAS_SIMULAR_CONDICIONES: 'true' }),
+    ).toThrow(/OBRAS_SIMULAR_CONDICIONES/);
+    expect(() =>
+      validarEntorno({ ...base, OBRAS_SIMULAR_CONDICIONES: 'si' }),
+    ).toThrow(/OBRAS_SIMULAR_CONDICIONES/);
+  });
+
   it('acepta producción con Resend, remitente, Google y URL de la web', () => {
     expect(validarEntorno(produccion).NODE_ENV).toBe('production');
   });
