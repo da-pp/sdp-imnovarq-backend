@@ -6,6 +6,10 @@ import { Disparadores } from './disparadores/disparadores.service.js';
 import { AvanceCobros, AvanceController } from './avance/avance.service.js';
 import { ParametrosCobros } from './avance/parametros.js';
 import { COLA_COBROS } from './eventos.js';
+import {
+  EstadoDeCuentaController,
+  EstadoDeCuentaService,
+} from './estado-de-cuenta/estado-de-cuenta.js';
 import { BarridoCobros } from './jobs/barrido.service.js';
 import { MorososController, MorososService } from './jobs/morosos.js';
 import { PlanEnCursoController } from './plan/plan-en-curso.controller.js';
@@ -51,6 +55,7 @@ import {
     PlanEnCursoController,
     MorososController,
     AvanceController,
+    EstadoDeCuentaController,
   ],
   providers: [
     CuotasService,
@@ -66,6 +71,7 @@ import {
     MorososService,
     AvanceCobros,
     ParametrosCobros,
+    EstadoDeCuentaService,
     Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },

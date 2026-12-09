@@ -1,0 +1,224 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Injectable,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
+import { Devuelve, Errores } from '../../../common/openapi/documentar.js';
+import { IdPipe } from '../../../common/validacion/id.js';
+import { Moneda } from '../../../generated/prisma/enums.js';
+import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
+import { Requiere } from '../../permisos/requiere.js';
+import { AccesoCobros } from '../acceso.js';
+import * as respuestas from '../respuestas.js';
+import {
+  vistaComprobante,
+  vistaCuota,
+  vistaPago,
+  vistaRecibo,
+} from '../vistas.js';
+
+const esCliente = (u: UsuarioActual) =>
+  u.perfil === 'CLIENTE' || u.perfil === 'CONTACTO';
+
+const centavos = (d: { mul(n: number): { toFixed(n: number): string } }) =>
+  BigInt(d.mul(100).toFixed(0));
+const pesos = (n: bigint) => `${n / 100n}.${String(n % 100n).padStart(2, '0')}`;
+
+/** RF-10 y RF-11: el plan completo del cliente, con saldos por moneda sin conversión. */
+@Injectable()
+export class EstadoDeCuentaService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly acceso: AccesoCobros,
+  ) {}
+
+  /** El cliente, su única ficha si no la nombra; el estudio, la que pida. */
+  private async ficha(u: UsuarioActual, clienteId?: string) {
+    if (!esCliente(u)) {
+      if (!clienteId) throw new ErrorNegocio('VALIDACION', 'Falta clienteId');
+      return clienteId;
+    }
+    const propias = await this.acceso.propias(u);
+    if (clienteId) {
+      if (!propias.includes(clienteId)) throw new ErrorNegocio('NO_ENCONTRADO');
+      return clienteId;
+    }
+    if (propias.length !== 1)
+      throw new ErrorNegocio('VALIDACION', 'Elegí de qué cliente (clienteId)');
+    return propias[0];
+  }
+
+  async ver(u: UsuarioActual, pedido?: string) {
+    const clienteId = await this.ficha(u, pedido);
+    const presupuestos = await this.prisma.presupuesto.findMany({
+      where: { clienteId, cuotasCobro: { some: {} } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        numero: true,
+        version: true,
+        objeto: true,
+        moneda: true,
+        obraId: true,
+        cuotasCobro: {
+          orderBy: { numero: 'asc' },
+          include: {
+            comprobantes: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+            // Un pago por cuota (único en la base).
+            pagos: {
+              take: 1,
+              include: {
+                recibos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+              },
+            },
+          },
+        },
+      },
+    });
+    const saldos = new Map<string, { total: bigint; pagado: bigint }>();
+    for (const p of presupuestos)
+      for (const c of p.cuotasCobro) {
+        const s = saldos.get(c.moneda) ?? { total: 0n, pagado: 0n };
+        s.total += centavos(c.monto);
+        if (c.estado === 'PAGADA') s.pagado += centavos(c.monto);
+        saldos.set(c.moneda, s);
+      }
+    return {
+      clienteId,
+      presupuestos: presupuestos.map((p) => ({
+        id: p.id,
+        codigo: `${p.numero}-v${p.version}`,
+        objeto: p.objeto,
+        moneda: p.moneda,
+        obraId: p.obraId,
+        cuotas: p.cuotasCobro.map(({ comprobantes, pagos: [pago], ...c }) => ({
+          ...vistaCuota(c),
+          comprobantes: comprobantes.map(vistaComprobante),
+          pago: pago ? vistaPago(pago) : null,
+          recibos: pago ? pago.recibos.map(vistaRecibo) : [],
+        })),
+      })),
+      saldos: [...saldos.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([moneda, s]) => ({
+          moneda,
+          total: pesos(s.total),
+          pagado: pesos(s.pagado),
+          pendiente: pesos(s.total - s.pagado),
+        })),
+    };
+  }
+}
+
+const filtro = z.strictObject({ clienteId: z.uuid().optional() });
+
+const cuenta = z
+  .strictObject({
+    moneda: z.enum(Moneda),
+    banco: z.string().trim().min(1).max(120),
+    titular: z.string().trim().min(1).max(200),
+    cuit: z
+      .string()
+      .trim()
+      .regex(/^\d{2}-?\d{8}-?\d$/, 'CUIT de 11 dígitos'),
+    cbu: z
+      .string()
+      .trim()
+      .regex(/^\d{22}$/, 'CBU o CVU de 22 dígitos')
+      .nullish(),
+    alias: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9.-]{6,20}$/, 'alias de 6 a 20 letras, números, . o -')
+      .nullish(),
+    activa: z.boolean().default(true),
+  })
+  .refine((c) => c.cbu || c.alias, {
+    message: 'hace falta CBU o alias',
+    path: ['cbu'],
+  });
+type Cuenta = z.output<typeof cuenta>;
+
+const id = new IdPipe();
+
+@ApiTags('cobros')
+@Controller()
+export class EstadoDeCuentaController {
+  constructor(
+    private readonly estado: EstadoDeCuentaService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Get('estado-de-cuenta')
+  @Requiere('comprobantes-recibos', 'LEER')
+  @Devuelve(respuestas.estadoDeCuenta)
+  @Errores('NO_ENCONTRADO')
+  @ApiOperation({
+    summary:
+      'Plan completo del cliente: cuotas con estado, pagos, comprobantes, recibos y saldo por moneda (CA-11.1, CA-10.1)',
+  })
+  ver(
+    @Query({ schema: filtro }) f: z.infer<typeof filtro>,
+    @Actual() u: UsuarioActual,
+  ) {
+    return this.estado.ver(u, f.clienteId);
+  }
+
+  @Get('cuentas-bancarias')
+  @Requiere('configuracion', 'LEER')
+  @Devuelve(respuestas.cuentasBancarias)
+  @ApiOperation({
+    summary: 'Cuentas bancarias del estudio, también las inactivas',
+  })
+  cuentas() {
+    return this.prisma.cuentaBancariaEstudio.findMany({
+      orderBy: [{ moneda: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      omit: { createdAt: true, updatedAt: true },
+    });
+  }
+
+  @Post('cuentas-bancarias')
+  @Requiere('configuracion', 'EDITAR')
+  @Devuelve(respuestas.cuentaBancariaEstudio, [201])
+  @ApiOperation({
+    summary:
+      'Alta de una cuenta del estudio; cada cuota muestra las activas de su moneda (CA-1.1)',
+  })
+  alta(@Body({ schema: cuenta }) c: Cuenta) {
+    return this.prisma.cuentaBancariaEstudio.create({
+      data: { ...c, cbu: c.cbu ?? null, alias: c.alias ?? null },
+      omit: { createdAt: true, updatedAt: true },
+    });
+  }
+
+  @Put('cuentas-bancarias/:id')
+  @Requiere('configuracion', 'EDITAR')
+  @Devuelve(respuestas.cuentaBancariaEstudio)
+  @Errores('NO_ENCONTRADO')
+  @ApiOperation({
+    summary: 'Edita o desactiva una cuenta del estudio (no se borran)',
+  })
+  async editar(
+    @Param('id', id) cuentaId: string,
+    @Body({ schema: cuenta }) c: Cuenta,
+  ) {
+    const existe = await this.prisma.cuentaBancariaEstudio.count({
+      where: { id: cuentaId },
+    });
+    if (!existe) throw new ErrorNegocio('NO_ENCONTRADO');
+    return this.prisma.cuentaBancariaEstudio.update({
+      where: { id: cuentaId },
+      data: { ...c, cbu: c.cbu ?? null, alias: c.alias ?? null },
+      omit: { createdAt: true, updatedAt: true },
+    });
+  }
+}

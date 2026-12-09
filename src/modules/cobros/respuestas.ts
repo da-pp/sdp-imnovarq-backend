@@ -218,3 +218,50 @@ export const ejecutadoVsPagado = esquema(
     alerta: z.boolean(),
   }),
 );
+
+export const cuentaBancariaEstudio = esquema(
+  'CuentaBancariaEstudio',
+  cuentaBancaria.extend({
+    id: z.uuid(),
+    moneda: z.enum(Moneda),
+    activa: z.boolean(),
+  }),
+);
+
+export const cuentasBancarias = esquema(
+  'CuentasBancariasEstudio',
+  z.array(cuentaBancariaEstudio),
+);
+
+export const estadoDeCuenta = esquema(
+  'EstadoDeCuenta',
+  z.strictObject({
+    clienteId: z.uuid(),
+    presupuestos: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        codigo: z.string(),
+        objeto: z.string(),
+        moneda: z.enum(Moneda),
+        obraId: z.uuid().nullable(),
+        cuotas: z.array(
+          cuota.extend({
+            comprobantes: z.array(comprobante),
+            pago: pago.nullable(),
+            recibos: z.array(recibo).describe('También los anulados'),
+          }),
+        ),
+      }),
+    ),
+    saldos: z
+      .array(
+        z.strictObject({
+          moneda: z.enum(Moneda),
+          total: monto,
+          pagado: monto,
+          pendiente: monto,
+        }),
+      )
+      .describe('Por moneda, sin conversión (CA-10.1)'),
+  }),
+);
