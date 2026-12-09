@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ArchivosModule } from '../archivos/archivos.module.js';
+import { AccesoCobros } from './acceso.js';
+import { ComprobantesController } from './comprobantes/comprobantes.controller.js';
+import { ComprobantesService } from './comprobantes/comprobantes.service.js';
 import { CuotasService } from './cuotas/cuotas.service.js';
 import {
   AVANCE_CERTIFICADO,
@@ -12,8 +16,12 @@ import {
  * avance certificado (007) llegan por puertos con implementación nula.
  */
 @Module({
+  imports: [ArchivosModule],
+  controllers: [ComprobantesController],
   providers: [
     CuotasService,
+    AccesoCobros,
+    ComprobantesService,
     { provide: HITOS, useClass: HitosNulos },
     { provide: AVANCE_CERTIFICADO, useClass: AvanceCertificadoNulo },
   ],

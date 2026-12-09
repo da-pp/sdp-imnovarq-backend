@@ -237,5 +237,15 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
       );
+    // Spec 004: a Administración.
+    case 'COMPROBANTE_SUBIDO':
+      return email(
+        `Comprobante de ${txt(d.cliente)} para validar`,
+        [
+          `${txt(d.cliente)} subió un comprobante por ${monto(d.monto, d.moneda)} para la cuota ${txt(d.numero)} de «${txt(d.objeto)}».`,
+          'Revisalo y validalo cuando lo recibido cubra el total de la cuota, o rechazalo con un motivo.',
+        ],
+        { texto: 'Ver comprobantes', url: `${webUrl}/cobros/comprobantes` },
+      );
   }
 }

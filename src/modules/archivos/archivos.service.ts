@@ -64,6 +64,14 @@ export class ArchivosService {
       });
       if (p) return p.clienteId;
     }
+    // Spec 004: comprobantes de una cuota.
+    if (uuid && entidad === 'cuota') {
+      const c = await this.prisma.cuota.findUnique({
+        where: { id: entidadId },
+        select: { presupuesto: { select: { clienteId: true } } },
+      });
+      if (c) return c.presupuesto.clienteId;
+    }
     throw new ErrorNegocio('NO_ENCONTRADO');
   }
 
