@@ -4,6 +4,8 @@ import { fecha } from '../../common/openapi/enumeraciones.js';
 import {
   EstadoComprobante,
   EstadoCuota,
+  EstadoRecibo,
+  MedioPago,
   Moneda,
 } from '../../generated/prisma/enums.js';
 import { monto } from '../catalogo/respuestas.js';
@@ -74,4 +76,62 @@ export const comprobante = esquema(
     revisadoEn: fecha().nullable(),
     createdAt: fecha(),
   }),
+);
+
+export const pago = esquema(
+  'Pago',
+  z.strictObject({
+    id: z.uuid(),
+    cuotaId: z.uuid(),
+    monto,
+    moneda: z.enum(Moneda),
+    medio: z.enum(MedioPago),
+    fechaAcreditacion: dia(),
+    comprobanteIds: z.array(z.uuid()),
+    adjuntoId: z.uuid().nullable(),
+    registradoPorId: z.uuid(),
+    createdAt: fecha(),
+  }),
+);
+
+export const recibo = esquema(
+  'Recibo',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z
+      .string()
+      .describe('Correlativo por año, por ejemplo REC-2026-0001'),
+    pagoId: z.uuid(),
+    estado: z.enum(EstadoRecibo),
+    pdfDisponible: z
+      .boolean()
+      .describe('El PDF se genera en segundo plano después de emitirlo'),
+    motivoAnulacion: z.string().nullable(),
+    anuladoEn: fecha().nullable(),
+    reemplazadoPorId: z.uuid().nullable(),
+    createdAt: fecha(),
+  }),
+);
+
+export const pagoRegistrado = esquema(
+  'PagoRegistrado',
+  z.strictObject({ cuota, pago, recibo }),
+);
+
+export const comprobanteParaRevisar = esquema(
+  'ComprobanteParaRevisar',
+  comprobante.extend({
+    cuota,
+    presupuesto: z.strictObject({
+      id: z.uuid(),
+      codigo: z.string(),
+      objeto: z.string(),
+    }),
+    cliente: z.strictObject({ id: z.uuid(), nombre: z.string() }),
+  }),
+);
+
+export const comprobantesParaRevisar = esquema(
+  'ComprobantesParaRevisar',
+  z.array(comprobanteParaRevisar),
 );

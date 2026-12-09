@@ -1,4 +1,9 @@
-import type { Comprobante, Cuota } from '../../generated/prisma/client.js';
+import type {
+  Comprobante,
+  Cuota,
+  Pago,
+  Recibo,
+} from '../../generated/prisma/client.js';
 
 const dia = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -32,4 +37,29 @@ export const vistaComprobante = (c: Comprobante) => ({
   revisadoPorId: c.revisadoPorId,
   revisadoEn: iso(c.revisadoEn),
   createdAt: c.createdAt.toISOString(),
+});
+
+export const vistaPago = (p: Pago) => ({
+  id: p.id,
+  cuotaId: p.cuotaId,
+  monto: p.monto.toFixed(2),
+  moneda: p.moneda,
+  medio: p.medio,
+  fechaAcreditacion: dia(p.fechaAcreditacion)!,
+  comprobanteIds: p.comprobanteIds,
+  adjuntoId: p.adjuntoId,
+  registradoPorId: p.registradoPorId,
+  createdAt: p.createdAt.toISOString(),
+});
+
+export const vistaRecibo = (r: Recibo) => ({
+  id: r.id,
+  numero: r.numero,
+  pagoId: r.pagoId,
+  estado: r.estado,
+  pdfDisponible: r.pdfKey !== null,
+  motivoAnulacion: r.motivoAnulacion,
+  anuladoEn: iso(r.anuladoEn),
+  reemplazadoPorId: r.reemplazadoPorId,
+  createdAt: r.createdAt.toISOString(),
 });

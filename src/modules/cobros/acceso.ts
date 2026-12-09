@@ -29,6 +29,10 @@ export class AccesoCobros {
     return c;
   }
 
+  propias(u: UsuarioActual): Promise<string[]> {
+    return this.alcance.propias(u);
+  }
+
   async exigirFicha(u: UsuarioActual, clienteId: string): Promise<void> {
     if (esCliente(u) && !(await this.alcance.propias(u)).includes(clienteId))
       throw new ErrorNegocio('NO_ENCONTRADO');

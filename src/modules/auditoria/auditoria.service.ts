@@ -63,7 +63,10 @@ export type AccionAuditoria =
   | 'PRESUPUESTO_REGENERADO'
   | 'PRESUPUESTO_ANULADO'
   | 'PRESUPUESTO_VENCIDO'
-  | 'PLAN_CONFIRMADO';
+  | 'PLAN_CONFIRMADO'
+  // Spec 004
+  | 'PAGO_VALIDADO'
+  | 'COMPROBANTE_RECHAZADO';
 
 export type Registro = {
   accion: AccionAuditoria;

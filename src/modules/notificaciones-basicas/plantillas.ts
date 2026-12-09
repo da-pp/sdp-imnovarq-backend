@@ -247,5 +247,26 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Ver comprobantes', url: `${webUrl}/cobros/comprobantes` },
       );
+    case 'COMPROBANTE_RECHAZADO':
+      return email(
+        `Tu comprobante de la cuota ${txt(d.numero)} fue rechazado`,
+        [
+          `Hola ${txt(d.nombre)}, el comprobante por ${monto(d.monto, d.moneda)} de la cuota ${txt(d.numero)} de «${txt(d.objeto)}» no se pudo validar.`,
+          `Motivo: ${txt(d.motivo)}`,
+          'Podés subir otro comprobante desde tu portal.',
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
+    case 'PAGO_VALIDADO':
+      return email(
+        `Pago recibido: cuota ${txt(d.numero)} de «${txt(d.objeto)}»`,
+        [
+          `Se registró el pago de la cuota ${txt(d.numero)} (${txt(d.concepto)}) de ${txt(d.cliente)}: ${monto(d.monto, d.moneda)}.`,
+          ...(txt(d.recibo)
+            ? [`Recibo interno ${txt(d.recibo)} (no válido como factura).`]
+            : []),
+        ],
+        { texto: 'Ver pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
   }
 }

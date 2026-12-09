@@ -147,6 +147,14 @@ export class ArchivosService {
     };
   }
 
+  /** Sin control de permiso: el módulo dueño de la entidad ya lo validó (004, comprobantes). */
+  async contenido(id: string) {
+    const archivo = await this.prisma.archivo.findUnique({ where: { id } });
+    if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
+    const contenido = await this.almacenamiento.descargar(archivo.storageKey);
+    return { archivo, contenido, mime: archivo.mime };
+  }
+
   async de(entidad: Entidad, ids: string[]) {
     if (!ids.length) return [];
     return this.prisma.archivo.findMany({

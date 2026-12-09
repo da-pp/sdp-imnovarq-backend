@@ -38,7 +38,9 @@ export type TipoMensaje =
   | 'PRESUPUESTO_VENCIDO'
   // Spec 004
   | 'CUOTA_HABILITADA'
-  | 'COMPROBANTE_SUBIDO';
+  | 'COMPROBANTE_SUBIDO'
+  | 'COMPROBANTE_RECHAZADO'
+  | 'PAGO_VALIDADO';
 
 export type Mensaje = {
   tipo: TipoMensaje;

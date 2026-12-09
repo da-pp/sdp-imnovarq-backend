@@ -1,8 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnOutboxMessage, Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
-import { NOTIFICADOR, type NotificadorPort } from '../../../common/puertos.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
+import { altaIdempotente, mismoCuerpo } from '../../../common/idempotencia.js';
+import {
+  NOTIFICADOR,
+  type NotificadorPort,
+  RELOJ,
+  type RelojPort,
+} from '../../../common/puertos.js';
+import type { EstadoCuota, Prisma } from '../../../generated/prisma/client.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
+import { RegistroPagos } from '../pagos/registro.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { ArchivosService } from '../../archivos/archivos.service.js';
 import { tipoReal } from '../../archivos/tipos.js';
@@ -10,8 +18,13 @@ import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoCobros } from '../acceso.js';
 import { puede, siguiente } from '../cuotas/estados.js';
 import { EVENTOS_COBROS } from '../eventos.js';
-import { vistaComprobante, vistaCuota } from '../vistas.js';
-import type { Subida } from './esquemas.js';
+import {
+  vistaComprobante,
+  vistaCuota,
+  vistaPago,
+  vistaRecibo,
+} from '../vistas.js';
+import type { Filtro, Subida, Validacion } from './esquemas.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,8 +46,238 @@ export class ComprobantesService {
     private readonly outbox: Outbox<Tx>,
     private readonly acceso: AccesoCobros,
     private readonly archivos: ArchivosService,
+    private readonly pagos: RegistroPagos,
+    private readonly auditoria: AuditoriaService,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
+
+  private esCliente = (u: UsuarioActual) =>
+    u.perfil === 'CLIENTE' || u.perfil === 'CONTACTO';
+
+  /** Cuota bloqueada para el resto de la transacción. */
+  private async bloquear(tx: Tx, cuotaId: string) {
+    const [fila] = await tx.$queryRaw<
+      { estado: EstadoCuota; version: number }[]
+    >`SELECT estado, version FROM cuotas WHERE id = ${cuotaId}::uuid FOR UPDATE`;
+    if (!fila) throw new ErrorNegocio('NO_ENCONTRADO');
+    return fila;
+  }
+
+  /** CA-2.1: los comprobantes con su cliente, obra y cuota; el cliente, solo los suyos. */
+  async listar(u: UsuarioActual, f: Filtro) {
+    const propias = this.esCliente(u)
+      ? await this.acceso.propias(u)
+      : undefined;
+    const filas = await this.prisma.comprobante.findMany({
+      where: {
+        estado: f.estado,
+        cuotaId: f.cuotaId,
+        ...(propias && {
+          cuota: { presupuesto: { clienteId: { in: propias } } },
+        }),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 500,
+      include: {
+        cuota: {
+          include: {
+            presupuesto: {
+              select: {
+                id: true,
+                numero: true,
+                version: true,
+                objeto: true,
+                cliente: { select: { id: true, nombre: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    return filas.map(({ cuota, ...c }) => ({
+      ...vistaComprobante(c),
+      cuota: vistaCuota(cuota),
+      presupuesto: {
+        id: cuota.presupuesto.id,
+        codigo: `${cuota.presupuesto.numero}-v${cuota.presupuesto.version}`,
+        objeto: cuota.presupuesto.objeto,
+      },
+      cliente: cuota.presupuesto.cliente,
+    }));
+  }
+
+  /** El archivo del comprobante para el visor (CA-2.1), con el mismo alcance. */
+  async archivo(u: UsuarioActual, comprobanteId: string) {
+    const c = await this.prisma.comprobante.findUnique({
+      where: { id: comprobanteId },
+      select: { cuotaId: true, archivoId: true },
+    });
+    if (!c) throw new ErrorNegocio('NO_ENCONTRADO');
+    await this.acceso.cuota(u, c.cuotaId);
+    return this.archivos.contenido(c.archivoId);
+  }
+
+  /**
+   * CA-2.2 y CA-2.4: valida por lo recibido, que debe cubrir el total (sin
+   * pagos parciales); registra el pago y emite el recibo. Bloqueo optimista
+   * por la versión que se revisó; el reintento con el mismo id devuelve el
+   * mismo pago.
+   */
+  async validar(u: UsuarioActual, cuotaId: string, v: Validacion) {
+    const comprobanteIds = [...new Set(v.comprobantes)].sort();
+    const publicar = async (pagoId: string) => {
+      const pago = await this.prisma.pago.findUniqueOrThrow({
+        where: { id: pagoId },
+        include: {
+          cuota: true,
+          recibos: { orderBy: { createdAt: 'asc' }, take: 1 },
+        },
+      });
+      return {
+        cuota: vistaCuota(pago.cuota),
+        pago: vistaPago(pago),
+        recibo: vistaRecibo(pago.recibos[0]),
+      };
+    };
+    return altaIdempotente({
+      id: v.id,
+      buscar: (id) => this.prisma.pago.findUnique({ where: { id } }),
+      igual: (p) =>
+        mismoCuerpo(
+          {
+            cuotaId,
+            monto: Number(v.montoRecibido).toFixed(2),
+            fecha: v.fechaAcreditacion,
+            comprobanteIds,
+          },
+          {
+            cuotaId: p.cuotaId,
+            monto: p.monto.toFixed(2),
+            fecha: p.fechaAcreditacion.toISOString().slice(0, 10),
+            comprobanteIds: [...p.comprobanteIds].sort(),
+          },
+        ),
+      publicar: (p) => publicar(p.id),
+      crear: async () => {
+        const pagoId = await this.prisma.$transaction(async (tx) => {
+          const fila = await this.bloquear(tx, cuotaId);
+          if (fila.version !== v.version)
+            throw new ErrorNegocio('CUOTA_MODIFICADA');
+          siguiente(fila.estado, 'validar');
+          const cuota = await tx.cuota.findUniqueOrThrow({
+            where: { id: cuotaId },
+          });
+          const comps = await tx.comprobante.findMany({
+            where: { id: { in: comprobanteIds }, cuotaId },
+          });
+          if (comps.length !== comprobanteIds.length)
+            throw new ErrorNegocio(
+              'VALIDACION',
+              'Algún comprobante no es de esta cuota',
+            );
+          if (comps.some((c) => c.estado !== 'SUBIDO'))
+            throw new ErrorNegocio('COMPROBANTE_YA_REVISADO');
+          if (cuota.monto.greaterThan(v.montoRecibido))
+            throw new ErrorNegocio('MONTO_INSUFICIENTE');
+          const ahora = this.reloj.ahora();
+          await tx.comprobante.updateMany({
+            where: { id: { in: comprobanteIds } },
+            data: {
+              estado: 'VALIDADO',
+              revisadoPorId: u.id,
+              revisadoEn: ahora,
+            },
+          });
+          const { pago, recibo } = await this.pagos.registrar(tx, {
+            id: v.id,
+            cuotaId,
+            monto: v.montoRecibido,
+            moneda: cuota.moneda,
+            medio: 'TRANSFERENCIA',
+            fechaAcreditacion: v.fechaAcreditacion,
+            comprobanteIds,
+            registradoPorId: u.id,
+            ahora,
+          });
+          await this.auditoria.registrar(
+            {
+              accion: 'PAGO_VALIDADO',
+              usuarioId: u.id,
+              entidad: 'cuota',
+              entidadId: cuotaId,
+              obraId: cuota.obraId ?? undefined,
+              detalle: {
+                pagoId: pago.id,
+                recibo: recibo.numero,
+                monto: pago.monto.toFixed(2),
+                moneda: pago.moneda,
+                comprobantes: comprobanteIds,
+              },
+            },
+            tx,
+          );
+          return pago.id;
+        });
+        this.outbox.notify();
+        return publicar(pagoId);
+      },
+    });
+  }
+
+  /** CA-2.3: con motivo; si no queda otro por revisar, la cuota vuelve a Habilitada. */
+  async rechazar(u: UsuarioActual, comprobanteId: string, motivo: string) {
+    const actualizado = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.comprobante.findUnique({
+        where: { id: comprobanteId },
+      });
+      if (!c) throw new ErrorNegocio('NO_ENCONTRADO');
+      const fila = await this.bloquear(tx, c.cuotaId);
+      const actual = await tx.comprobante.findUniqueOrThrow({
+        where: { id: comprobanteId },
+      });
+      if (actual.estado !== 'SUBIDO')
+        throw new ErrorNegocio('COMPROBANTE_YA_REVISADO');
+      const hecho = await tx.comprobante.update({
+        where: { id: comprobanteId },
+        data: {
+          estado: 'RECHAZADO',
+          motivoRechazo: motivo,
+          revisadoPorId: u.id,
+          revisadoEn: this.reloj.ahora(),
+        },
+      });
+      const pendientes = await tx.comprobante.count({
+        where: { cuotaId: c.cuotaId, estado: 'SUBIDO' },
+      });
+      if (!pendientes && puede(fila.estado, 'rechazarTodo'))
+        await tx.cuota.update({
+          where: { id: c.cuotaId },
+          data: {
+            estado: siguiente(fila.estado, 'rechazarTodo'),
+            version: { increment: 1 },
+          },
+        });
+      await this.auditoria.registrar(
+        {
+          accion: 'COMPROBANTE_RECHAZADO',
+          usuarioId: u.id,
+          entidad: 'comprobante',
+          entidadId: comprobanteId,
+          detalle: { cuotaId: c.cuotaId, motivo },
+        },
+        tx,
+      );
+      await this.outbox.add(tx, {
+        topic: EVENTOS_COBROS.comprobanteRechazado,
+        key: comprobanteId,
+        payload: { comprobanteId } satisfies EventoComprobante,
+      });
+      return hecho;
+    });
+    this.outbox.notify();
+    return vistaComprobante(actualizado);
+  }
 
   /** CA-1.1: la cuota y las cuentas activas del estudio en su moneda. */
   async datosTransferencia(u: UsuarioActual, cuotaId: string) {
@@ -108,6 +351,39 @@ export class ComprobantesService {
     });
     this.outbox.notify();
     return vistaComprobante(comprobante);
+  }
+
+  /** CA-2.3: el cliente (quien lo subió) recibe el motivo. */
+  @OnOutboxMessage(EVENTOS_COBROS.comprobanteRechazado, {
+    consumer: 'cobros-avisos',
+  })
+  async avisarRechazado({ comprobanteId }: EventoComprobante): Promise<void> {
+    const c = await this.prisma.comprobante.findUnique({
+      where: { id: comprobanteId },
+      include: {
+        cuota: { include: { presupuesto: { select: { objeto: true } } } },
+      },
+    });
+    if (!c) return;
+    const quien = await this.prisma.usuario.findUnique({
+      where: { id: c.subidoPorId },
+      select: { email: true, nombre: true },
+    });
+    if (!quien) return;
+    await this.notificador.enviar({
+      tipo: 'COMPROBANTE_RECHAZADO',
+      para: quien.email,
+      datos: {
+        comprobanteId,
+        cuotaId: c.cuotaId,
+        nombre: quien.nombre,
+        objeto: c.cuota.presupuesto.objeto,
+        numero: c.cuota.numero,
+        monto: c.montoDeclarado.toFixed(2),
+        moneda: c.cuota.moneda,
+        motivo: c.motivoRechazo,
+      },
+    });
   }
 
   /** CA-1.3: aviso por email a cada persona de Administración (la app, con la 018). */

@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { AccesoCobros } from './acceso.js';
-import { ComprobantesController } from './comprobantes/comprobantes.controller.js';
+import {
+  ComprobantesController,
+  RevisionComprobantesController,
+} from './comprobantes/comprobantes.controller.js';
+import { AvisosPago } from './pagos/avisos.service.js';
+import { RegistroPagos } from './pagos/registro.js';
 import { ComprobantesService } from './comprobantes/comprobantes.service.js';
 import { CuotasService } from './cuotas/cuotas.service.js';
 import {
@@ -17,11 +22,13 @@ import {
  */
 @Module({
   imports: [ArchivosModule],
-  controllers: [ComprobantesController],
+  controllers: [ComprobantesController, RevisionComprobantesController],
   providers: [
     CuotasService,
     AccesoCobros,
     ComprobantesService,
+    RegistroPagos,
+    AvisosPago,
     { provide: HITOS, useClass: HitosNulos },
     { provide: AVANCE_CERTIFICADO, useClass: AvanceCertificadoNulo },
   ],
