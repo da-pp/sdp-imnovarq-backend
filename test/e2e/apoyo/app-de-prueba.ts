@@ -40,7 +40,9 @@ export async function crearAppDePrueba(
   }
   const modulo = await constructor.compile();
   const app = configurarApp(
-    modulo.createNestApplication<INestApplication<App>>({ logger: false }),
+    modulo.createNestApplication<INestApplication<App>>({
+      logger: process.env.LOG_E2E ? ['error'] : false,
+    }),
   );
   const publicados: Contexto['publicados'] = [];
   app.get(OutboxEvents, { strict: false }).events$.subscribe((e) => {

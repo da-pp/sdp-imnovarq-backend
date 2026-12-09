@@ -8,6 +8,7 @@ import type {
 } from '../../../generated/prisma/client.js';
 import { siguienteNumeroDe } from '../../numeracion/numeracion.js';
 import { EVENTOS_COBROS } from '../eventos.js';
+import { Sena } from '../sena/sena.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -22,7 +23,10 @@ export type EventoRecibo = { reciboId: string };
  */
 @Injectable()
 export class RegistroPagos {
-  constructor(private readonly outbox: Outbox<Tx>) {}
+  constructor(
+    private readonly outbox: Outbox<Tx>,
+    private readonly sena: Sena,
+  ) {}
 
   async registrar(
     tx: Tx,
@@ -52,10 +56,11 @@ export class RegistroPagos {
         registradoPorId: p.registradoPorId,
       },
     });
-    await tx.cuota.update({
+    const cuota = await tx.cuota.update({
       where: { id: p.cuotaId },
       data: { estado: 'PAGADA', pagadaEn: p.ahora, version: { increment: 1 } },
     });
+    await this.sena.alPagar(tx, cuota, p.fechaAcreditacion);
     const recibo = await this.emitirRecibo(tx, {
       pagoId: pago.id,
       emitidoPorId: p.registradoPorId,

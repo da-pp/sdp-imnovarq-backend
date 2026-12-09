@@ -7,6 +7,7 @@ import {
 } from './comprobantes/comprobantes.controller.js';
 import { AvisosPago } from './pagos/avisos.service.js';
 import { RegistroPagos } from './pagos/registro.js';
+import { Sena } from './sena/sena.js';
 import { ComprobantesService } from './comprobantes/comprobantes.service.js';
 import { CuotasService } from './cuotas/cuotas.service.js';
 import {
@@ -28,6 +29,7 @@ import {
     AccesoCobros,
     ComprobantesService,
     RegistroPagos,
+    Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },
     { provide: AVANCE_CERTIFICADO, useClass: AvanceCertificadoNulo },

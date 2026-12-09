@@ -6,6 +6,11 @@ import { iniciarSesion, type Sesion } from './sesion.js';
 
 const API = '/api/v1';
 
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 /** Plan de cuotas con todos los disparadores sobre la obra de $1.000. */
 export const PLAN_COMPLETO = [
   { numero: 1, porcentaje: '40', disparadorTipo: 'AL_ACEPTAR' },
@@ -53,7 +58,10 @@ export function apiCobros(ctx: Contexto, arq: Sesion) {
     });
 
   /** Obra de $1.000 con el plan dado, enviada y aceptada por un cliente con cuenta. */
-  async function aceptada(plan?: object[]) {
+  async function aceptada(
+    plan?: object[],
+    antesDeEnviar?: (presupuestoId: string) => Promise<unknown>,
+  ) {
     const { usuario, ficha } = await crearClienteConCuenta(ctx);
     const cliente = await iniciarSesion(ctx, usuario.email);
     const p = await api.obraLista({ clienteId: ficha.id });
@@ -61,6 +69,7 @@ export function apiCobros(ctx: Contexto, arq: Sesion) {
       const r = await api.plan(p.id, plan);
       if (r.status !== 200) throw new Error(JSON.stringify(r.body));
     }
+    await antesDeEnviar?.(p.id);
     const { token } = await api.enviar(p.id);
     const r = await api.publico.aceptar(
       token,
@@ -80,5 +89,61 @@ export function apiCobros(ctx: Contexto, arq: Sesion) {
       ctx.http().put(`${API}${ruta}`).set(s.auth).send(datos),
   });
 
-  return { ...api, cuotasDe, esperarCuotas, aceptada, como };
+  /** El cliente sube un comprobante (PNG) por el monto dado. */
+  async function subirComprobante(s: Sesion, cuotaId: string, monto: string) {
+    const r = await ctx
+      .http()
+      .post(`${API}/cuotas/${cuotaId}/comprobantes`)
+      .set(s.auth)
+      .field('monto', monto)
+      .field('fecha', '2026-12-07')
+      .attach('archivo', PNG, { filename: 't.png', contentType: 'image/png' });
+    if (r.status !== 201) throw new Error(JSON.stringify(r.body));
+    return r.body as { id: string };
+  }
+
+  /** Administración valida la cuota con la versión actual. */
+  async function validarCuota(
+    adm: Sesion,
+    cuotaId: string,
+    datos: Record<string, unknown>,
+  ) {
+    const { version } = await ctx.prisma.cuota.findUniqueOrThrow({
+      where: { id: cuotaId },
+    });
+    return como(adm).post(`/cuotas/${cuotaId}/validar`, {
+      fechaAcreditacion: '2026-12-08',
+      version,
+      ...datos,
+    });
+  }
+
+  /** Cuota pagada de punta a punta: comprobante por el total y validación. */
+  async function pagar(
+    adm: Sesion,
+    cliente: Sesion,
+    cuota: { id: string; monto: { toFixed(n: number): string } },
+    fechaAcreditacion = '2026-12-08',
+  ) {
+    const monto = cuota.monto.toFixed(2);
+    const comp = await subirComprobante(cliente, cuota.id, monto);
+    const r = await validarCuota(adm, cuota.id, {
+      montoRecibido: monto,
+      comprobantes: [comp.id],
+      fechaAcreditacion,
+    });
+    if (r.status !== 201) throw new Error(JSON.stringify(r.body));
+    return r.body as Record<string, any>;
+  }
+
+  return {
+    ...api,
+    cuotasDe,
+    esperarCuotas,
+    aceptada,
+    como,
+    subirComprobante,
+    validarCuota,
+    pagar,
+  };
 }

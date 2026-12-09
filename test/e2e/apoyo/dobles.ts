@@ -1,6 +1,7 @@
 // Dobles de los puertos de la spec 001 (plan §6.1). El token de inyección de
 // cada puerto es su nombre; la implementación real se registra con ese token.
 
+import { randomUUID } from 'node:crypto';
 export const PUERTOS = {
   notificador: 'NotificadorPort',
   reloj: 'RelojPort',
@@ -215,7 +216,8 @@ export class AlmacenamientoEnMemoria {
     tipo: string;
     contenido: Buffer;
   }): Promise<{ key: string }> {
-    const key = `memoria/${this.guardados.length + 1}-${archivo.nombre}`;
+    // Único entre procesos: los archivos de e2e en paralelo comparten la base (storage_key único).
+    const key = `memoria/${randomUUID()}-${archivo.nombre}`;
     this.contenidos.set(key, archivo.contenido);
     this.guardados.push({
       key,
