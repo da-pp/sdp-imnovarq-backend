@@ -124,3 +124,29 @@ export const feriado = esquema(
   z.strictObject({ fecha: dia, descripcion: z.string() }),
 );
 export const feriados = esquema('Feriados', z.array(feriado));
+
+export const hitoAprobado = esquema('HitoAprobado', hitoResumen);
+
+export const hitosDeCobro = esquema(
+  'HitosDeCobro',
+  z.array(
+    z.strictObject({
+      cuotaId: z.uuid(),
+      numero: z.number().int(),
+      concepto: z.string(),
+      monto: z.string().describe('Decimal exacto como texto'),
+      moneda: z.enum(['ARS', 'USD']),
+      estado: z.string(),
+      hito: z
+        .strictObject({
+          id: z.uuid(),
+          nombre: z.string(),
+          aprobadoEn: fecha().nullable(),
+        })
+        .nullable(),
+      fechaPrevista: dia
+        .nullable()
+        .describe('Fin planificado de la tarea o la etapa del hito'),
+    }),
+  ),
+);

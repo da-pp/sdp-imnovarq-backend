@@ -3,14 +3,17 @@ import {
   CRONOGRAMA_ARMADO,
   TAREAS_ASIGNADAS,
 } from '../obras/puertos/puertos.js';
+import { HITOS } from '../cobros/puertos/puertos.js';
 import {
   CronogramaArmadoReal,
+  HitosReales,
   TareasAsignadasCompuesto,
 } from './puertos/implementaciones.js';
 
 const PROVIDERS = [
   { provide: CRONOGRAMA_ARMADO, useClass: CronogramaArmadoReal },
   { provide: TAREAS_ASIGNADAS, useClass: TareasAsignadasCompuesto },
+  { provide: HITOS, useClass: HitosReales },
 ];
 
 /**

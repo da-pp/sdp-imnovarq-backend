@@ -14,6 +14,7 @@ import {
   type TareasMovidas,
 } from '../eventos.js';
 import { ErrorMotor, programar, type Resultado } from '../motor/programar.js';
+import { marcarHito, quitarHito } from '../hitos/marcar.js';
 import type { Cambio, LoteDeCambios } from './esquemas.js';
 import { type EstadoCronograma, LectorCronograma } from './estado.js';
 
@@ -531,6 +532,12 @@ export class CambiosCronograma {
             version: { increment: 1 },
           },
         });
+        return;
+      case 'marcarHito':
+        await marcarHito(tx, obraId, presupuestoId, c);
+        return;
+      case 'quitarHito':
+        await quitarHito(tx, obraId, c.hitoId);
         return;
       case 'inicioPrevisto':
         if (estadoObra !== 'PENDIENTE_DE_INICIO')

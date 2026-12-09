@@ -79,6 +79,16 @@ export const cambio = z.discriminatedUnion('tipo', [
     etapaId: id,
     orden: z.number().int().min(1).max(5000).optional(),
   }),
+  /** RF-9: hito en una tarea o una etapa, con su cuota (o null para desvincularla). */
+  z.strictObject({
+    tipo: z.literal('marcarHito'),
+    id: id.optional(),
+    tareaId: id.optional(),
+    etapaId: id.optional(),
+    nombre: titulo,
+    cuotaId: id.nullable().optional(),
+  }),
+  z.strictObject({ tipo: z.literal('quitarHito'), hitoId: id }),
   /** Primer día posible, antes de iniciar la obra (plan S6). */
   z.strictObject({ tipo: z.literal('inicioPrevisto'), fecha: dia }),
 ]);

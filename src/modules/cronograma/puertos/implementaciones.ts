@@ -6,6 +6,7 @@ import {
   type TareasAsignadasPort,
 } from '../../obras/puertos/puertos.js';
 import { ConfigService } from '@nestjs/config';
+import type { HitosPort } from '../../cobros/puertos/puertos.js';
 
 /**
  * CA-1.8 y 005 CA-5.1: el cronograma está armado si hay tareas y todas
@@ -72,5 +73,19 @@ export class TareasAsignadasCompuesto
 
   obrasDeContratista(): Promise<string[]> {
     return Promise.resolve([]);
+  }
+}
+
+/** 004 CA-6.1: la cuota se habilita cuando su hito está aprobado (barrido de respaldo). */
+@Injectable()
+export class HitosReales implements HitosPort {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async aprobado(cuotaId: string): Promise<boolean> {
+    const h = await this.prisma.hito.findUnique({
+      where: { cuotaId },
+      select: { aprobadoEn: true },
+    });
+    return Boolean(h?.aprobadoEn);
   }
 }

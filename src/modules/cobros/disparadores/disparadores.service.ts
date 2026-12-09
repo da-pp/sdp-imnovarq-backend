@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Outbox } from '@nestjs/outbox';
+import { OnOutboxMessage, Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import type {
   Cuota,
@@ -10,6 +10,10 @@ import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
+import {
+  EVENTOS_CRONOGRAMA,
+  type HitoAprobado,
+} from '../../cronograma/eventos.js';
 import { siguiente } from '../cuotas/estados.js';
 import { EVENTOS_COBROS, type EventoCuota } from '../eventos.js';
 import { HITOS, type HitosPort } from '../puertos/puertos.js';
@@ -123,11 +127,11 @@ export class Disparadores {
         ...conSenaPagada,
         ...enAmbito(ambito),
       },
-      select: { id: true, presupuestoId: true, disparadorValor: true },
+      select: { id: true },
     });
     for (const c of porHito)
       if (
-        (await this.hitos.aprobado(c.presupuestoId, hitoDe(c))) &&
+        (await this.hitos.aprobado(c.id)) &&
         (await this.habilitarEnBarrido(c.id, ahora))
       )
         habilitadas++;
@@ -135,19 +139,25 @@ export class Disparadores {
     return { habilitadas };
   }
 
-  /** CA-6.1: para la spec 006, al aprobar un hito del cronograma. */
-  async alAprobarHito(presupuestoId: string, hito: string): Promise<void> {
-    const cuotas = await this.prisma.cuota.findMany({
+  /**
+   * CA-6.1 y 006 CA-9.2: la Arquitecta aprobó el hito vinculado a la cuota.
+   * Si la seña no está paga o la cuota ya no está programada, el barrido
+   * diario la toma después (con HitosPort).
+   */
+  @OnOutboxMessage(EVENTOS_CRONOGRAMA.hitoAprobado, {
+    consumer: 'cobros-hitos',
+  })
+  async alAprobarHito({ cuotaId }: HitoAprobado): Promise<void> {
+    const c = await this.prisma.cuota.findFirst({
       where: {
-        presupuestoId,
+        id: cuotaId,
         estado: 'PROGRAMADA',
         disparadorTipo: 'HITO_CRONOGRAMA',
         ...conSenaPagada,
       },
-      select: { id: true, disparadorValor: true },
+      select: { id: true },
     });
-    for (const c of cuotas)
-      if (hitoDe(c) === hito) await this.habilitarEnBarrido(c.id);
+    if (c) await this.habilitarEnBarrido(c.id);
   }
 
   /** CA-6.2: Administración marca cumplido el hito de evento de la cuota. */

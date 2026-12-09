@@ -4,9 +4,7 @@ import { AvanceCertificadoNulo, HitosNulos } from './puertos.js';
 
 describe('Puertos de cobros con implementación nula', () => {
   it('ningún hito del cronograma está aprobado todavía (RF-6)', async () => {
-    expect(await new HitosNulos().aprobado('p-1', 'Fin de obra gruesa')).toBe(
-      false,
-    );
+    expect(await new HitosNulos().aprobado('c-1')).toBe(false);
   });
 
   it('el avance certificado es desconocido, no cero (RF-9)', async () => {
