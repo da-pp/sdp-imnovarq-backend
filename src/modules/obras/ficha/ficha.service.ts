@@ -88,7 +88,7 @@ export class FichaService {
       reglamento: ficha.reglamento ?? {},
     };
     if (u.perfil === 'CONTRATISTA') return parte;
-    const { fotos, adjuntos } = await this.archivosDe(obraId);
+    const { fotos, adjuntos } = await this.archivosDe(obraId, u);
     return {
       ...parte,
       superficieTotal: dec(ficha.superficieTotal),
@@ -110,7 +110,8 @@ export class FichaService {
   }
 
   /** Fotos del relevamiento (y de sus ambientes) y adjuntos de la obra. */
-  private async archivosDe(obraId: string) {
+  /** Administración no ve fotos del relevamiento (permisos.md filas 18 y 30). */
+  private async archivosDe(obraId: string, u: UsuarioActual) {
     const obra = await this.prisma.obra.findUniqueOrThrow({
       where: { id: obraId },
       select: {
@@ -123,7 +124,8 @@ export class FichaService {
         },
       },
     });
-    const r = obra.presupuesto.relevamiento;
+    const r =
+      u.perfil === 'ADMINISTRACION' ? null : obra.presupuesto.relevamiento;
     const [fotos, adjuntos] = await Promise.all([
       r
         ? this.prisma.archivo.findMany({
@@ -230,7 +232,7 @@ export class FichaService {
   async archivo(u: UsuarioActual, obraId: string, archivoId: string) {
     await this.obraConFicha(u, obraId);
     if (u.perfil === 'CONTRATISTA') throw new ErrorNegocio('SIN_PERMISO');
-    const { fotos, adjuntos } = await this.archivosDe(obraId);
+    const { fotos, adjuntos } = await this.archivosDe(obraId, u);
     if (![...fotos, ...adjuntos].some((a) => a.id === archivoId))
       throw new ErrorNegocio('NO_ENCONTRADO');
     return this.archivos.contenido(archivoId);

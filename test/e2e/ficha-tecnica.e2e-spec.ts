@@ -1,5 +1,6 @@
 // T005 (spec 005, RF-2): la ficha técnica se edita (solo la Arquitecta), cada
 // cambio queda en el historial y cada perfil ve lo que le toca.
+import { randomUUID } from 'node:crypto';
 import { type Contexto, crearAppDePrueba } from './apoyo/app-de-prueba.js';
 import { crearUsuario } from './apoyo/datos.js';
 import { apiObras } from './apoyo/obras.js';
@@ -150,6 +151,36 @@ describe('Ficha técnica (RF-2)', () => {
     );
     expect(d.status).toBe(200);
     expect(d.headers['content-type']).toContain('image/png');
+  });
+
+  it('Administración no ve ni descarga las fotos del relevamiento (permisos.md, T030)', async () => {
+    const { presupuestoId } = await ctx.prisma.obra.findUniqueOrThrow({
+      where: { id: obraId },
+    });
+    const { relevamientoId } = await ctx.prisma.presupuesto.findUniqueOrThrow({
+      where: { id: presupuestoId },
+    });
+    const foto = await ctx.prisma.archivo.create({
+      data: {
+        entidad: 'relevamiento',
+        entidadId: relevamientoId!,
+        storageKey: `pruebas/${randomUUID()}`,
+        nombre: 'living.jpg',
+        mime: 'image/jpeg',
+        bytes: 10,
+        subidoPorId: arq.usuarioId,
+      },
+    });
+    const a = await get(arq, `/obras/${obraId}/ficha-tecnica`);
+    expect(a.body.fotos.map((x: { id: string }) => x.id)).toContain(foto.id);
+    const d = await get(adm, `/obras/${obraId}/ficha-tecnica`);
+    expect(d.status).toBe(200);
+    expect(d.body.fotos).toEqual([]);
+    expect(d.body.adjuntos.length).toBeGreaterThan(0);
+    expect(
+      (await get(adm, `/obras/${obraId}/ficha-tecnica/archivos/${foto.id}`))
+        .status,
+    ).toBe(404);
   });
 
   it('Administración lee pero no edita', async () => {
