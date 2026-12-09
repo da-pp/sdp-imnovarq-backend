@@ -51,6 +51,12 @@ export type TipoMensaje =
   | 'OBRA_CANCELADA' // a todos: datos.obraId, motivo (al cliente)
   | 'LIQUIDACION_CANCELACION' // a Administración: datos.obraId
   | 'DEVOLUCION_REGISTRADA' // al titular: datos.devolucionId, numero, monto, moneda, nombre
+  | 'TAREA_POR_INICIAR' // al contratista: datos.tareaId, tarea, obra, fecha, turno
+  | 'TAREA_ATRASADA' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, fecha
+  | 'TAREA_POR_VENCER' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, fecha
+  | 'TAREAS_REPROGRAMADAS' // al contratista: datos.obra, tareas[{titulo, inicio, fin}]
+  | 'FIN_ESTIMADO_CAMBIADO' // al cliente: datos.obra, finAnterior, finNuevo, motivo
+  | 'CONFLICTO_CRONOGRAMA' // a la Arquitecta: datos.obra, obraId, conflictos[]
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

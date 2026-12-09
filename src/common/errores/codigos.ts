@@ -191,6 +191,38 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'Faltan condiciones para iniciar la obra',
   },
+
+  // Spec 006
+  CRONOGRAMA_MODIFICADO: {
+    status: 409,
+    titulo: 'El cronograma cambió mientras lo mirabas: volvé a cargarlo',
+  },
+  CRONOGRAMA_YA_GENERADO: {
+    status: 409,
+    titulo: 'La obra ya tiene cronograma',
+  },
+  DEPENDENCIA_CIRCULAR: {
+    status: 422,
+    titulo: 'Esa dependencia forma un círculo entre tareas',
+  },
+  DEPENDENCIA_ENTRE_OBRAS: {
+    status: 422,
+    titulo: 'Las dependencias son entre tareas de la misma obra',
+  },
+  CONFLICTO_CONTRATISTA: {
+    status: 409,
+    titulo: 'El contratista ya tiene otra obra en ese turno',
+  },
+  TAREA_SIN_TURNOS: {
+    status: 422,
+    titulo: 'La tarea no entra en ningún turno disponible',
+  },
+  CUOTA_NO_VINCULABLE: {
+    status: 422,
+    titulo: 'Esa cuota no se puede vincular al hito',
+  },
+  HITO_YA_APROBADO: { status: 409, titulo: 'El hito ya está aprobado' },
+  FERIADO_DUPLICADO: { status: 409, titulo: 'Ya hay un feriado en esa fecha' },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

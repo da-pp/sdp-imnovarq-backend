@@ -128,6 +128,15 @@ describe('validarEntorno', () => {
     ).toThrow('JWT_ACCESS_SECRET: debe tener al menos 32 caracteres');
   });
 
+  it('parámetros del cronograma con valores por defecto y rango (006)', () => {
+    const e = validarEntorno(base);
+    expect(e.CRONOGRAMA_DIAS_POR_VENCER).toBe(2);
+    expect(e.CRONOGRAMA_HORA_ALERTAS).toBe(7);
+    expect(() =>
+      validarEntorno({ ...base, CRONOGRAMA_HORA_ALERTAS: 24 }),
+    ).toThrow(/CRONOGRAMA_HORA_ALERTAS/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

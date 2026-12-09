@@ -119,3 +119,58 @@ describe('plantilla LIQUIDACION_CANCELACION (005, CA-7.2)', () => {
     expect(e.texto).not.toContain('/administracion/obras');
   });
 });
+
+describe('plantillas del cronograma (006, RF-11)', () => {
+  const de = (
+    tipo: Parameters<typeof plantilla>[0]['tipo'],
+    datos: Record<string, unknown>,
+  ) => plantilla({ tipo, para: 'x@a.test', datos }, WEB).texto;
+
+  it('el aviso al contratista lleva tarea, obra, fecha y su agenda', () => {
+    const t = de('TAREA_POR_INICIAR', {
+      destinatario: 'Juan',
+      tarea: 'Demolición – Cocina',
+      obra: 'Casa Belgrano',
+      fecha: '2026-12-14',
+      turno: 'turno mañana',
+    });
+    expect(t).toContain('14/12/2026');
+    expect(t).toContain('Demolición – Cocina');
+    expect(t).toContain(`${WEB}/mi-agenda`);
+  });
+
+  it('la reprogramación lista cada tarea con sus fechas', () => {
+    const t = de('TAREAS_REPROGRAMADAS', {
+      obra: 'Casa Belgrano',
+      tareas: [{ titulo: 'Pintura', inicio: '2026-12-15', fin: '2026-12-18' }],
+    });
+    expect(t).toContain('«Pintura»: del 15/12/2026 al 18/12/2026');
+  });
+
+  it('el cliente ve la fecha anterior, la nueva y el motivo', () => {
+    const t = de('FIN_ESTIMADO_CAMBIADO', {
+      obra: 'Casa Belgrano',
+      finAnterior: '2027-02-01',
+      finNuevo: '2027-02-15',
+      motivo: 'Reprogramación por suspensión de la obra.',
+    });
+    expect(t).toContain('del 01/02/2027 al 15/02/2027');
+    expect(t).toContain('Reprogramación por suspensión');
+    expect(t).toContain(`${WEB}/mi-obra`);
+  });
+
+  it('atrasos, vencimientos y conflictos llevan a la obra', () => {
+    for (const tipo of ['TAREA_ATRASADA', 'TAREA_POR_VENCER'] as const)
+      expect(
+        de(tipo, { tarea: 'T', obra: 'O', obraId: 'o-1', fecha: '2026-12-10' }),
+      ).toContain(`${WEB}/obras/o-1`);
+    const c = de('CONFLICTO_CRONOGRAMA', {
+      obra: 'O',
+      obraId: 'o-1',
+      conflictos: [
+        { fecha: '2026-12-10', turno: 'mañana', tarea: 'T', obra: 'Otra' },
+      ],
+    });
+    expect(c).toContain('10/12/2026, mañana: «T» choca con la obra «Otra».');
+  });
+});
