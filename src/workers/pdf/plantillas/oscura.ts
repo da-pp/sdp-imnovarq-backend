@@ -60,7 +60,7 @@ export type PresupuestoParaPdf = {
   };
 };
 
-const escapar = (v: string) =>
+export const escapar = (v: string) =>
   v.replace(
     /[&<>"']/g,
     (c) =>
@@ -70,7 +70,8 @@ const escapar = (v: string) =>
   );
 
 /** Solo imágenes embebidas: el PDF se genera sin red y no admite otro atributo. */
-const IMAGEN_EMBEBIDA = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const IMAGEN_EMBEBIDA =
+  /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 const conMiles = (entero: string) =>
   entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -88,7 +89,7 @@ export function montoATexto(decimal: string): string {
   return `${signo}${conMiles(texto.slice(0, -2))},${texto.slice(-2)}`;
 }
 
-const moneda = (monto: string, m: 'ARS' | 'USD') =>
+export const moneda = (monto: string, m: 'ARS' | 'USD') =>
   `${m === 'USD' ? 'US$' : '$'} ${montoATexto(monto)}`;
 
 /** "12.500" → "12,5". */
@@ -100,7 +101,7 @@ const cantidadATexto = (c: string) => {
 
 const porcentaje = (p: string) => `${cantidadATexto(p)} %`;
 
-const fecha = (d: Date) =>
+export const fecha = (d: Date) =>
   new Intl.DateTimeFormat('es-AR', {
     timeZone: 'America/Argentina/Buenos_Aires',
     day: '2-digit',
@@ -115,7 +116,7 @@ const fuente = (paquete: string, archivo: string) =>
     'base64',
   );
 let fuentes: string | null = null;
-const cssFuentes = () =>
+export const cssFuentes = () =>
   (fuentes ??= [
     [
       'Cormorant Garamond',
@@ -136,7 +137,7 @@ const cssFuentes = () =>
     .join('\n'));
 
 /** "Martes, 8 de diciembre 2026", como el PDF actual del estudio (MVP §16.5). */
-const fechaLarga = (d: Date) => {
+export const fechaLarga = (d: Date) => {
   const partes = Object.fromEntries(
     new Intl.DateTimeFormat('es-AR', {
       timeZone: 'America/Argentina/Buenos_Aires',
@@ -158,7 +159,7 @@ const logoBlanco = () =>
   (logo ??= readFileSync(
     join(import.meta.dirname, '../recursos/logo-blanco.webp'),
   ).toString('base64'));
-const imgLogo = (clase: string) =>
+export const imgLogo = (clase: string) =>
   `<img class="logo ${clase}" src="data:image/webp;base64,${logoBlanco()}" alt="Innovarq">`;
 
 const lista = (items: string[]) =>
@@ -211,7 +212,7 @@ function cuerpoEncargo(p: PresupuestoParaPdf) {
 // de la marca. Márgenes de página en cero para que el fondo llegue al borde:
 // los espacios de arriba y abajo de cada hoja los dan el thead y el tfoot de
 // .pagina, que Chromium repite en cada página (debajo queda el pie fijo).
-const ESTILOS = `
+export const ESTILOS = `
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; border-radius: 0; }
 html, body { margin: 0; background: #2a2a28; color: #f1ede4; font-family: 'Inter', sans-serif; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

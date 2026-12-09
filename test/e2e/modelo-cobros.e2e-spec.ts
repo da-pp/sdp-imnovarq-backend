@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
+import { siguienteNumeroDe } from '../../src/modules/numeracion/numeracion.js';
 
 // T001 (spec 004): restricciones del modelo de cobros que viven en la base
 // (plan §5): montos positivos, una cuota por número, un pago por cuota
@@ -217,5 +218,20 @@ describe('Modelo de cobros (spec 004)', () => {
         data: { tipo: 'REC', anio: 2099, ultimo: 2 },
       }),
     ).rejects.toSatisfy((e) => codigo(e) === 'P2002');
+  });
+
+  // T002: REC-AAAA-NNNN correlativo, sin repetidos con pedidos simultáneos.
+  it('numera los recibos REC-AAAA-NNNN sin huecos ni repetidos', async () => {
+    const numeros = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        prisma.$transaction((tx) => siguienteNumeroDe(tx, 'REC', 2099)),
+      ),
+    );
+    expect([...numeros].sort()).toEqual(
+      Array.from(
+        { length: 12 },
+        (_, i) => `REC-2099-${String(i + 1).padStart(4, '0')}`,
+      ),
+    );
   });
 });
