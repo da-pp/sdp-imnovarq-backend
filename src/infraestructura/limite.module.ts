@@ -11,13 +11,17 @@ const MINUTO_MS = 60_000;
 const RUTAS_ACCESO =
   /^\/api\/v1\/auth\/(login|google|recuperar|restablecer|activar|registro-cliente|2fa\/)/;
 
+/** Link público del presupuesto (spec 003): adivinar tokens tiene su límite. */
+const RUTAS_LINK = /^\/api\/v1\/publico\/presupuestos\//;
+
 const ruta = (ctx: ExecutionContext) =>
   ctx.switchToHttp().getRequest<Request>().originalUrl.split('?')[0];
 
 /**
  * Límite de requests por IP (T037), con contador en Redis:
  * - `general`: toda la API;
- * - `acceso`: login, Google, 2FA, activación, recuperación y registro, juntos.
+ * - `acceso`: login, Google, 2FA, activación, recuperación y registro, juntos;
+ * - `link`: el link público del presupuesto (T046 de la 003).
  * El bloqueo por email del login (CA-3.2) es aparte y sigue vigente.
  */
 @Module({
@@ -43,6 +47,12 @@ const ruta = (ctx: ExecutionContext) =>
               limit: c.get('THROTTLE_LIMITE_AUTH', { infer: true }),
               blockDuration: 5 * MINUTO_MS,
               skipIf: (ctx) => !RUTAS_ACCESO.test(ruta(ctx)),
+            },
+            {
+              name: 'link',
+              ttl: MINUTO_MS,
+              limit: c.get('THROTTLE_LIMITE_LINK', { infer: true }),
+              skipIf: (ctx) => !RUTAS_LINK.test(ruta(ctx)),
             },
           ],
         };

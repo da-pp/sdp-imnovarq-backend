@@ -18,6 +18,7 @@ export default defineConfig({
       // Todos los tests llegan desde la misma IP; seguridad.e2e-spec prueba límites bajos.
       THROTTLE_LIMITE_GENERAL: '1000000',
       THROTTLE_LIMITE_AUTH: '1000000',
+      THROTTLE_LIMITE_LINK: '1000000',
     },
   },
 });

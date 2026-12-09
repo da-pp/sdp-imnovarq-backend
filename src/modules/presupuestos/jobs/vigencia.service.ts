@@ -156,7 +156,12 @@ export class VigenciaService implements OnModuleInit {
       if (!count) return null;
       const p = await tx.presupuesto.findUniqueOrThrow({
         where: { id: presupuestoId },
-        select: { id: true, numero: true, version: true },
+        select: {
+          id: true,
+          numero: true,
+          version: true,
+          siguiente: { select: { id: true } },
+        },
       });
       await this.auditoria.registrar(
         {
@@ -178,7 +183,8 @@ export class VigenciaService implements OnModuleInit {
     if (!p) return false;
     this.outbox.notify();
     await this.cola.remove(idTrabajo.recordatorio(presupuestoId));
-    await this.avisarArquitecta('PRESUPUESTO_VENCIDO', p);
+    // Reemplazada por una versión nueva, el aviso no sirve: la vigente es otra.
+    if (!p.siguiente) await this.avisarArquitecta('PRESUPUESTO_VENCIDO', p);
     return true;
   }
 

@@ -87,6 +87,7 @@ const esquema = z
     // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
     THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),
     THROTTLE_LIMITE_AUTH: z.coerce.number().int().positive().default(20),
+    THROTTLE_LIMITE_LINK: z.coerce.number().int().positive().default(60),
     // Proxies de confianza para leer la IP real (X-Forwarded-For): false, true, un número de saltos o IPs/subredes.
     TRUST_PROXY: texto.optional(),
 

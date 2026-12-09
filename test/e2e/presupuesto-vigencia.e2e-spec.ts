@@ -90,6 +90,30 @@ describe('Vigencia, regeneración y anulación (RF-17, RF-18, RF-19)', () => {
       ).toBeTruthy();
     });
 
+    // T046 (H12): reemplazada por una versión nueva, vence sin avisar.
+    it('una versión ya reemplazada vence sin avisar a la Arquitecta', async () => {
+      const p = await api.obraLista();
+      await api.enviar(p.id);
+      const job = await esperarA(() => cola.getJob(`vencimiento-${p.id}`));
+      expect(
+        (await api.post(`/presupuestos/${p.id}/nueva-version`)).status,
+      ).toBe(201);
+
+      ctx.dobles.reloj.avanzar(7 * DIA + 60_000);
+      await job.promote();
+      await esperarA(
+        async () =>
+          (await api.get(`/presupuestos/${p.id}`)).body.estado === 'VENCIDO',
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      expect(
+        ctx.dobles.notificador.enviados.filter(
+          (m) =>
+            m.tipo === 'PRESUPUESTO_VENCIDO' && m.datos.presupuestoId === p.id,
+        ),
+      ).toEqual([]);
+    });
+
     it('si el job corre antes de tiempo (reloj del servidor), no vence nada', async () => {
       const p = await api.obraLista();
       await api.enviar(p.id);
