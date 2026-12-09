@@ -31,6 +31,11 @@ export const cuota = esquema(
     moneda: z.enum(Moneda),
     estado: estadoCuota,
     esSena: z.boolean(),
+    disparadorTipo: z
+      .enum(DisparadorCuota)
+      .describe(
+        'HITO_EVENTO: la habilita Administración al marcar el hito (RF-6)',
+      ),
     fechaPrevista: dia().nullable().describe('Vencimiento, si tiene fecha'),
     habilitadaEn: fecha().nullable(),
     pagadaEn: fecha().nullable(),

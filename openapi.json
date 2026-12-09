@@ -22065,6 +22065,17 @@
           "esSena": {
             "type": "boolean"
           },
+          "disparadorTipo": {
+            "type": "string",
+            "enum": [
+              "AL_ACEPTAR",
+              "FECHA",
+              "HITO_CRONOGRAMA",
+              "HITO_EVENTO",
+              "RELATIVO"
+            ],
+            "description": "HITO_EVENTO: la habilita Administración al marcar el hito (RF-6)"
+          },
           "fechaPrevista": {
             "nullable": true,
             "description": "Vencimiento, si tiene fecha",
@@ -22101,6 +22112,7 @@
           "moneda",
           "estado",
           "esSena",
+          "disparadorTipo",
           "fechaPrevista",
           "habilitadaEn",
           "pagadaEn",
@@ -22992,6 +23004,17 @@
                       "esSena": {
                         "type": "boolean"
                       },
+                      "disparadorTipo": {
+                        "type": "string",
+                        "enum": [
+                          "AL_ACEPTAR",
+                          "FECHA",
+                          "HITO_CRONOGRAMA",
+                          "HITO_EVENTO",
+                          "RELATIVO"
+                        ],
+                        "description": "HITO_EVENTO: la habilita Administración al marcar el hito (RF-6)"
+                      },
                       "fechaPrevista": {
                         "nullable": true,
                         "description": "Vencimiento, si tiene fecha",
@@ -23049,6 +23072,7 @@
                       "moneda",
                       "estado",
                       "esSena",
+                      "disparadorTipo",
                       "fechaPrevista",
                       "habilitadaEn",
                       "pagadaEn",

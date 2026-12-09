@@ -81,6 +81,7 @@ describe('Estado de cuenta y pagos en USD (RF-10, RF-11)', () => {
     ]);
     const sena = ars.cuotas[0];
     expect(sena.id).toBe(cuotas[0].id);
+    expect(sena.disparadorTipo).toBe('AL_ACEPTAR');
     expect(sena.pago).toMatchObject({ monto: '600.00', moneda: 'ARS' });
     expect(sena.recibos).toEqual([
       expect.objectContaining({

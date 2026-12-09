@@ -19,6 +19,7 @@ export const vistaCuota = (c: Cuota) => ({
   moneda: c.moneda,
   estado: c.estado,
   esSena: c.esSena,
+  disparadorTipo: c.disparadorTipo,
   fechaPrevista: dia(c.fechaPrevista),
   habilitadaEn: iso(c.habilitadaEn),
   pagadaEn: iso(c.pagadaEn),
