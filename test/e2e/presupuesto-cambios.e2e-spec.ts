@@ -127,6 +127,28 @@ describe('Cambios y versiones (RF-16, RF-11)', () => {
       );
     });
 
+    // T041 (H2): una sola aceptación por número.
+    it('si el cliente acepta la anterior mientras se arma la nueva, la nueva ya no se envía', async () => {
+      const p = await api.obraLista();
+      const { token } = await api.enviar(p.id);
+      const v2 = (await api.post(`/presupuestos/${p.id}/nueva-version`)).body;
+      expect((await api.publico.aceptar(token)).status).toBe(200);
+
+      esProblema(
+        await api.post(`/presupuestos/${v2.id}/enviar`),
+        409,
+        'VERSION_ANTERIOR_ACEPTADA',
+      );
+      expect((await api.get(`/presupuestos/${v2.id}`)).body.estado).toBe(
+        'BORRADOR',
+      );
+      expect(
+        await ctx.prisma.aceptacion.count({
+          where: { presupuesto: { numero: p.numero } },
+        }),
+      ).toBe(1);
+    });
+
     it('al enviar la nueva versión la vigencia se reinicia y el link anterior avisa', async () => {
       const p = await api.obraLista();
       const { token: viejo } = await api.enviar(p.id);

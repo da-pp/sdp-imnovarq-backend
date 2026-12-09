@@ -36,6 +36,7 @@ export class EnvioController {
   @Errores(
     'NO_ENCONTRADO',
     'TRANSICION_INVALIDA',
+    'VERSION_ANTERIOR_ACEPTADA',
     'CLIENTE_INACTIVO',
     'PRESUPUESTO_VACIO',
     'PLAN_NO_SUMA_TOTAL',

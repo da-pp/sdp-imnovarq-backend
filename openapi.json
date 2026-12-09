@@ -12814,7 +12814,7 @@
             }
           },
           "409": {
-            "description": "`CLIENTE_INACTIVO`: El cliente está inactivo: reactivalo primero. `PLAN_NO_SUMA_TOTAL`: El plan de cuotas no suma el total. `PRESUPUESTO_VACIO`: El presupuesto no tiene nada para cobrar. `TRANSICION_INVALIDA`: Transición de estado no permitida. `VARIABLES_SIN_VALOR`: Hay variables de las cláusulas sin completar",
+            "description": "`CLIENTE_INACTIVO`: El cliente está inactivo: reactivalo primero. `PLAN_NO_SUMA_TOTAL`: El plan de cuotas no suma el total. `PRESUPUESTO_VACIO`: El presupuesto no tiene nada para cobrar. `TRANSICION_INVALIDA`: Transición de estado no permitida. `VARIABLES_SIN_VALOR`: Hay variables de las cláusulas sin completar. `VERSION_ANTERIOR_ACEPTADA`: El cliente ya aceptó la versión anterior de este presupuesto",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12861,7 +12861,8 @@
           "SOPORTE_SOLO_LECTURA",
           "TRANSICION_INVALIDA",
           "VALIDACION",
-          "VARIABLES_SIN_VALOR"
+          "VARIABLES_SIN_VALOR",
+          "VERSION_ANTERIOR_ACEPTADA"
         ],
         "security": [
           {
@@ -14655,6 +14656,7 @@
           "PRESUPUESTO_VENCIDO",
           "PRESUPUESTO_ANULADO",
           "VERSION_REEMPLAZADA",
+          "VERSION_ANTERIOR_ACEPTADA",
           "NO_SON_VERSIONES",
           "TERMINOS_REQUERIDOS",
           "SIN_PARTIDAS_ACEPTADAS",

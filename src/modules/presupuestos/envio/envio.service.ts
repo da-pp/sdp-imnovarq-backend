@@ -69,6 +69,34 @@ export class EnvioService {
     }
   }
 
+  /**
+   * T041: una sola aceptación por número. Si el cliente aceptó la versión
+   * anterior después de que se creó esta, esta ya no se envía. La
+   * regeneración (CA-19.2) nace después de la aceptación y sí se envía. La
+   * fila anterior se bloquea: aceptar la bloquea también, así que aceptar y
+   * enviar no se cruzan.
+   */
+  private async exigirAnteriorSinAceptar(
+    tx: Prisma.TransactionClient,
+    id: string,
+  ) {
+    const [anterior] = await tx.$queryRaw<
+      { estado: string; aceptada_en: Date | null; creada_en: Date }[]
+    >`
+      SELECT a.estado::text,
+             (SELECT min(ac.created_at) FROM aceptaciones ac WHERE ac.presupuesto_id = a.id) AS aceptada_en,
+             p.created_at AS creada_en
+      FROM presupuestos p JOIN presupuestos a ON a.id = p.version_anterior_id
+      WHERE p.id = ${id}::uuid
+      FOR UPDATE OF a`;
+    if (
+      anterior?.estado === 'ACEPTADO' &&
+      anterior.aceptada_en &&
+      anterior.aceptada_en > anterior.creada_en
+    )
+      throw new ErrorNegocio('VERSION_ANTERIOR_ACEPTADA');
+  }
+
   async enviar(id: string, u: UsuarioActual) {
     const ahora = this.reloj.ahora();
     const r = await this.prisma.$transaction(async (tx) => {
@@ -81,6 +109,7 @@ export class EnvioService {
       if (fila.estado !== 'BORRADOR')
         throw new ErrorNegocio('TRANSICION_INVALIDA');
       await exigirClienteVigente(tx, fila.cliente_id);
+      await this.exigirAnteriorSinAceptar(tx, id);
       const p = await cargar(tx, id);
       this.exigirCompleto(p);
       for (const paso of this.antesDeEnviar) await paso(tx, p);

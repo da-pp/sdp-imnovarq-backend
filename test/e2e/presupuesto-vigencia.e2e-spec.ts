@@ -327,6 +327,10 @@ describe('Vigencia, regeneración y anulación (RF-17, RF-18, RF-19)', () => {
           .map((x: { titulo: string }) => x.titulo)
           .sort(porOrden),
       ).toEqual([placares.titulo, instalacion.titulo].sort(porOrden));
+      // La regeneración nace después de la aceptación: se envía (T041).
+      expect((await api.planSimple(res.body.id)).status).toBe(200);
+      const envio = await api.post(`/presupuestos/${res.body.id}/enviar`);
+      expect(envio.status, JSON.stringify(envio.body)).toBe(200);
     });
 
     it('otro cliente no acepta partidas ajenas', async () => {

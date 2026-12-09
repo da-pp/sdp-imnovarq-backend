@@ -130,6 +130,10 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'Hay una versión más nueva de este presupuesto',
   },
+  VERSION_ANTERIOR_ACEPTADA: {
+    status: 409,
+    titulo: 'El cliente ya aceptó la versión anterior de este presupuesto',
+  },
   NO_SON_VERSIONES: {
     status: 409,
     titulo: 'Solo se comparan versiones del mismo presupuesto',
