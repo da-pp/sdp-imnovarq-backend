@@ -82,3 +82,18 @@ describe('plantilla: todos los tipos producen asunto y texto', () => {
     expect(e.texto).toContain('Innovarq');
   });
 });
+
+describe('plantilla LIQUIDACION_CANCELACION (005, CA-7.2)', () => {
+  it('lleva a la carpeta de la obra, donde se confirma el saldo', () => {
+    const e = plantilla(
+      {
+        tipo: 'LIQUIDACION_CANCELACION',
+        para: 'adm@a.test',
+        datos: { obraId: 'o-1', nombre: 'Casa Belgrano' },
+      },
+      WEB,
+    );
+    expect(e.texto).toContain(`${WEB}/obras/o-1`);
+    expect(e.texto).not.toContain('/administracion/obras');
+  });
+});

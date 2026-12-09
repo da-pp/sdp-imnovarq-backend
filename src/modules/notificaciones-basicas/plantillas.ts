@@ -383,7 +383,7 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         {
           texto: 'Revisar el saldo',
-          url: `${webUrl}/administracion/obras/${encodeURIComponent(txt(d.obraId))}`,
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
         },
       );
     case 'OBRA_ASIGNADA':
