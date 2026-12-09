@@ -1,8 +1,18 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { AccesoObras } from './acceso.js';
 import { FichaController } from './ficha/ficha.controller.js';
 import { FichaService } from './ficha/ficha.service.js';
+import { ChecklistController } from './checklist/checklist.controller.js';
+import {
+  CHECKLIST_COMPLETO,
+  ChecklistCompleto,
+  ChecklistService,
+  RecordatoriosChecklist,
+  TrabajosObras,
+} from './checklist/checklist.service.js';
+import { COLA_OBRAS } from './eventos.js';
 import { CambiosDeEstado } from './cambios.js';
 import { EquipoController } from './equipo/equipo.controller.js';
 import { EquipoService } from './equipo/equipo.service.js';
@@ -12,17 +22,21 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
 
 /** Spec 005: obras, ficha técnica, checklist del cliente y su ciclo de vida. */
 @Module({
-  imports: [ArchivosModule],
-  controllers: [FichaController, EquipoController],
+  imports: [ArchivosModule, BullModule.registerQueue({ name: COLA_OBRAS })],
+  controllers: [FichaController, EquipoController, ChecklistController],
   providers: [
     AccesoObras,
     FichaService,
     EquipoService,
+    ChecklistService,
+    RecordatoriosChecklist,
+    TrabajosObras,
+    { provide: CHECKLIST_COMPLETO, useClass: ChecklistCompleto },
     CambiosDeEstado,
     ParametrosObras,
     CreacionObras,
     ...PUERTOS_OBRAS,
   ],
-  exports: [CambiosDeEstado],
+  exports: [CambiosDeEstado, CHECKLIST_COMPLETO],
 })
 export class ObrasModule {}

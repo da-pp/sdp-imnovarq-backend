@@ -18252,6 +18252,833 @@
         "description": "Requiere el permiso `obra-ficha-tecnica` · `LEER` de la matriz (RF-9)."
       }
     },
+    "/obras/{id}/checklist": {
+      "get": {
+        "operationId": "ChecklistController_listar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checklist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "El checklist de datos del cliente de la obra (RF-4)",
+        "tags": [
+          "obras"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `checklist-cliente` · `LEER` de la matriz (RF-9)."
+      },
+      "post": {
+        "operationId": "ChecklistController_alta",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el recurso existente (200); con otro cuerpo, 409 ID_EN_USO",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "ambiente": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "concepto": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150
+                  },
+                  "medidas": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "modelo": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "fechaLimite": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "ambiente",
+                  "concepto"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemChecklist"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemChecklist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ID_EN_USO`: Ese id ya se usó para un alta con otros datos. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta agrega un ítem (CA-4.1). 200 si es el reintento del mismo id",
+        "tags": [
+          "obras"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "ID_EN_USO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `checklist-cliente` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/checklist/{item}": {
+      "patch": {
+        "operationId": "ChecklistController_editar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ambiente": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "concepto": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150
+                  },
+                  "medidas": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "modelo": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "fechaLimite": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemChecklist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta edita un ítem (CA-4.1)",
+        "tags": [
+          "obras"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `checklist-cliente` · `EDITAR` de la matriz (RF-9)."
+      },
+      "delete": {
+        "operationId": "ChecklistController_quitar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Ítem quitado"
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta quita un ítem (CA-4.1)",
+        "tags": [
+          "obras"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `checklist-cliente` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/checklist/{item}/completar": {
+      "patch": {
+        "operationId": "ChecklistController_completar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "medidas": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "modelo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemChecklist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`ARCHIVO_INVALIDO`: El archivo debe ser una imagen o un PDF de hasta 10 MB. `VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "El cliente completa medidas y modelo, con foto opcional (CA-4.2); al menos uno de los dos",
+        "tags": [
+          "obras"
+        ],
+        "x-codigos-error": [
+          "ARCHIVO_INVALIDO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `checklist-cliente` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/checklist/{item}/foto": {
+      "get": {
+        "operationId": "ChecklistController_foto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La foto, con su tipo (Content-Type)",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La foto que cargó el cliente",
+        "tags": [
+          "obras"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `checklist-cliente` · `LEER` de la matriz (RF-9)."
+      }
+    },
     "/salud": {
       "get": {
         "operationId": "SaludController_verificar",
@@ -24656,6 +25483,72 @@
           "contratistas"
         ],
         "additionalProperties": false
+      },
+      "ItemChecklist": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ambiente": {
+            "type": "string"
+          },
+          "concepto": {
+            "type": "string"
+          },
+          "medidas": {
+            "nullable": true,
+            "type": "string"
+          },
+          "modelo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "fechaLimite": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "PENDIENTE",
+              "COMPLETO"
+            ]
+          },
+          "foto": {
+            "type": "boolean",
+            "description": "Tiene foto: GET …/checklist/{item}/foto"
+          },
+          "completadoEn": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "ambiente",
+          "concepto",
+          "medidas",
+          "modelo",
+          "fechaLimite",
+          "estado",
+          "foto",
+          "completadoEn"
+        ],
+        "additionalProperties": false
+      },
+      "Checklist": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ItemChecklist"
+        },
+        "description": "Por ambiente y en el orden de carga"
       }
     }
   }

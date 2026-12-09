@@ -46,7 +46,8 @@ export type TipoMensaje =
   | 'CUOTA_VENCIDA'
   | 'ALERTA_EJECUTADO'
   // Spec 005
-  | 'OBRA_ASIGNADA';
+  | 'OBRA_ASIGNADA'
+  | 'CHECKLIST_RECORDATORIO';
 
 export type Mensaje = {
   tipo: TipoMensaje;

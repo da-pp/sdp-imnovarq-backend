@@ -43,7 +43,8 @@ export type TipoMensaje =
   | 'CUOTA_RECORDATORIO' // al cliente: datos.cuotaId, cuando (PREVIO, DIA o MANUAL)
   | 'CUOTA_VENCIDA' // a Administración: datos.cuotaId
   | 'ALERTA_EJECUTADO' // a la Arquitecta: datos.presupuestoId, pagadoPct, ejecutadoPct
-  | 'OBRA_ASIGNADA'; // a quien se suma al equipo: datos.obraId, nombre, rol
+  | 'OBRA_ASIGNADA' // a quien se suma al equipo: datos.obraId, nombre, rol
+  | 'CHECKLIST_RECORDATORIO'; // al cliente: datos.obraId, cuando (PREVIO o DIA), items
 
 export type Mensaje = {
   tipo: TipoMensaje;

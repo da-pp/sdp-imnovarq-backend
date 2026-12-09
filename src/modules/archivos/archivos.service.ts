@@ -87,6 +87,14 @@ export class ArchivosService {
       });
       if (r) return r.pago.cuota.presupuesto.clienteId;
     }
+    // Spec 005: foto de un ítem del checklist.
+    if (uuid && entidad === 'item-checklist') {
+      const i = await this.prisma.itemChecklist.findUnique({
+        where: { id: entidadId },
+        select: { obra: { select: { clienteId: true } } },
+      });
+      if (i) return i.obra.clienteId;
+    }
     // Spec 005: adjuntos de la ficha técnica de una obra.
     if (uuid && entidad === 'obra') {
       const o = await this.prisma.obra.findUnique({

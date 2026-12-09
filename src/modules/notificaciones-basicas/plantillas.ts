@@ -318,6 +318,28 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           url: `${webUrl}/presupuestos/${encodeURIComponent(txt(d.presupuestoId))}`,
         },
       );
+    case 'CHECKLIST_RECORDATORIO': {
+      const items = (Array.isArray(d.items) ? d.items : []) as {
+        ambiente?: unknown;
+        concepto?: unknown;
+      }[];
+      const cuando =
+        d.cuando === 'DIA'
+          ? 'vence hoy'
+          : `vence el ${fechaDia(d.fechaLimite)}`;
+      return email(
+        `Faltan datos de tu obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, para avanzar con el diseño necesitamos estos datos, y el plazo ${cuando}:`,
+          ...items.map(
+            (i) =>
+              `• ${txt(i.ambiente)}: ${txt(i.concepto)} (medidas y modelo)`,
+          ),
+          'Los cargás desde tu portal; si tenés una foto, sumala.',
+        ],
+        { texto: 'Completar los datos', url: `${webUrl}/mi-obra/checklist` },
+      );
+    }
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

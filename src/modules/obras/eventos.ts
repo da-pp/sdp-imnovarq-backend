@@ -10,6 +10,9 @@ export const EVENTOS_OBRAS = {
   cancelada: 'obra.cancelada',
 } as const;
 
+/** Cola de trabajos de obras: el barrido diario de recordatorios del checklist. */
+export const COLA_OBRAS = 'obras';
+
 export type EventoObra = {
   obraId: string;
   presupuestoId: string;

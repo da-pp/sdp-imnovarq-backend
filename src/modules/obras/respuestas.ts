@@ -124,3 +124,23 @@ export const equipoObra = esquema(
       .describe('Quienes tienen tareas en la obra (spec 007)'),
   }),
 );
+
+export const itemChecklist = esquema(
+  'ItemChecklist',
+  z.strictObject({
+    id: z.uuid(),
+    ambiente: z.string(),
+    concepto: z.string(),
+    medidas: z.string().nullable(),
+    modelo: z.string().nullable(),
+    fechaLimite: z.iso.date().nullable(),
+    estado: z.enum(['PENDIENTE', 'COMPLETO']),
+    foto: z.boolean().describe('Tiene foto: GET …/checklist/{item}/foto'),
+    completadoEn: fecha().nullable(),
+  }),
+);
+
+export const checklist = esquema(
+  'Checklist',
+  z.array(itemChecklist).describe('Por ambiente y en el orden de carga'),
+);
