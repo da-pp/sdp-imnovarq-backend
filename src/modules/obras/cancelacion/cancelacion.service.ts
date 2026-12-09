@@ -20,6 +20,8 @@ import {
   type TareasAsignadasPort,
 } from '../puertos/puertos.js';
 import { vistaObra } from '../vistas.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
+import { TRANSICIONES } from '../../cobros/cuotas/estados.js';
 import { saldoDeCancelacion, sentido } from './saldo.js';
 
 type Tx = Prisma.TransactionClient;
@@ -59,6 +61,7 @@ export class CancelacionObras {
     @Inject(TAREAS_ASIGNADAS) private readonly tareas: TareasAsignadasPort,
     @Inject(COMPROMETIDO) private readonly comprometido: ComprometidoPort,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /** Las monedas del presupuesto y de su plan de cuotas. */
@@ -111,6 +114,37 @@ export class CancelacionObras {
       await tx.liquidacionCancelacion.createMany({
         data: partes.map((p) => ({ obraId: obra.id, ...p })),
       });
+      // N-017: lo pendiente no se cobra más (ni recordatorios ni morosos); la
+      // cuota en validación espera a Administración, que puede validarla.
+      const anulables = await tx.cuota.findMany({
+        where: {
+          OR: [{ presupuestoId: obra.presupuestoId }, { obraId: obra.id }],
+          estado: {
+            in: Object.keys(
+              TRANSICIONES.anular,
+            ) as (keyof typeof TRANSICIONES.anular)[],
+          },
+        },
+        select: { id: true },
+      });
+      if (anulables.length) {
+        const ids = anulables.map((c) => c.id);
+        await tx.cuota.updateMany({
+          where: { id: { in: ids } },
+          data: { estado: 'ANULADA', version: { increment: 1 } },
+        });
+        await this.auditoria.registrar(
+          {
+            accion: 'CUOTAS_ANULADAS',
+            usuarioId: u.id,
+            entidad: 'obra',
+            entidadId: obra.id,
+            obraId: obra.id,
+            detalle: { cuotas: ids, motivo: d.motivo },
+          },
+          tx,
+        );
+      }
       await this.outbox.add(tx, {
         topic: EVENTOS_OBRAS.cancelada,
         key: `obra-${obra.id}`,

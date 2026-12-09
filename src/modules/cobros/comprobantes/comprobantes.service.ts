@@ -257,18 +257,30 @@ export class ComprobantesService {
       if (!pendientes && puede(fila.estado, 'rechazarTodo')) {
         // Si ya pasó el vencimiento vuelve a Vencida, no a Habilitada: sigue
         // entre los morosos y el barrido no repite el aviso de vencimiento.
-        const { fechaPrevista } = await tx.cuota.findUniqueOrThrow({
-          where: { id: c.cuotaId },
-          select: { fechaPrevista: true },
-        });
+        const { fechaPrevista, presupuestoId, obraId } =
+          await tx.cuota.findUniqueOrThrow({
+            where: { id: c.cuotaId },
+            select: { fechaPrevista: true, presupuestoId: true, obraId: true },
+          });
         const habilitada = siguiente(fila.estado, 'rechazarTodo');
         const vencida =
           fechaPrevista !== null &&
           fechaPrevista < hoyEnArgentina(this.reloj.ahora());
+        // Si la obra se canceló mientras se revisaba, la cuota se anula (N-017).
+        const cancelada = await tx.obra.count({
+          where: {
+            estado: 'CANCELADA',
+            OR: [{ presupuestoId }, ...(obraId ? [{ id: obraId }] : [])],
+          },
+        });
         await tx.cuota.update({
           where: { id: c.cuotaId },
           data: {
-            estado: vencida ? siguiente(habilitada, 'vencer') : habilitada,
+            estado: cancelada
+              ? siguiente(habilitada, 'anular')
+              : vencida
+                ? siguiente(habilitada, 'vencer')
+                : habilitada,
             version: { increment: 1 },
           },
         });

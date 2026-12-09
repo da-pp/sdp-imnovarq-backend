@@ -107,6 +107,8 @@ export class EstadoDeCuentaService {
     const saldos = new Map<string, { total: bigint; pagado: bigint }>();
     for (const p of presupuestos)
       for (const c of p.cuotasCobro) {
+        // Las anuladas (obra cancelada, N-017) no se deben.
+        if (c.estado === 'ANULADA') continue;
         const s = saldos.get(c.moneda) ?? { total: 0n, pagado: 0n };
         s.total += centavos(c.monto);
         if (c.estado === 'PAGADA') s.pagado += centavos(c.monto);

@@ -25284,7 +25284,8 @@
           "HABILITADA",
           "EN_VALIDACION",
           "PAGADA",
-          "VENCIDA"
+          "VENCIDA",
+          "ANULADA"
         ]
       },
       "EstadoComprobante": {

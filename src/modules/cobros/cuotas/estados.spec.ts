@@ -55,4 +55,15 @@ describe('Estados de la cuota', () => {
     expect(puede('EN_VALIDACION', 'editar')).toBe(false);
     expect(puede('PAGADA', 'editar')).toBe(false);
   });
+
+  it('al cancelar la obra se anula lo no pagado ni en validación, y no cambia más (N-017)', () => {
+    for (const desde of ['PROGRAMADA', 'HABILITADA', 'VENCIDA'] as const)
+      expect(siguiente(desde, 'anular')).toBe('ANULADA');
+    expect(puede('EN_VALIDACION', 'anular')).toBe(false);
+    expect(puede('PAGADA', 'anular')).toBe(false);
+    for (const accion of Object.keys(
+      TRANSICIONES,
+    ) as (keyof typeof TRANSICIONES)[])
+      expect(puede('ANULADA', accion)).toBe(false);
+  });
 });

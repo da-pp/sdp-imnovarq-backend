@@ -870,6 +870,8 @@ enum EstadoCuota {
   EN_VALIDACION
   PAGADA
   VENCIDA
+  /// La obra se canceló sin que se pagara (N-017): no se cobra ni se recuerda.
+  ANULADA
 
   @@map("estado_cuota")
 }

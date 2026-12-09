@@ -22,6 +22,12 @@ export const TRANSICIONES = {
     EN_VALIDACION: 'PAGADA',
   },
   vencer: { HABILITADA: 'VENCIDA' },
+  /** N-017: la obra se canceló; lo que no está pagado ni en validación no se cobra. */
+  anular: {
+    PROGRAMADA: 'ANULADA',
+    HABILITADA: 'ANULADA',
+    VENCIDA: 'ANULADA',
+  },
   editar: {
     PROGRAMADA: 'PROGRAMADA',
     HABILITADA: 'HABILITADA',

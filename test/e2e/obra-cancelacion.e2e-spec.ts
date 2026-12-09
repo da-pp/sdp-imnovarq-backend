@@ -53,6 +53,69 @@ describe('Cancelar la obra (RF-7)', () => {
     vi.restoreAllMocks();
   });
 
+  it('al cancelar, las cuotas pendientes se anulan; la que está en validación espera a Administración (N-017, T035)', async () => {
+    const { obra, presupuesto, cliente } = await api.obraCreada();
+    const cuota = (
+      numero: number,
+      estado: 'PROGRAMADA' | 'HABILITADA' | 'VENCIDA',
+    ) =>
+      ctx.prisma.cuota.create({
+        data: {
+          presupuestoId: presupuesto.id,
+          numero,
+          concepto: `Cuota ${numero}`,
+          monto: '100.00',
+          moneda: 'ARS',
+          disparadorTipo: 'AL_ACEPTAR',
+          estado,
+        },
+      });
+    const programada = await cuota(81, 'PROGRAMADA');
+    const habilitada = await cuota(82, 'HABILITADA');
+    const vencida = await cuota(83, 'VENCIDA');
+    const enValidacion = await cuota(84, 'HABILITADA');
+    const comp = await api.subirComprobante(cliente, enValidacion.id, '100.00');
+
+    const r = await cancelar(arq, obra.id, {
+      version: await version(obra.id),
+      motivo: 'Se cae la obra',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const estado = async (id: string) =>
+      (await ctx.prisma.cuota.findUniqueOrThrow({ where: { id } })).estado;
+    expect(await estado(programada.id)).toBe('ANULADA');
+    expect(await estado(habilitada.id)).toBe('ANULADA');
+    expect(await estado(vencida.id)).toBe('ANULADA');
+    expect(await estado(enValidacion.id)).toBe('EN_VALIDACION');
+    const sena = await ctx.prisma.cuota.findFirstOrThrow({
+      where: { presupuestoId: presupuesto.id, numero: 1 },
+    });
+    expect(sena.estado).toBe('PAGADA');
+    const auditadas = await ctx.prisma.registroAuditoria.findMany({
+      where: { accion: 'CUOTAS_ANULADAS', obraId: obra.id },
+    });
+    expect(auditadas).toHaveLength(1);
+
+    // Rechazado su comprobante, la cuota de la obra cancelada se anula.
+    const rech = await ctx
+      .http()
+      .post(`${API}/comprobantes/${comp.id}/rechazar`)
+      .set(adm.auth)
+      .send({ motivo: 'No llegó' });
+    expect(rech.status, JSON.stringify(rech.body)).toBe(200);
+    expect(await estado(enValidacion.id)).toBe('ANULADA');
+
+    // Ni morosos ni pendiente en el estado de cuenta.
+    const cuenta = await ctx
+      .http()
+      .get(`${API}/estado-de-cuenta`)
+      .set(cliente.auth);
+    const ars = cuenta.body.saldos.find(
+      (x: { moneda: string }) => x.moneda === 'ARS',
+    );
+    expect(ars.pendiente).toBe('0.00');
+  });
+
   it('cancela en curso: tareas cerradas, aviso, evento y saldo propuesto (CA-7.1, CA-7.2)', async () => {
     const { obra, usuario, presupuesto } = await api.obraCreada();
     await ctx.prisma.obra.update({
@@ -89,7 +152,9 @@ describe('Cancelar la obra (RF-7)', () => {
         .motivo,
     ).toBe('El cliente vendió la casa');
     expect(
-      ctx.dobles.notificador.de(adm.email, 'LIQUIDACION_CANCELACION'),
+      ctx.dobles.notificador
+        .de(adm.email, 'LIQUIDACION_CANCELACION')
+        .filter((m) => m.datos.obraId === obra.id),
     ).toHaveLength(1);
     expect(
       (await eventosOutbox(ctx, 'obra.cancelada')).filter(
