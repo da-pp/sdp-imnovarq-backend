@@ -74,7 +74,7 @@ describe('Validación de comprobantes (RF-2)', () => {
       estado: 'SUBIDO',
       montoDeclarado: '700.00',
       cuota: { id: cuota.id, numero: 1, monto: '1000.00', moneda: 'ARS' },
-      cliente: { id: ficha.id },
+      cliente: { id: ficha.id, nombre: `${ficha.nombre} ${ficha.apellido}` },
     });
     expect(fila.presupuesto.objeto).toEqual(expect.any(String));
     // El visor integrado descarga el archivo por la API.

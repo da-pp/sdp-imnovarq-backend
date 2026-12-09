@@ -20,10 +20,13 @@ import { puede, siguiente } from '../cuotas/estados.js';
 import { hoyEnArgentina } from '../disparadores/fechas.js';
 import { EVENTOS_COBROS } from '../eventos.js';
 import {
+  CAMPOS_NOMBRE_CLIENTE,
+  nombreCliente,
   vistaComprobante,
   vistaCuota,
   vistaPago,
   vistaRecibo,
+  vistaClienteEnLista,
 } from '../vistas.js';
 import type { Filtro, Subida, Validacion } from './esquemas.js';
 
@@ -89,7 +92,7 @@ export class ComprobantesService {
                 numero: true,
                 version: true,
                 objeto: true,
-                cliente: { select: { id: true, nombre: true } },
+                cliente: { select: CAMPOS_NOMBRE_CLIENTE },
               },
             },
           },
@@ -104,7 +107,7 @@ export class ComprobantesService {
         codigo: `${cuota.presupuesto.numero}-v${cuota.presupuesto.version}`,
         objeto: cuota.presupuesto.objeto,
       },
-      cliente: cuota.presupuesto.cliente,
+      cliente: vistaClienteEnLista(cuota.presupuesto.cliente),
     }));
   }
 
@@ -426,7 +429,10 @@ export class ComprobantesService {
         cuota: {
           include: {
             presupuesto: {
-              select: { objeto: true, cliente: { select: { nombre: true } } },
+              select: {
+                objeto: true,
+                cliente: { select: CAMPOS_NOMBRE_CLIENTE },
+              },
             },
           },
         },
@@ -444,7 +450,7 @@ export class ComprobantesService {
         datos: {
           comprobanteId,
           cuotaId: comp.cuotaId,
-          cliente: comp.cuota.presupuesto.cliente.nombre,
+          cliente: nombreCliente(comp.cuota.presupuesto.cliente),
           objeto: comp.cuota.presupuesto.objeto,
           numero: comp.cuota.numero,
           monto: comp.montoDeclarado.toFixed(2),

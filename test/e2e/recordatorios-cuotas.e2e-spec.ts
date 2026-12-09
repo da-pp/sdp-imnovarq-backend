@@ -124,7 +124,7 @@ describe('Recordatorios y morosos (RF-8)', () => {
       (m: { cuota: { id: string } }) => m.cuota.id === cuota.id,
     );
     expect(fila).toMatchObject({
-      cliente: { id: ficha.id },
+      cliente: { id: ficha.id, nombre: `${ficha.nombre} ${ficha.apellido}` },
       presupuesto: { id: p.id },
       cuota: {
         numero: 2,

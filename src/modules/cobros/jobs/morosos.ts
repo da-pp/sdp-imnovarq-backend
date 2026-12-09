@@ -17,7 +17,11 @@ import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
 import { hoyEnArgentina } from '../disparadores/fechas.js';
 import * as respuestas from '../respuestas.js';
-import { vistaCuota } from '../vistas.js';
+import {
+  vistaCuota,
+  CAMPOS_NOMBRE_CLIENTE,
+  vistaClienteEnLista,
+} from '../vistas.js';
 import { BarridoCobros } from './barrido.service.js';
 
 const DIA = 86_400_000;
@@ -47,7 +51,7 @@ export class MorososService {
             numero: true,
             version: true,
             objeto: true,
-            cliente: { select: { id: true, nombre: true } },
+            cliente: { select: CAMPOS_NOMBRE_CLIENTE },
           },
         },
       },
@@ -62,7 +66,7 @@ export class MorososService {
         codigo: `${p.numero}-v${p.version}`,
         objeto: p.objeto,
       },
-      cliente: p.cliente,
+      cliente: vistaClienteEnLista(p.cliente),
     }));
   }
 

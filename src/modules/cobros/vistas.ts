@@ -64,3 +64,28 @@ export const vistaRecibo = (r: Recibo) => ({
   reemplazadoPorId: r.reemplazadoPorId,
   createdAt: r.createdAt.toISOString(),
 });
+
+/** Campos del cliente para mostrarlo en las listas del estudio. */
+export const CAMPOS_NOMBRE_CLIENTE = {
+  id: true,
+  nombre: true,
+  apellido: true,
+  razonSocial: true,
+} as const;
+
+/**
+ * Cómo se nombra al cliente en las listas y avisos del estudio: la razón
+ * social o nombre y apellido, como en el recibo (dos «Clara» se distinguen).
+ */
+export const nombreCliente = (c: {
+  nombre: string;
+  apellido: string;
+  razonSocial: string | null;
+}) => c.razonSocial ?? `${c.nombre} ${c.apellido}`.trim();
+
+export const vistaClienteEnLista = (c: {
+  id: string;
+  nombre: string;
+  apellido: string;
+  razonSocial: string | null;
+}) => ({ id: c.id, nombre: nombreCliente(c) });
