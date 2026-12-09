@@ -318,5 +318,16 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           url: `${webUrl}/presupuestos/${encodeURIComponent(txt(d.presupuestoId))}`,
         },
       );
+    case 'OBRA_ASIGNADA':
+      return email(
+        `Te sumaron a la obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, te asignaron como diseñador de la obra «${txt(d.nombre)}». Ya la ves en tu lista de obras, con su ficha técnica.`,
+        ],
+        {
+          texto: 'Abrir la obra',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
   }
 }

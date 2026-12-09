@@ -73,3 +73,54 @@ export const historialFicha = esquema(
     }),
   ),
 );
+
+export const estadoObra = esquema(
+  'EstadoObra',
+  z.enum([
+    'PENDIENTE_DE_INICIO',
+    'EN_CURSO',
+    'SUSPENDIDA',
+    'FINALIZADA',
+    'EN_GARANTIA',
+    'CERRADA',
+    'CANCELADA',
+  ]),
+);
+
+export const obra = esquema(
+  'Obra',
+  z.strictObject({
+    id: z.uuid(),
+    nombre: z.string(),
+    clienteId: z.uuid(),
+    presupuestoId: z.uuid(),
+    estado: estadoObra,
+    tieneDiseno: z
+      .boolean()
+      .describe('false = "sin diseño": no exige diseño aprobado para iniciar'),
+    disenadorId: z.uuid().nullable(),
+    mesesGarantia: z.number().int(),
+    fechaInicio: fecha().nullable(),
+    fechaFinEstimada: z.iso.date().nullable(),
+    fechaFinReal: z.iso.date().nullable(),
+    version: z.number().int(),
+    createdAt: fecha(),
+  }),
+);
+
+const persona = z.strictObject({
+  id: z.uuid(),
+  nombre: z.string(),
+  apellido: z.string(),
+});
+
+export const equipoObra = esquema(
+  'EquipoObra',
+  z.strictObject({
+    disenador: persona.nullable(),
+    tieneDiseno: z.boolean(),
+    contratistas: z
+      .array(persona)
+      .describe('Quienes tienen tareas en la obra (spec 007)'),
+  }),
+);

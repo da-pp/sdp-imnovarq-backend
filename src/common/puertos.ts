@@ -44,7 +44,9 @@ export type TipoMensaje =
   | 'PLAN_MODIFICADO'
   | 'CUOTA_RECORDATORIO'
   | 'CUOTA_VENCIDA'
-  | 'ALERTA_EJECUTADO';
+  | 'ALERTA_EJECUTADO'
+  // Spec 005
+  | 'OBRA_ASIGNADA';
 
 export type Mensaje = {
   tipo: TipoMensaje;
