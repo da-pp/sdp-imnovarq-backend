@@ -189,3 +189,97 @@ export const liquidaciones = esquema(
   'LiquidacionesCancelacion',
   z.array(liquidacion),
 );
+
+export const listaObras = esquema(
+  'ListaObras',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      nombre: z.string(),
+      estado: estadoObra,
+      cliente: z.string().optional().describe('No lo ve el contratista'),
+      fechaInicio: fecha().nullable(),
+      fechaFinEstimada: z.iso.date().nullable(),
+      avancePct: z.string().nullable().describe('Con la 007'),
+    }),
+  ),
+);
+
+const pestana = z.enum([
+  'RESUMEN',
+  'PRESUPUESTO',
+  'DISENO',
+  'CRONOGRAMA',
+  'TAREAS',
+  'FOTOS',
+  'PAGOS',
+  'MATERIALES',
+  'INCIDENCIAS',
+  'DOCUMENTOS',
+  'CHAT',
+]);
+
+export const carpetaObra = esquema(
+  'CarpetaObra',
+  z.strictObject({
+    obra: obra
+      .partial({ clienteId: true, presupuestoId: true })
+      .describe('El diseñador y el contratista no ven cliente ni presupuesto'),
+    pestanas: z.array(pestana),
+    resumen: z.strictObject({
+      estado: estadoObra,
+      avancePct: z.string().nullable(),
+      fechaFinEstimada: z.iso.date().nullable(),
+      proximosHitos: z.array(
+        z.strictObject({
+          tipo: z.literal('CUOTA'),
+          concepto: z.string(),
+          fecha: z.iso.date().nullable(),
+          monto: importe,
+          moneda: z.enum(['ARS', 'USD']),
+        }),
+      ),
+      pendientes: z.strictObject({
+        checklist: z
+          .number()
+          .int()
+          .nullable()
+          .describe('Ítems pendientes; null si el perfil no ve el checklist'),
+      }),
+      pagos: z
+        .array(
+          z.strictObject({
+            moneda: z.enum(['ARS', 'USD']),
+            total: importe,
+            pagado: importe,
+            ejecutado: importe,
+          }),
+        )
+        .optional()
+        .describe('Solo quienes leen el plan de cuotas'),
+    }),
+  }),
+);
+
+export const dashboard = esquema(
+  'DashboardObras',
+  z.strictObject({
+    porEstado: z.record(estadoObra, z.number().int()),
+    avancePromedioPct: z.string().nullable(),
+    atrasadas: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        nombre: z.string(),
+        fechaFinEstimada: z.iso.date().nullable(),
+      }),
+    ),
+    incidenciasAbiertas: z.number().int().nullable().describe('Con la 012'),
+    cobrosVencidos: z.array(
+      z.strictObject({
+        moneda: z.enum(['ARS', 'USD']),
+        cantidad: z.number().int(),
+        monto: importe,
+      }),
+    ),
+  }),
+);
