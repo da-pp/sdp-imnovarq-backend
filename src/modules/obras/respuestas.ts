@@ -164,3 +164,28 @@ export const condicionesInicio = esquema(
     ),
   }),
 );
+
+const importe = z.string().regex(/^-?\d+\.\d{2}$/);
+
+export const liquidacion = esquema(
+  'LiquidacionCancelacion',
+  z.strictObject({
+    id: z.uuid(),
+    moneda: z.enum(['ARS', 'USD']),
+    cobrado: importe,
+    ejecutado: importe,
+    comprometido: importe,
+    gastos: importe,
+    saldo: importe.describe(
+      'Cobrado menos ejecutado, comprometido y gastos: positivo se devuelve, negativo se cobra',
+    ),
+    sentido: z.enum(['DEVOLVER', 'COBRAR', 'SALDADO']),
+    estado: z.enum(['PROPUESTA', 'CONFIRMADA']),
+    confirmadoEn: fecha().nullable(),
+  }),
+);
+
+export const liquidaciones = esquema(
+  'LiquidacionesCancelacion',
+  z.array(liquidacion),
+);

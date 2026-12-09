@@ -14,6 +14,8 @@ import {
 } from './checklist/checklist.service.js';
 import { COLA_OBRAS } from './eventos.js';
 import { AvisosObra } from './avisos.js';
+import { CancelacionController } from './cancelacion/cancelacion.controller.js';
+import { CancelacionObras } from './cancelacion/cancelacion.service.js';
 import { EstadoController } from './estado/estado.controller.js';
 import { EstadoObras } from './estado/estado.service.js';
 import { InicioController } from './inicio/inicio.controller.js';
@@ -34,6 +36,7 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
     ChecklistController,
     InicioController,
     EstadoController,
+    CancelacionController,
   ],
   providers: [
     AccesoObras,
@@ -43,6 +46,7 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
     AvisosObra,
     InicioObras,
     EstadoObras,
+    CancelacionObras,
     RecordatoriosChecklist,
     TrabajosObras,
     { provide: CHECKLIST_COMPLETO, useClass: ChecklistCompleto },
