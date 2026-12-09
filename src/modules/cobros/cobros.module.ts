@@ -6,6 +6,8 @@ import {
   RevisionComprobantesController,
 } from './comprobantes/comprobantes.controller.js';
 import { AvisosPago } from './pagos/avisos.service.js';
+import { PagosController } from './pagos/pagos.controller.js';
+import { PagosService } from './pagos/pagos.service.js';
 import { RegistroPagos } from './pagos/registro.js';
 import { Sena } from './sena/sena.js';
 import { ComprobantesService } from './comprobantes/comprobantes.service.js';
@@ -23,12 +25,17 @@ import {
  */
 @Module({
   imports: [ArchivosModule],
-  controllers: [ComprobantesController, RevisionComprobantesController],
+  controllers: [
+    ComprobantesController,
+    RevisionComprobantesController,
+    PagosController,
+  ],
   providers: [
     CuotasService,
     AccesoCobros,
     ComprobantesService,
     RegistroPagos,
+    PagosService,
     Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },
