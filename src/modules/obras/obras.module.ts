@@ -33,10 +33,12 @@ import { EquipoService } from './equipo/equipo.service.js';
 import { CreacionObras } from './creacion/creacion.service.js';
 import { ParametrosObras } from './parametros.js';
 import { PUERTOS_OBRAS } from './puertos/puertos.js';
+import { CronogramaPuertosModule } from '../cronograma/cronograma-puertos.module.js';
 
 /** Spec 005: obras, ficha técnica, checklist del cliente y su ciclo de vida. */
 @Module({
   imports: [
+    CronogramaPuertosModule,
     ArchivosModule,
     PdfModule,
     BullModule.registerQueue({ name: COLA_OBRAS }),
@@ -70,6 +72,6 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
     CreacionObras,
     ...PUERTOS_OBRAS,
   ],
-  exports: [CambiosDeEstado, CHECKLIST_COMPLETO],
+  exports: [CambiosDeEstado, CHECKLIST_COMPLETO, AccesoObras],
 })
 export class ObrasModule {}

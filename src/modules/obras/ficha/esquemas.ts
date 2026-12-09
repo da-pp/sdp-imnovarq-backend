@@ -56,6 +56,8 @@ export const edicionFicha = z
     servicios: servicios.nullable(),
     acopio: texto(500).nullable(),
     horariosPermitidos: z.array(franja).max(14),
+    /** 006, CA-2.3: franjas con ruido permitido; null = sin restricción, [] = nunca. */
+    franjasRuido: z.array(franja).max(14).nullable(),
     reglamento,
     gremios: z.array(texto(100)).max(30),
     permisos: z.array(permiso).max(30),

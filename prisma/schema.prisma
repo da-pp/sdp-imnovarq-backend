@@ -119,6 +119,7 @@ model Usuario {
   conexionGoogle       ConexionGoogle?
   /// Spec 005: obras donde es el diseñador asignado.
   obrasDisenadas       Obra[]                    @relation("obra_disenador")
+  tareasPrevistas      Tarea[]                   @relation("tarea_contratista_previsto")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -581,6 +582,7 @@ model Rubro {
 
   items            ItemCatalogo[]
   itemsPresupuesto ItemPresupuesto[]
+  tareas           Tarea[]
 
   @@map("rubros")
 }
@@ -750,6 +752,7 @@ model ItemPresupuesto {
   ambiente     AmbientePresupuesto @relation(fields: [ambienteId], references: [id], onDelete: Cascade)
   itemCatalogo ItemCatalogo?       @relation(fields: [itemCatalogoId], references: [id], onDelete: Restrict)
   rubro        Rubro               @relation(fields: [rubroId], references: [id])
+  tarea        TareaItem?
 
   @@index([ambienteId])
   @@index([itemCatalogoId])
@@ -928,6 +931,7 @@ model Cuota {
   presupuesto  Presupuesto   @relation(fields: [presupuestoId], references: [id])
   comprobantes Comprobante[]
   pagos        Pago[]
+  hito         Hito?
 
   @@unique([presupuestoId, numero])
   @@index([estado, fechaPrevista])
@@ -1102,6 +1106,11 @@ model Obra {
   checklist     ItemChecklist[]
   cambiosEstado CambioEstadoObra[]
   liquidaciones LiquidacionCancelacion[]
+  cronograma    Cronograma?
+  etapas        Etapa[]
+  tareas        Tarea[]
+  hitos         Hito[]
+  lineasBase    LineaBase[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -1125,6 +1134,8 @@ model FichaTecnica {
   acopio               String?
   /// Franjas permitidas por día: recortan turnos y entregas (CA-2.3).
   horariosPermitidos   Json?         @map("horarios_permitidos")
+  /// Franjas en que el reglamento permite ruido (006, CA-2.3): null = sin restricción; [] = nunca.
+  franjasRuido         Json?         @map("franjas_ruido")
   /// Ruido, carga y descarga, uso del ascensor.
   reglamento           Json?
   gremios              String[]      @default([])
@@ -1241,4 +1252,203 @@ model Devolucion {
   liquidacion LiquidacionCancelacion @relation(fields: [liquidacionId], references: [id])
 
   @@map("devoluciones")
+}
+
+// ─── Spec 006: cronograma ──────────────────────────────────────────────
+
+enum ModalidadTarea {
+  TURNO_MANANA
+  TURNO_TARDE
+  DIA_COMPLETO
+
+  @@map("modalidad_tarea")
+}
+
+/// M: mañana 08–12, T: tarde 14–18, S: sábado 08–13 (CA-2.2, CA-2.4).
+enum TurnoObra {
+  M
+  T
+  S
+
+  @@map("turno_obra")
+}
+
+enum TipoLineaBase {
+  INICIO
+  SUSPENSION
+  ADICIONAL
+
+  @@map("tipo_linea_base")
+}
+
+/// Uno por obra: ancla antes de iniciar y bloqueo optimista de los cambios.
+model Cronograma {
+  obraId         String    @id @map("obra_id") @db.Uuid
+  /// Primer día posible antes de iniciar la obra (plan 006, S6).
+  inicioPrevisto DateTime  @map("inicio_previsto") @db.Date
+  version        Int       @default(0)
+  generadoEn     DateTime  @default(now()) @map("generado_en") @db.Timestamptz(3)
+  recalculadoEn  DateTime? @map("recalculado_en") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@map("cronogramas")
+}
+
+/// Etapa que ve el cliente (RF-8): sus rubros salen de sus tareas.
+model Etapa {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  obraId       String    @map("obra_id") @db.Uuid
+  nombre       String
+  orden        Int
+  inicioManual DateTime? @map("inicio_manual") @db.Date
+  finManual    DateTime? @map("fin_manual") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra   Obra    @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  tareas Tarea[]
+  hito   Hito?
+
+  @@index([obraId, orden])
+  @@map("etapas")
+}
+
+/// Tarea con los datos de planificación (006); la 007 le suma la ejecución.
+model Tarea {
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  obraId                String         @map("obra_id") @db.Uuid
+  titulo                String
+  rubroId               String?        @map("rubro_id") @db.Uuid
+  ambientePresupuestoId String?        @map("ambiente_presupuesto_id") @db.Uuid
+  ambiente              String?
+  etapaId               String         @map("etapa_id") @db.Uuid
+  orden                 Int
+  /// null = "sin duración": se carga a mano (CA-1.2).
+  duracionHoras         Decimal?       @map("duracion_horas") @db.Decimal(8, 2)
+  duracionCalculada     Decimal?       @map("duracion_calculada") @db.Decimal(8, 2)
+  duracionAjustada      Boolean        @default(false) @map("duracion_ajustada")
+  modalidad             ModalidadTarea @default(DIA_COMPLETO)
+  ruidosa               Boolean        @default(false)
+  contratistaPrevistoId String?        @map("contratista_previsto_id") @db.Uuid
+  /// Restricción que pone la Arquitecta al mover la barra.
+  noAntesDe             DateTime?      @map("no_antes_de") @db.Date
+  inicio                DateTime?      @db.Date
+  fin                   DateTime?      @db.Date
+  /// Idempotencia de las alertas diarias (RF-11).
+  avisoInicioPara       DateTime?      @map("aviso_inicio_para") @db.Date
+  avisoVencePara        DateTime?      @map("aviso_vence_para") @db.Date
+  version               Int            @default(0)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  etapa               Etapa              @relation(fields: [etapaId], references: [id])
+  rubro               Rubro?             @relation(fields: [rubroId], references: [id])
+  contratistaPrevisto Usuario?           @relation("tarea_contratista_previsto", fields: [contratistaPrevistoId], references: [id])
+  items               TareaItem[]
+  predecesoras        DependenciaTarea[] @relation("dependencia_sucesora")
+  sucesoras           DependenciaTarea[] @relation("dependencia_predecesora")
+  ocupaciones         OcupacionTarea[]
+  hito                Hito?
+
+  @@index([obraId, orden])
+  @@index([contratistaPrevistoId, inicio])
+  @@map("tareas")
+}
+
+/// Un ítem del presupuesto pertenece a una sola tarea.
+model TareaItem {
+  tareaId           String @map("tarea_id") @db.Uuid
+  itemPresupuestoId String @unique @map("item_presupuesto_id") @db.Uuid
+
+  tarea Tarea           @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  item  ItemPresupuesto @relation(fields: [itemPresupuestoId], references: [id])
+
+  @@id([tareaId, itemPresupuestoId])
+  @@map("tareas_items")
+}
+
+/// Fin a inicio (RF-3); misma obra y sin ciclos lo controla el servicio.
+model DependenciaTarea {
+  predecesoraId String @map("predecesora_id") @db.Uuid
+  sucesoraId    String @map("sucesora_id") @db.Uuid
+
+  predecesora Tarea @relation("dependencia_predecesora", fields: [predecesoraId], references: [id], onDelete: Cascade)
+  sucesora    Tarea @relation("dependencia_sucesora", fields: [sucesoraId], references: [id], onDelete: Cascade)
+
+  @@id([predecesoraId, sucesoraId])
+  @@index([sucesoraId])
+  @@map("dependencias_tarea")
+}
+
+/// Turnos materializados: conflictos entre obras, agenda, semana y alertas.
+model OcupacionTarea {
+  tareaId       String    @map("tarea_id") @db.Uuid
+  fecha         DateTime  @db.Date
+  turno         TurnoObra
+  /// Horas efectivas en el turno (el último puede ser parcial).
+  horas         Decimal   @db.Decimal(4, 2)
+  obraId        String    @map("obra_id") @db.Uuid
+  contratistaId String?   @map("contratista_id") @db.Uuid
+
+  tarea Tarea @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+
+  @@id([tareaId, fecha, turno])
+  @@index([contratistaId, fecha])
+  @@index([obraId, fecha])
+  @@map("ocupaciones_tarea")
+}
+
+/// Hito sobre una tarea o una etapa, vinculado a una cuota (RF-9).
+model Hito {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  obraId      String    @map("obra_id") @db.Uuid
+  tareaId     String?   @unique @map("tarea_id") @db.Uuid
+  etapaId     String?   @unique @map("etapa_id") @db.Uuid
+  nombre      String
+  cuotaId     String?   @unique @map("cuota_id") @db.Uuid
+  aprobadoEn  DateTime? @map("aprobado_en") @db.Timestamptz(3)
+  aprobadoPor String?   @map("aprobado_por") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  obra  Obra   @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  tarea Tarea? @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  etapa Etapa? @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  cuota Cuota? @relation(fields: [cuotaId], references: [id], onDelete: SetNull)
+
+  @@index([obraId])
+  @@map("hitos")
+}
+
+/// Línea base inmutable (RF-7); `origen` hace idempotentes a los consumidores.
+model LineaBase {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  obraId      String        @map("obra_id") @db.Uuid
+  numero      Int
+  tipo        TipoLineaBase
+  /// Motivo interno; el cliente ve un texto por tipo (plan 006, S4).
+  motivo      String
+  fecha       DateTime      @default(now()) @db.Timestamptz(3)
+  finEstimado DateTime?     @map("fin_estimado") @db.Date
+  usuarioId   String?       @map("usuario_id") @db.Uuid
+  origen      String        @unique
+  /// { tareas: [{id, titulo, inicio, fin, horas}], etapas: [{id, nombre, inicio, fin}] }
+  snapshot    Json
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@unique([obraId, numero])
+  @@map("lineas_base")
+}
+
+/// Feriados que saltea el cronograma (CA-2.1); los mantiene Sistema.
+model Feriado {
+  fecha       DateTime @id @db.Date
+  descripcion String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("feriados")
 }

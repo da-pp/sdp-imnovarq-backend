@@ -29,11 +29,10 @@ import { RegistroPagos } from './pagos/registro.js';
 import { Sena } from './sena/sena.js';
 import { ComprobantesService } from './comprobantes/comprobantes.service.js';
 import { CuotasService } from './cuotas/cuotas.service.js';
+import { CronogramaPuertosModule } from '../cronograma/cronograma-puertos.module.js';
 import {
   AVANCE_CERTIFICADO,
   AvanceCertificadoNulo,
-  HITOS,
-  HitosNulos,
 } from './puertos/puertos.js';
 
 /**
@@ -42,6 +41,7 @@ import {
  */
 @Module({
   imports: [
+    CronogramaPuertosModule,
     ArchivosModule,
     PdfModule,
     BullModule.registerQueue({ name: COLA_COBROS }),
@@ -74,7 +74,6 @@ import {
     EstadoDeCuentaService,
     Sena,
     AvisosPago,
-    { provide: HITOS, useClass: HitosNulos },
     { provide: AVANCE_CERTIFICADO, useClass: AvanceCertificadoNulo },
   ],
   exports: [CuotasService, Disparadores],

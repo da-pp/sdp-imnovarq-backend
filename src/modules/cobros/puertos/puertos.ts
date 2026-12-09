@@ -6,11 +6,12 @@ export const AVANCE_CERTIFICADO = 'AvanceCertificadoPort';
 
 /**
  * Hitos del cronograma (spec 006, CA-6.1): una cuota HITO_CRONOGRAMA se
- * habilita cuando la Arquitecta aprueba su hito. La 006 avisa con un evento;
- * el puerto sirve para consultar al habilitar o recalcular.
+ * habilita cuando la Arquitecta aprueba el hito vinculado a ella. La 006
+ * avisa con un evento; el puerto sirve al barrido de respaldo.
  */
 export interface HitosPort {
-  aprobado(presupuestoId: string, hito: string): Promise<boolean>;
+  /** El hito vinculado a la cuota está aprobado. */
+  aprobado(cuotaId: string): Promise<boolean>;
 }
 
 /**
@@ -25,7 +26,7 @@ export interface AvanceCertificadoPort {
 /** Sin cronograma: ningún hito aprobado. */
 @Injectable()
 export class HitosNulos implements HitosPort {
-  aprobado(_presupuestoId: string, _hito: string): Promise<boolean> {
+  aprobado(_cuotaId: string): Promise<boolean> {
     return Promise.resolve(false);
   }
 }

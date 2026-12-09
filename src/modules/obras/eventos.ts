@@ -10,6 +10,8 @@ export const EVENTOS_OBRAS = {
   cancelada: 'obra.cancelada',
   /** T036: la constancia de devolución, en segundo plano. */
   devolucionRegistrada: 'obras.devolucion-registrada',
+  /** 006 (T025): horarios permitidos o franjas de ruido cambiados; el cronograma recalcula. */
+  fichaHorariosCambiados: 'obras.ficha-horarios-cambiados',
 } as const;
 
 /** Cola de trabajos de obras: el barrido diario de recordatorios del checklist. */

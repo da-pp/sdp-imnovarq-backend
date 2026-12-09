@@ -154,10 +154,7 @@ describe('Cuotas por hito y por fecha (RF-6)', () => {
     expect(await estado(cuotas[2].id)).toBe('PROGRAMADA');
     const espia = vi
       .spyOn(hitos, 'aprobado')
-      .mockImplementation(
-        async (presupuestoId, hito) =>
-          presupuestoId === p.id && hito === 'Fin de instalaciones',
-      );
+      .mockImplementation(async (cuotaId) => cuotaId === cuotas[2].id);
     try {
       await disparadores.barrer(new Date('2030-01-01T15:00:00Z'), {
         presupuestoIds: [p.id],
@@ -168,7 +165,11 @@ describe('Cuotas por hito y por fecha (RF-6)', () => {
     expect(await estado(cuotas[2].id)).toBe('HABILITADA');
     // La 006 también puede avisar directamente al aprobar el hito.
     const otro = await conSenaPagada();
-    await disparadores.alAprobarHito(otro.p.id, 'Fin de instalaciones');
+    await disparadores.alAprobarHito({
+      obraId: '',
+      hitoId: '',
+      cuotaId: otro.cuotas[2].id,
+    });
     expect(await estado(otro.cuotas[2].id)).toBe('HABILITADA');
   });
 });

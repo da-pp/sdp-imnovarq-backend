@@ -9,12 +9,7 @@ import type { SenaValidada } from '../../cobros/sena/sena.js';
 import { CambiosDeEstado } from '../cambios.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../eventos.js';
 import { ParametrosObras } from '../parametros.js';
-import {
-  DOCUMENTOS,
-  type DocumentosPort,
-  GENERADOR_TAREAS,
-  type GeneradorTareasPort,
-} from '../puertos/puertos.js';
+import { DOCUMENTOS, type DocumentosPort } from '../puertos/puertos.js';
 import { itemsBase, nombrePorDefecto } from './reglas.js';
 
 type Tx = Prisma.TransactionClient;
@@ -35,20 +30,18 @@ export class CreacionObras {
     private readonly parametros: ParametrosObras,
     @Inject(RELOJ) private readonly reloj: RelojPort,
     @Inject(DOCUMENTOS) private readonly documentos: DocumentosPort,
-    @Inject(GENERADOR_TAREAS) private readonly tareas: GeneradorTareasPort,
   ) {}
 
   @OnOutboxMessage(EVENTOS_COBROS.senaValidada, { consumer: 'obras' })
   async alValidarSena(e: SenaValidada): Promise<void> {
     const obraId = await this.crear(e.presupuestoId);
     if (!obraId) return;
-    // CA-1.2 y CA-1.3: carpetas y propuesta de tareas (017, 006 y 007).
+    // CA-1.2: carpetas (017). La propuesta de tareas la arma la 006 con obra.creada.
     await this.documentos.alCrearObra({
       obraId,
       presupuestoId: e.presupuestoId,
       cuotaSenaId: e.cuotaId,
     });
-    await this.tareas.solicitar(obraId);
   }
 
   /** Devuelve el id de la obra creada, o null si ya existía. */

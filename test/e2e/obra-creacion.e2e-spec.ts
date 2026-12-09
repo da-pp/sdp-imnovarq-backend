@@ -16,8 +16,6 @@ import { CreacionObras } from '../../src/modules/obras/creacion/creacion.service
 import {
   DOCUMENTOS,
   type DocumentosPort,
-  GENERADOR_TAREAS,
-  type GeneradorTareasPort,
 } from '../../src/modules/obras/puertos/puertos.js';
 
 describe('Creación de la obra por la seña (RF-1)', () => {
@@ -203,10 +201,6 @@ describe('Creación de la obra por la seña (RF-1)', () => {
       ctx.app.get<DocumentosPort>(DOCUMENTOS),
       'alCrearObra',
     );
-    const tareas = vi.spyOn(
-      ctx.app.get<GeneradorTareasPort>(GENERADOR_TAREAS),
-      'solicitar',
-    );
     try {
       const { obra, presupuesto } = await apiObras(ctx, arq, adm).obraCreada();
       expect(documentos).toHaveBeenCalledWith(
@@ -215,10 +209,17 @@ describe('Creación de la obra por la seña (RF-1)', () => {
           presupuestoId: presupuesto.id,
         }),
       );
-      expect(tareas).toHaveBeenCalledWith(obra.id);
+      // CA-1.3: la propuesta de tareas la arma la 006 con obra.creada.
+      expect(
+        await esperarA(() =>
+          ctx.prisma.cronograma.findUnique({ where: { obraId: obra.id } }),
+        ),
+      ).toBeTruthy();
+      expect(
+        await ctx.prisma.tarea.count({ where: { obraId: obra.id } }),
+      ).toBeGreaterThan(0);
     } finally {
       documentos.mockRestore();
-      tareas.mockRestore();
     }
   });
 

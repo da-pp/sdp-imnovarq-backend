@@ -172,9 +172,53 @@ describe('OpenAPI (e2e)', () => {
       expect(op('/auth/google', 'post').responses['201']).toBeDefined();
     });
 
+    it('documenta las rutas del cronograma de la spec 006 (T029)', () => {
+      const rutas = Object.entries(doc.paths).filter(
+        ([p]) =>
+          p.includes('/cronograma') ||
+          p.startsWith('/feriados') ||
+          p === '/mi-agenda',
+      );
+      expect(rutas.length).toBeGreaterThanOrEqual(11);
+      for (const [p, ops] of rutas)
+        for (const [m, o] of Object.entries(
+          ops as Record<
+            string,
+            { summary?: string; tags?: string[]; responses?: object }
+          >,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain('cronograma');
+          expect(Object.keys(o.responses ?? {}), `${m} ${p}`).toContain('403');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'Cronograma',
+          'LineasBase',
+          'Feriados',
+          'HitosDeCobro',
+          'LineaDeTiempo',
+          'SemanaObras',
+          'AgendaContratista',
+        ]),
+      );
+      const ruta = '/obras/{id}/cronograma/cambios';
+      for (const c of ['CRONOGRAMA_MODIFICADO', 'CONFLICTO_CONTRATISTA'])
+        expect(codigos(ruta, 'post', 409)).toContain(c);
+      for (const c of [
+        'DEPENDENCIA_CIRCULAR',
+        'TAREA_SIN_TURNOS',
+        'CUOTA_NO_VINCULABLE',
+      ])
+        expect(codigos(ruta, 'post', 422)).toContain(c);
+    });
+
     it('documenta las rutas de obras de la spec 005 (T028)', () => {
       const obras = Object.entries(doc.paths).filter(
-        ([p]) => p.startsWith('/obras') || p === '/dashboard',
+        // Las del cronograma son de la 006 (etiqueta propia).
+        ([p]) =>
+          (p.startsWith('/obras') && !p.includes('/cronograma')) ||
+          p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
       for (const [p, ops] of obras)

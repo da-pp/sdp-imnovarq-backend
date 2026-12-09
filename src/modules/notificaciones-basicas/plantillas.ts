@@ -407,6 +407,79 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
       );
+    case 'TAREA_POR_INICIAR':
+      return email(
+        `Mañana arrancás «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el ${fechaDia(d.fecha)} empieza tu tarea «${txt(d.tarea)}» en la obra «${txt(d.obra)}», ${txt(d.turno)}.`,
+        ],
+        { texto: 'Ver mi agenda', url: `${webUrl}/mi-agenda` },
+      );
+    case 'TAREA_ATRASADA':
+      return email(
+        `Tarea sin iniciar: «${txt(d.tarea)}»`,
+        [
+          `La tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}» tenía que empezar el ${fechaDia(d.fecha)} y todavía no arrancó.`,
+        ],
+        {
+          texto: 'Abrir el cronograma',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    case 'TAREA_POR_VENCER':
+      return email(
+        `Tarea por vencer: «${txt(d.tarea)}»`,
+        [
+          `La tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}» tiene que terminar el ${fechaDia(d.fecha)}.`,
+        ],
+        {
+          texto: 'Abrir el cronograma',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    case 'TAREAS_REPROGRAMADAS': {
+      const tareas = Array.isArray(d.tareas)
+        ? (d.tareas as Record<string, unknown>[]).map(
+            (t) =>
+              `«${txt(t.titulo)}»: del ${fechaDia(t.inicio)} al ${fechaDia(t.fin)}`,
+          )
+        : [];
+      return email(
+        `Cambió tu agenda en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, se movieron tus tareas en la obra «${txt(d.obra)}»:`,
+          ...tareas,
+        ],
+        { texto: 'Ver mi agenda', url: `${webUrl}/mi-agenda` },
+      );
+    }
+    case 'FIN_ESTIMADO_CAMBIADO':
+      return email(
+        `Nueva fecha estimada para «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la fecha estimada de fin de tu obra pasó del ${fechaDia(d.finAnterior)} al ${fechaDia(d.finNuevo)}. ${txt(d.motivo)}`.trim(),
+        ],
+        { texto: 'Ver mi obra', url: `${webUrl}/mi-obra` },
+      );
+    case 'CONFLICTO_CRONOGRAMA': {
+      const conflictos = Array.isArray(d.conflictos)
+        ? (d.conflictos as Record<string, unknown>[]).map(
+            (c) =>
+              `${fechaDia(c.fecha)}, ${txt(c.turno)}: «${txt(c.tarea)}» choca con la obra «${txt(c.obra)}».`,
+          )
+        : [];
+      return email(
+        `Conflicto de contratistas en «${txt(d.obra)}»`,
+        [
+          `Un recálculo del cronograma de «${txt(d.obra)}» dejó a un contratista en dos obras a la vez:`,
+          ...conflictos,
+        ],
+        {
+          texto: 'Abrir el cronograma',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    }
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

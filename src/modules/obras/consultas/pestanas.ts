@@ -25,13 +25,15 @@ const POR_PERFIL: Partial<Record<Perfil, readonly Pestana[]>> = {
   ADMINISTRACION: [
     'RESUMEN',
     'PRESUPUESTO',
+    'CRONOGRAMA',
     'TAREAS',
     'PAGOS',
     'MATERIALES',
     'INCIDENCIAS',
     'DOCUMENTOS',
   ],
-  DISENADOR: ['RESUMEN', 'DISENO', 'FOTOS', 'DOCUMENTOS', 'CHAT'],
+  // 006 (N-023): etapas y fin estimado, sin hitos.
+  DISENADOR: ['RESUMEN', 'DISENO', 'CRONOGRAMA', 'FOTOS', 'DOCUMENTOS', 'CHAT'],
   CLIENTE: [
     'RESUMEN',
     'PRESUPUESTO',

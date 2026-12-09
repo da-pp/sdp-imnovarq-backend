@@ -117,7 +117,7 @@ export const MATRIZ_BASE = {
   },
   'cronograma-etapas-hitos': {
     nombre: 'Cronograma (etapas e hitos)',
-    niveles: ['E', '—', 'L', 'P', 'P', '—'],
+    niveles: ['E', 'L', 'L', 'P', 'P', '—'],
   },
   tareas: { nombre: 'Tareas', niveles: ['E', '—', '—', 'L', 'P', '—'] },
   evidencias: {

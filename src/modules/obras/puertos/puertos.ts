@@ -148,12 +148,13 @@ export class ComprometidoNulo implements ComprometidoPort {
   }
 }
 
-/** Providers por defecto, para el módulo de obras. */
+/**
+ * Providers por defecto, para el módulo de obras. CRONOGRAMA_ARMADO y
+ * TAREAS_ASIGNADAS los da la 006 (CronogramaPuertosModule).
+ */
 export const PUERTOS_OBRAS = [
   { provide: DOCUMENTOS, useClass: DocumentosNulo },
   { provide: GENERADOR_TAREAS, useClass: GeneradorTareasNulo },
-  { provide: CRONOGRAMA_ARMADO, useClass: CronogramaArmadoNulo },
-  { provide: TAREAS_ASIGNADAS, useClass: TareasAsignadasNulo },
   { provide: DISENO_CERRADO, useClass: DisenoCerradoNulo },
   { provide: COMPROMETIDO, useClass: ComprometidoNulo },
 ];

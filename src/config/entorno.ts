@@ -106,6 +106,16 @@ const esquema = z
     // checklist del cliente (CA-4.1). Pasan a parámetros del estudio con la 020.
     OBRAS_GARANTIA_MESES: z.coerce.number().int().min(0).max(120).default(12),
     OBRAS_CHECKLIST_DIAS: z.coerce.number().int().min(1).max(365).default(14),
+    // Cronograma (spec 006, plan §6): días hábiles de anticipación del aviso
+    // "por vencer" (CA-11.1) y hora del barrido diario de alertas en Argentina.
+    // Pasan a parámetros del estudio con la spec 020.
+    CRONOGRAMA_DIAS_POR_VENCER: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(30)
+      .default(2),
+    CRONOGRAMA_HORA_ALERTAS: z.coerce.number().int().min(0).max(23).default(7),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')
