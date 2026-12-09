@@ -1,0 +1,76 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import {
+  CondicionesSimulables,
+  type CronogramaArmadoPort,
+  type TareasAsignadasPort,
+} from '../../obras/puertos/puertos.js';
+import { ConfigService } from '@nestjs/config';
+
+/**
+ * CA-1.8 y 005 CA-5.1: el cronograma está armado si hay tareas y todas
+ * tienen duración e inicio. OBRAS_SIMULAR_CONDICIONES (solo desarrollo)
+ * lo sigue dando por cumplido.
+ */
+@Injectable()
+export class CronogramaArmadoReal
+  extends CondicionesSimulables
+  implements CronogramaArmadoPort
+{
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
+    super(config);
+  }
+
+  async armado(obraId: string): Promise<boolean> {
+    if (this.simular) return true;
+    const tareas = await this.prisma.tarea.count({ where: { obraId } });
+    if (!tareas) return false;
+    const incompletas = await this.prisma.tarea.count({
+      where: { obraId, OR: [{ duracionHoras: null }, { inicio: null }] },
+    });
+    return incompletas === 0;
+  }
+}
+
+/**
+ * Hasta la 007: el equipo y los avisos de la obra incluyen a los
+ * contratistas previstos del cronograma, pero no les abre la obra (plan S3:
+ * solo ven la fecha y el nombre en su agenda). La aceptación de tareas
+ * sigue pendiente de la 007.
+ */
+@Injectable()
+export class TareasAsignadasCompuesto
+  extends CondicionesSimulables
+  implements TareasAsignadasPort
+{
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
+    super(config);
+  }
+
+  todasAsignadasYAceptadas(): Promise<boolean> {
+    return Promise.resolve(this.simular);
+  }
+
+  cancelarAbiertas(): Promise<number> {
+    return Promise.resolve(0);
+  }
+
+  async contratistas(obraId: string): Promise<string[]> {
+    const filas = await this.prisma.tarea.findMany({
+      where: { obraId, contratistaPrevistoId: { not: null } },
+      select: { contratistaPrevistoId: true },
+      distinct: ['contratistaPrevistoId'],
+    });
+    return filas.map((f) => f.contratistaPrevistoId as string);
+  }
+
+  obrasDeContratista(): Promise<string[]> {
+    return Promise.resolve([]);
+  }
+}

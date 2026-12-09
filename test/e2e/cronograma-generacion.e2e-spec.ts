@@ -107,4 +107,47 @@ describe('Generación del cronograma (RF-1)', () => {
     );
     expect(Number(descartadas[0].n)).toBe(0);
   });
+
+  it('el cronograma armado es condición de inicio (CA-1.8, T022)', async () => {
+    const { obra, gantt } = await api.obraConCronograma();
+    const armado = async () =>
+      (
+        await ctx
+          .http()
+          .get(`${API}/obras/${obra.id}/condiciones-inicio`)
+          .set(arq.auth)
+      ).body.condiciones.find(
+        (c: { codigo: string }) => c.codigo === 'CRONOGRAMA_ARMADO',
+      ).cumplida as boolean;
+    // La tarea generada no tiene duración.
+    expect(await armado()).toBe(false);
+    await api.aplicar(obra.id, [
+      { tipo: 'duracion', tareaId: gantt.tareas[0].id, horas: '8' },
+    ]);
+    expect(await armado()).toBe(true);
+  });
+
+  it('el contratista previsto entra al equipo, sin abrirle la obra (T022)', async () => {
+    const { obra, gantt } = await api.obraConCronograma();
+    const contratista = await sesionComo(ctx, 'CONTRATISTA');
+    await api.aplicar(obra.id, [
+      {
+        tipo: 'contratista',
+        tareaId: gantt.tareas[0].id,
+        contratistaId: contratista.usuarioId,
+      },
+    ]);
+    const equipo = await ctx
+      .http()
+      .get(`${API}/obras/${obra.id}/equipo`)
+      .set(arq.auth);
+    expect(equipo.body.contratistas.map((c: { id: string }) => c.id)).toEqual([
+      contratista.usuarioId,
+    ]);
+    const r = await ctx
+      .http()
+      .get(`${API}/obras/${obra.id}`)
+      .set(contratista.auth);
+    expect([403, 404]).toContain(r.status);
+  });
 });
