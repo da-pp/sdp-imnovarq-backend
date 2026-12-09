@@ -14,7 +14,6 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiBody,
   ApiConsumes,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -23,7 +22,11 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { responderAlta } from '../../../common/idempotencia.js';
-import { Devuelve, Errores } from '../../../common/openapi/documentar.js';
+import {
+  ArchivoEnFormulario,
+  Devuelve,
+  Errores,
+} from '../../../common/openapi/documentar.js';
 import { IdPipe } from '../../../common/validacion/id.js';
 import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
@@ -113,19 +116,9 @@ export class ChecklistController {
   )
   @Devuelve(respuestas.itemChecklist)
   @Errores('NO_ENCONTRADO', 'ARCHIVO_INVALIDO', 'TRANSICION_INVALIDA')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        medidas: { type: 'string', example: '70 × 65 × 180 cm' },
-        modelo: { type: 'string', example: 'Whirlpool WRM45' },
-        foto: {
-          type: 'string',
-          format: 'binary',
-          description: 'Opcional: una imagen de hasta 10 MB',
-        },
-      },
-    },
+  @ArchivoEnFormulario({
+    campo: 'foto',
+    descripcion: 'Opcional: una imagen de hasta 10 MB',
   })
   @ApiOperation({
     summary:

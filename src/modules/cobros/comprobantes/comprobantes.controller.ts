@@ -14,14 +14,17 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import {
-  ApiBody,
   ApiConsumes,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { responderAlta } from '../../../common/idempotencia.js';
-import { Devuelve, Errores } from '../../../common/openapi/documentar.js';
+import {
+  ArchivoEnFormulario,
+  Devuelve,
+  Errores,
+} from '../../../common/openapi/documentar.js';
 import { IdPipe } from '../../../common/validacion/id.js';
 import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
@@ -77,20 +80,10 @@ export class ComprobantesController {
     'PERMISO_INSUFICIENTE',
     'TRANSICION_INVALIDA',
   )
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['archivo', 'monto', 'fecha'],
-      properties: {
-        archivo: {
-          type: 'string',
-          format: 'binary',
-          description: 'Imagen o PDF, hasta 10 MB',
-        },
-        monto: { type: 'string', example: '150000.00' },
-        fecha: { type: 'string', format: 'date' },
-      },
-    },
+  @ArchivoEnFormulario({
+    campo: 'archivo',
+    descripcion: 'Imagen o PDF, hasta 10 MB',
+    requerido: true,
   })
   @ApiOperation({
     summary:

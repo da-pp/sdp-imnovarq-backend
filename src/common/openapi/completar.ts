@@ -1,6 +1,10 @@
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { CATALOGO_ERRORES, type CodigoError } from '../errores/codigos.js';
-import { type Devolucion, esquemasRegistrados } from './documentar.js';
+import {
+  type ArchivoDeFormulario,
+  type Devolucion,
+  esquemasRegistrados,
+} from './documentar.js';
 
 type Operacion = {
   parameters?: unknown[];
@@ -12,6 +16,13 @@ type Operacion = {
   'x-permiso'?: { recurso: string; accion: string };
   'x-devuelve'?: Devolucion;
   'x-codigos-error'?: CodigoError[];
+  'x-archivos'?: ArchivoDeFormulario[];
+};
+
+type EsquemaObjeto = {
+  type?: string;
+  properties?: Record<string, unknown>;
+  required?: string[];
 };
 
 const METODOS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -46,7 +57,8 @@ const SIN_LIMITE = new Set(['/salud']);
  * - publica los esquemas de respuesta registrados en Zod;
  * - pone el cuerpo de cada respuesta exitosa;
  * - documenta los errores de cada ruta, agrupados por status, con sus códigos;
- * - marca qué rutas piden el access token y qué permiso de la matriz exigen.
+ * - marca qué rutas piden el access token y qué permiso de la matriz exigen;
+ * - suma los campos de archivo a los cuerpos multipart (`@ArchivoEnFormulario`).
  * Lee las extensiones `x-…` de los decoradores; deja `x-codigos-error` como
  * lista de máquina de los códigos posibles.
  */
@@ -73,6 +85,7 @@ function completarOperacion(ruta: string, metodo: string, op: Operacion) {
   delete op['x-publico'];
   delete op['x-permiso'];
   delete op['x-devuelve'];
+  sumarArchivos(op);
 
   const codigos = new Set<CodigoError>(op['x-codigos-error'] ?? []);
   if (op.requestBody || op.parameters?.length) codigos.add('VALIDACION');
@@ -122,5 +135,27 @@ function completarOperacion(ruta: string, metodo: string, op: Operacion) {
         },
       },
     };
+  }
+}
+
+function sumarArchivos(op: Operacion) {
+  const archivos = op['x-archivos'];
+  delete op['x-archivos'];
+  if (!archivos?.length) return;
+  const cuerpo = op.requestBody as
+    { content?: Record<string, { schema?: EsquemaObjeto }> } | undefined;
+  const multipart = cuerpo?.content?.['multipart/form-data'];
+  if (!multipart?.schema) return;
+  const esquema = multipart.schema;
+  // El esquema de Zod es estricto con los campos de texto; el archivo llega aparte.
+  delete (esquema as Record<string, unknown>).additionalProperties;
+  esquema.properties ??= {};
+  for (const a of archivos) {
+    esquema.properties[a.campo] = {
+      type: 'string',
+      format: 'binary',
+      description: a.descripcion,
+    };
+    if (a.requerido) esquema.required = [...(esquema.required ?? []), a.campo];
   }
 }
