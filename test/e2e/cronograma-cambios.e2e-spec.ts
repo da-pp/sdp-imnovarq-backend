@@ -105,7 +105,7 @@ describe('Cambios del cronograma (RF-3, RF-6)', () => {
     expect(tarea(g, ids.a).inicio).toBe(LUNES);
   });
 
-  it('modalidad por turno y tarea ruidosa sin franjas (CA-1.6, CA-2.3)', async () => {
+  it('modalidad por turno y tarea ruidosa sin franjas (CA-1.5, CA-1.7, CA-2.3)', async () => {
     const { ids, obra } = await api.obraConTres();
     const g = await api.aplicar(obra.id, [
       { tipo: 'modalidad', tareaId: ids.c, modalidad: 'TURNO_MANANA' },
@@ -154,7 +154,7 @@ describe('Cambios del cronograma (RF-3, RF-6)', () => {
     expect(g.dependencias).toEqual([]);
   });
 
-  it('crear, eliminar, renombrar y asignar ítems (CA-1.4)', async () => {
+  it('crear, eliminar, renombrar y asignar ítems (RF-1)', async () => {
     const { ids, obra, etapaId, presupuesto } = await api.obraConTres();
     const nueva = randomUUID();
     let g = await api.aplicar(obra.id, [

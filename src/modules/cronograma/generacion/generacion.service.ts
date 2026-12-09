@@ -3,13 +3,15 @@ import { OnOutboxMessage, Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
+import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
 import { AccesoObras } from '../../obras/acceso.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../../obras/eventos.js';
 import { CambiosCronograma, calcular } from '../cambios/cambios.service.js';
 import { ESTADOS_EDITABLES } from '../cambios/cambios.service.js';
 import { LectorCronograma } from '../cambios/estado.js';
-import { aFecha } from '../dias.js';
+import { aDia, aFecha } from '../dias.js';
 import { esDiaDeObra, sumarDias } from '../motor/calendario.js';
 import { proponer } from './reglas.js';
 
@@ -31,6 +33,7 @@ export class GeneracionCronograma {
     private readonly acceso: AccesoObras,
     private readonly cambios: CambiosCronograma,
     private readonly lector: LectorCronograma,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   @OnOutboxMessage(EVENTOS_OBRAS.creada, { consumer: 'cronograma' })
@@ -48,12 +51,12 @@ export class GeneracionCronograma {
         'TRANSICION_INVALIDA',
         'La obra ya no admite cronograma',
       );
-    if (!(await this.generar(obraId)))
+    if (!(await this.generar(obraId, u.id)))
       throw new ErrorNegocio('CRONOGRAMA_YA_GENERADO');
   }
 
   /** true si lo generó; false si ya existía. */
-  async generar(obraId: string): Promise<boolean> {
+  async generar(obraId: string, usuarioId?: string): Promise<boolean> {
     const hecho = await this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cronograma-${obraId}`}))`;
@@ -136,6 +139,18 @@ export class GeneracionCronograma {
           calcular(await this.lector.leer(tx, obraId, this.cambios.hoy())),
           '',
         );
+        // La generación a pedido queda auditada (plan §3-IV, T044).
+        if (usuarioId)
+          await this.auditoria.registrar(
+            {
+              accion: 'CRONOGRAMA_GENERADO',
+              usuarioId,
+              entidad: 'obra',
+              entidadId: obraId,
+              obraId,
+            },
+            tx,
+          );
         return true;
       },
       { timeout: 30_000 },
@@ -147,10 +162,9 @@ export class GeneracionCronograma {
   /** S6: el próximo día de obra (no feriado ni domingo) desde el alta. */
   private async primerDia(tx: Tx, creada: Date) {
     const hoy = this.cambios.hoy();
-    const desde =
-      hoy > creada.toISOString().slice(0, 10)
-        ? hoy
-        : creada.toISOString().slice(0, 10);
+    // El día del alta en Argentina, no en UTC (T044, H11).
+    const alta = aDia(hoyEnArgentina(creada));
+    const desde = hoy > alta ? hoy : alta;
     const feriados = new Set(
       (
         await tx.feriado.findMany({

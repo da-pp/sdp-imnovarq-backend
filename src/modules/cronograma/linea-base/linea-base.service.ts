@@ -7,6 +7,7 @@ import type {
   TipoLineaBase,
 } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
 import { AccesoObras } from '../../obras/acceso.js';
@@ -41,6 +42,7 @@ export class LineaBaseService {
     private readonly prisma: PrismaService,
     private readonly acceso: AccesoObras,
     private readonly cambios: CambiosCronograma,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /** CA-7.1: ancla en el día de inicio, recalcula y congela la 1. */
@@ -250,7 +252,7 @@ export class LineaBaseService {
             .flatMap((t) => [aDiaONull(t.inicio), aDiaONull(t.fin)])
             .filter((d): d is string => d !== null)
             .sort((x, y) => x.localeCompare(y));
-        await tx.lineaBase.create({
+        const linea = await tx.lineaBase.create({
           data: {
             obraId,
             numero: (ultima._max.numero ?? 0) + 1,
@@ -276,6 +278,18 @@ export class LineaBaseService {
             },
           },
         });
+        // Plan §3-IV: cada línea base queda auditada (T044).
+        await this.auditoria.registrar(
+          {
+            accion: 'LINEA_BASE_CREADA',
+            usuarioId,
+            entidad: 'linea-base',
+            entidadId: linea.id,
+            obraId,
+            detalle: { numero: linea.numero, tipo, motivo },
+          },
+          tx,
+        );
       });
     } catch (e) {
       // Un reintento del mismo origen: ya está.

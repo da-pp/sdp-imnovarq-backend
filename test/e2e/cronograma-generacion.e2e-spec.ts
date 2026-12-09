@@ -89,6 +89,12 @@ describe('Generación del cronograma (RF-1)', () => {
       where: { id: obra.id },
     });
     expect(o.fechaFinEstimada?.toISOString().slice(0, 10)).toBe(g.fin);
+    // La generación a pedido queda auditada (plan §3-IV).
+    expect(
+      await ctx.prisma.registroAuditoria.count({
+        where: { accion: 'CRONOGRAMA_GENERADO', entidadId: obra.id },
+      }),
+    ).toBe(1);
 
     esProblema(await generar(obra.id), 409, 'CRONOGRAMA_YA_GENERADO');
   });
@@ -99,7 +105,7 @@ describe('Generación del cronograma (RF-1)', () => {
     expect([403, 404]).toContain(r.status);
   });
 
-  it('obra.creada y obra.iniciada de la misma obra se procesan sin descartes (N-023)', async () => {
+  it('obra.creada se procesa sin descartes (N-023; obra.iniciada en cronograma-linea-base)', async () => {
     const { obra } = await api.obraConCronograma();
     const descartadas = await ctx.prisma.$queryRawUnsafe<{ n: bigint }[]>(
       `SELECT count(*) AS n FROM nest_outbox.dead_letters WHERE payload->>'obraId' = $1`,

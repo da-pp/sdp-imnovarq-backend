@@ -116,6 +116,18 @@ describe('Línea base (RF-7)', () => {
       lineaBase: { numero: number; desvioDias: number };
     };
     expect(g.lineaBase).toMatchObject({ numero: 1, desvioDias: 0 });
+    // obra.creada y obra.iniciada comparten clave y ninguna se descarta (N-023).
+    const descartadas = await ctx.prisma.$queryRawUnsafe<{ n: bigint }[]>(
+      `SELECT count(*) AS n FROM nest_outbox.dead_letters WHERE payload->>'obraId' = $1`,
+      obra.id,
+    );
+    expect(Number(descartadas[0].n)).toBe(0);
+    // Cada línea base queda auditada (plan §3-IV).
+    expect(
+      await ctx.prisma.registroAuditoria.count({
+        where: { accion: 'LINEA_BASE_CREADA', obraId: obra.id },
+      }),
+    ).toBe(1);
   });
 
   it('reanudar corre las pendientes lo que duró la suspensión y congela otra con el motivo (CA-7.2, CA-7.3)', async () => {

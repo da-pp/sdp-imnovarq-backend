@@ -81,6 +81,8 @@ export type AccionAuditoria =
   | 'FERIADO_EDITADO'
   | 'FERIADO_ELIMINADO'
   | 'HITO_APROBADO'
+  | 'LINEA_BASE_CREADA'
+  | 'CRONOGRAMA_GENERADO'
   // N-009
   | 'EVENTO_DESCARTADO';
 
