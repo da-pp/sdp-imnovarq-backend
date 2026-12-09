@@ -53,6 +53,9 @@ export class EquipoService {
     const obra = await this.prisma.obra.update({
       where: { id: obraId },
       data: {
+        // Un cambio del equipo invalida un inicio con la versión vieja (la guarda
+        // del diseño aprobado depende de tener diseñador).
+        version: { increment: 1 },
         ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
         ...(datos.disenadorId !== undefined
           ? {

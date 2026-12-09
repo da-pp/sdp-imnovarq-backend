@@ -56,6 +56,15 @@ const normalizar = (campo: Campo, v: unknown): Prisma.JsonValue =>
 const iguales = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/** La ficha de una obra cancelada o cerrada no cambia (como el equipo y el checklist). */
+function exigirEditable(estado: string) {
+  if (estado === 'CANCELADA' || estado === 'CERRADA')
+    throw new ErrorNegocio(
+      'TRANSICION_INVALIDA',
+      'La ficha de una obra cancelada o cerrada no cambia',
+    );
+}
+
 /**
  * RF-2: la ficha técnica. La edita la Arquitecta; cada campo cambiado queda
  * en el historial (CA-2.4). Lectura por perfil: completa para la Arquitecta,
@@ -151,9 +160,12 @@ export class FichaService {
 
   async editar(u: UsuarioActual, obraId: string, datos: EdicionFicha) {
     await this.prisma.$transaction(async (tx) => {
-      const [fila] = await tx.$queryRaw<{ meses_garantia: number }[]>`
-        SELECT meses_garantia FROM obras WHERE id = ${obraId}::uuid FOR UPDATE`;
+      const [fila] = await tx.$queryRaw<
+        { meses_garantia: number; estado: string }[]
+      >`
+        SELECT meses_garantia, estado::text AS estado FROM obras WHERE id = ${obraId}::uuid FOR UPDATE`;
       if (!fila) throw new ErrorNegocio('NO_ENCONTRADO');
+      exigirEditable(fila.estado);
       const ficha = await tx.fichaTecnica.findUniqueOrThrow({
         where: { obraId },
       });
@@ -213,7 +225,8 @@ export class FichaService {
     obraId: string,
     archivo: ArchivoSubido | undefined,
   ) {
-    await this.obraConFicha(u, obraId);
+    const { obra } = await this.obraConFicha(u, obraId);
+    exigirEditable(obra.estado);
     const mime = archivo ? tipoReal(archivo.buffer) : null;
     if (!archivo || !mime || archivo.buffer.length > TAMANO_MAXIMO_ADJUNTO)
       throw new ErrorNegocio('ARCHIVO_INVALIDO');
@@ -224,6 +237,16 @@ export class FichaService {
       mime,
       contenido: archivo.buffer,
       subidoPorId: u.id,
+    });
+    // CA-2.4: el adjunto también queda en el historial.
+    await this.prisma.historialFicha.create({
+      data: {
+        obraId,
+        campo: 'adjuntos',
+        antes: Prisma.DbNull,
+        despues: { id: a.id, nombre: a.nombre },
+        usuarioId: u.id,
+      },
     });
     return vistaArchivo(a);
   }

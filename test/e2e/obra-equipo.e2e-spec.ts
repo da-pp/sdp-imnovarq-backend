@@ -115,6 +115,20 @@ describe('Equipo de la obra (RF-3)', () => {
     expect((await patch(arq, { nombre: '' })).status).toBe(400);
   });
 
+  it('cada edición sube la versión de la obra: un inicio con la versión vieja se rechaza (T032)', async () => {
+    const { version } = await ctx.prisma.obra.findUniqueOrThrow({
+      where: { id: obraId },
+    });
+    const r = await patch(arq, { nombre: 'Casa de Ana II' });
+    expect(r.body.version).toBe(version + 1);
+    const i = await ctx
+      .http()
+      .post(`${API}/obras/${obraId}/iniciar`)
+      .set(arq.auth)
+      .send({ version });
+    expect(i.body.codigo).toBe('OBRA_MODIFICADA');
+  });
+
   it('los contratistas salen de sus tareas (CA-3.2)', async () => {
     const cont = await crearUsuario(ctx, { perfil: 'CONTRATISTA' });
     const tareas = ctx.app.get<TareasAsignadasPort>(TAREAS_ASIGNADAS);

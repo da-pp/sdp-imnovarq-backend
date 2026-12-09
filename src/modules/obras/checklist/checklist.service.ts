@@ -152,6 +152,12 @@ export class ChecklistService {
   async quitar(u: UsuarioActual, obraId: string, itemId: string) {
     await this.paraArmar(u, obraId);
     const i = await this.item(obraId, itemId);
+    // Constitución IV: lo que cargó el cliente no se borra.
+    if (i.estado === 'COMPLETO')
+      throw new ErrorNegocio(
+        'TRANSICION_INVALIDA',
+        'El cliente ya completó este ítem: no se quita',
+      );
     await this.prisma.itemChecklist.delete({ where: { id: i.id } });
   }
 

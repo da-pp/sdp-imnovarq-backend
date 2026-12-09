@@ -186,6 +186,18 @@ describe('Checklist de datos del cliente (RF-4)', () => {
     ).toBe(200);
   });
 
+  it('no se quita un ítem que ya completó el cliente (Constitución IV, T032)', async () => {
+    const heladera = (await items())[0];
+    expect(heladera.estado).toBe('COMPLETO');
+    const r = await ctx
+      .http()
+      .delete(ruta(`/${heladera.id}`))
+      .set(arq.auth);
+    expect(r.status).toBe(409);
+    expect(r.body.codigo).toBe('TRANSICION_INVALIDA');
+    expect((await items()).some((i) => i.id === heladera.id)).toBe(true);
+  });
+
   it('el cliente no arma el checklist; la Arquitecta no lo completa por él', async () => {
     const r = await ctx
       .http()

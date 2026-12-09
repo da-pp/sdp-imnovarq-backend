@@ -153,6 +153,16 @@ describe('Ficha técnica (RF-2)', () => {
     expect(d.headers['content-type']).toContain('image/png');
   });
 
+  it('el adjunto queda en el historial (CA-2.4, T032)', async () => {
+    const h = await get(arq, `/obras/${obraId}/ficha-tecnica/historial`);
+    expect(h.body[0]).toMatchObject({
+      campo: 'adjuntos',
+      antes: null,
+      despues: expect.objectContaining({ nombre: 'plano.png' }),
+      usuarioId: arq.usuarioId,
+    });
+  });
+
   it('Administración no ve ni descarga las fotos del relevamiento (permisos.md, T030)', async () => {
     const { presupuestoId } = await ctx.prisma.obra.findUniqueOrThrow({
       where: { id: obraId },
@@ -240,6 +250,28 @@ describe('Ficha técnica (RF-2)', () => {
     const r = await get(sis, `/obras/${obraId}/ficha-tecnica`);
     expect(r.status).toBe(403);
     expect(r.body.codigo).toBe('SIN_PERMISO');
+  });
+
+  it('con la obra cancelada la ficha no se edita ni se le adjunta (T032)', async () => {
+    const o = await api.obraCreada();
+    await ctx.prisma.obra.update({
+      where: { id: o.obra.id },
+      data: { estado: 'CANCELADA' },
+    });
+    const r = await patch(arq, `/obras/${o.obra.id}/ficha-tecnica`, {
+      piso: '9',
+    });
+    expect(r.status).toBe(409);
+    expect(r.body.codigo).toBe('TRANSICION_INVALIDA');
+    const a = await ctx
+      .http()
+      .post(`${API}/obras/${o.obra.id}/ficha-tecnica/adjuntos`)
+      .set(arq.auth)
+      .attach('archivo', PNG, { filename: 'x.png', contentType: 'image/png' });
+    expect(a.status).toBe(409);
+    expect((await get(arq, `/obras/${o.obra.id}/ficha-tecnica`)).status).toBe(
+      200,
+    );
   });
 
   it('una obra que no existe es 404', async () => {
