@@ -174,7 +174,10 @@ describe('OpenAPI (e2e)', () => {
 
     it('documenta las rutas de obras de la spec 005 (T028)', () => {
       const obras = Object.entries(doc.paths).filter(
-        ([p]) => p.startsWith('/obras') || p === '/dashboard',
+        // Las del cronograma son de la 006 (etiqueta propia).
+        ([p]) =>
+          (p.startsWith('/obras') && !p.includes('/cronograma')) ||
+          p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
       for (const [p, ops] of obras)
