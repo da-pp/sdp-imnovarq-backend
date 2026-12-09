@@ -101,3 +101,20 @@ export const cronograma = esquema(
       .nullable(),
   }),
 );
+
+export const lineasBase = esquema(
+  'LineasBase',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      numero: z.number().int(),
+      tipo: z.enum(['INICIO', 'SUSPENSION', 'ADICIONAL']),
+      motivo: z.string().describe('Interno'),
+      motivoCliente: z
+        .string()
+        .describe('Texto por tipo que ve el cliente (plan S4)'),
+      fecha: fecha(),
+      finEstimado: dia.nullable(),
+    }),
+  ),
+);

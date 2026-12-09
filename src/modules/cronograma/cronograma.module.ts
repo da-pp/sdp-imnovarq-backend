@@ -9,12 +9,14 @@ import { CronogramaController } from './cronograma.controller.js';
 import { CronogramaService } from './cronograma.service.js';
 import { VistaGantt } from './vistas/gantt.js';
 import { GeneracionCronograma } from './generacion/generacion.service.js';
+import { LineaBaseController } from './linea-base/linea-base.controller.js';
+import { LineaBaseService } from './linea-base/linea-base.service.js';
 import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
 
 /** Spec 006: cronograma, Gantt, líneas base, hitos, feriados y alertas. */
 @Module({
   imports: [ObrasModule, BullModule.registerQueue({ name: COLA_CRONOGRAMA })],
-  controllers: [CronogramaController],
+  controllers: [CronogramaController, LineaBaseController],
   providers: [
     ParametrosCronograma,
     LectorCronograma,
@@ -22,6 +24,7 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
     VistaGantt,
     CronogramaService,
     GeneracionCronograma,
+    LineaBaseService,
     ...PUERTOS_CRONOGRAMA,
   ],
   exports: [CambiosCronograma],
