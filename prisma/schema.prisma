@@ -698,6 +698,9 @@ model Presupuesto {
   aperturas    Apertura[]
   aceptaciones Aceptacion[]
   solicitudes  SolicitudCambios[]
+  /// Spec 004: cuotas a cobrar, materializadas al aceptar.
+  cuotasCobro  Cuota[]
+  cambiosPlan  CambioPlan[]
 
   @@unique([numero, version])
   @@index([clienteId])
@@ -851,4 +854,184 @@ model SolicitudCambios {
 
   @@index([presupuestoId])
   @@map("solicitudes_cambios")
+}
+
+// ─── Spec 004: cobros, cuotas y recibos ─────────────────────────────────
+
+/// Máquina de estados en .sdd/base/estados.md (Cuota).
+enum EstadoCuota {
+  PROGRAMADA
+  HABILITADA
+  EN_VALIDACION
+  PAGADA
+  VENCIDA
+
+  @@map("estado_cuota")
+}
+
+enum EstadoComprobante {
+  SUBIDO
+  VALIDADO
+  RECHAZADO
+
+  @@map("estado_comprobante")
+}
+
+enum MedioPago {
+  TRANSFERENCIA
+  EFECTIVO
+
+  @@map("medio_pago")
+}
+
+enum EstadoRecibo {
+  EMITIDO
+  ANULADO
+
+  @@map("estado_recibo")
+}
+
+/// Cuota a cobrar (plan 004 §5), materializada desde el plan del presupuesto
+/// aceptado. Sin pagos parciales (D-008): se paga entera. `version` es el
+/// control optimista de las transiciones (plan §9).
+model Cuota {
+  id                   String          @id @default(uuid(7)) @db.Uuid
+  presupuestoId        String          @map("presupuesto_id") @db.Uuid
+  /// Obra de la spec 005, sin FK hasta entonces.
+  obraId               String?         @map("obra_id") @db.Uuid
+  numero               Int
+  concepto             String
+  monto                Decimal         @db.Decimal(14, 2)
+  moneda               Moneda
+  disparadorTipo       DisparadorCuota @map("disparador_tipo")
+  disparadorValor      Json?           @map("disparador_valor")
+  /// Vencimiento: la fecha fija, o la calculada al validar la seña (RELATIVO).
+  fechaPrevista        DateTime?       @map("fecha_prevista") @db.Date
+  estado               EstadoCuota     @default(PROGRAMADA)
+  esSena               Boolean         @default(false) @map("es_sena")
+  version              Int             @default(0)
+  habilitadaEn         DateTime?       @map("habilitada_en") @db.Timestamptz(3)
+  pagadaEn             DateTime?       @map("pagada_en") @db.Timestamptz(3)
+  /// Recordatorios ya enviados (CA-8.1): el job diario no los repite.
+  recordatorioPrevioEn DateTime?       @map("recordatorio_previo_en") @db.Timestamptz(3)
+  recordatorioDiaEn    DateTime?       @map("recordatorio_dia_en") @db.Timestamptz(3)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  presupuesto  Presupuesto   @relation(fields: [presupuestoId], references: [id])
+  comprobantes Comprobante[]
+  pagos        Pago[]
+
+  @@unique([presupuestoId, numero])
+  @@index([estado, fechaPrevista])
+  @@index([obraId])
+  @@map("cuotas")
+}
+
+/// Comprobante de transferencia que sube el cliente o un contacto Completo (RF-1).
+model Comprobante {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  cuotaId        String            @map("cuota_id") @db.Uuid
+  subidoPorId    String            @map("subido_por") @db.Uuid
+  montoDeclarado Decimal           @map("monto_declarado") @db.Decimal(14, 2)
+  fecha          DateTime          @db.Date
+  archivoId      String            @map("archivo_id") @db.Uuid
+  estado         EstadoComprobante @default(SUBIDO)
+  motivoRechazo  String?           @map("motivo_rechazo")
+  revisadoPorId  String?           @map("revisado_por") @db.Uuid
+  revisadoEn     DateTime?         @map("revisado_en") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  cuota Cuota @relation(fields: [cuotaId], references: [id])
+
+  @@index([cuotaId])
+  @@index([estado])
+  @@map("comprobantes")
+}
+
+/// Pago validado (RF-2) o registrado a mano por Administración (RF-4).
+model Pago {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  cuotaId           String    @map("cuota_id") @db.Uuid
+  monto             Decimal   @db.Decimal(14, 2)
+  moneda            Moneda
+  medio             MedioPago
+  fechaAcreditacion DateTime  @map("fecha_acreditacion") @db.Date
+  comprobanteIds    String[]  @map("comprobante_ids") @db.Uuid
+  /// Recibo firmado (efectivo) o comprobante (transferencia) del pago manual.
+  adjuntoId         String?   @map("adjunto_id") @db.Uuid
+  registradoPorId   String    @map("registrado_por") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  cuota   Cuota    @relation(fields: [cuotaId], references: [id])
+  recibos Recibo[]
+
+  /// Sin pagos parciales (D-008): una cuota tiene un solo pago.
+  @@unique([cuotaId])
+  @@map("pagos")
+}
+
+/// Recibo interno no fiscal (RF-5): inmutable; se anula con motivo y se reemite.
+model Recibo {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  numero           String       @unique
+  pagoId           String       @map("pago_id") @db.Uuid
+  plantilla        String       @default("oscura")
+  pdfKey           String?      @map("pdf_key")
+  estado           EstadoRecibo @default(EMITIDO)
+  motivoAnulacion  String?      @map("motivo_anulacion")
+  anuladoPorId     String?      @map("anulado_por") @db.Uuid
+  anuladoEn        DateTime?    @map("anulado_en") @db.Timestamptz(3)
+  reemplazadoPorId String?      @unique @map("reemplazado_por") @db.Uuid
+  emitidoPorId     String       @map("emitido_por") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  pago Pago @relation(fields: [pagoId], references: [id])
+
+  @@index([pagoId])
+  @@map("recibos")
+}
+
+/// Historial del plan de cuotas editado con la obra en curso (CA-7.3).
+model CambioPlan {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  presupuestoId String   @map("presupuesto_id") @db.Uuid
+  version       Int
+  /// Cuotas antes y después del cambio.
+  detalle       Json
+  usuarioId     String   @map("usuario_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+
+  @@unique([presupuestoId, version])
+  @@map("cambios_plan")
+}
+
+/// Cuentas del estudio para transferir, varias por moneda (CA-1.1).
+model CuentaBancariaEstudio {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  moneda    Moneda
+  banco     String
+  titular   String
+  cuit      String
+  cbu       String?
+  alias     String?
+  activa    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([moneda, activa])
+  @@map("cuentas_bancarias_estudio")
+}
+
+/// Numeración correlativa por tipo y año (REC-2026-0001); los presupuestos
+/// conservan su tabla de la 003.
+model SecuenciaNumeracion {
+  tipo   String
+  anio   Int
+  ultimo Int
+
+  @@id([tipo, anio])
+  @@map("secuencias_numeracion")
 }
