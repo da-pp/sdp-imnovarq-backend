@@ -150,3 +150,102 @@ export const hitosDeCobro = esquema(
     }),
   ),
 );
+
+const hitoLinea = z.strictObject({
+  id: z.uuid(),
+  nombre: z.string(),
+  fecha: dia.nullable(),
+  aprobado: z.boolean(),
+});
+
+export const lineaDeTiempo = esquema(
+  'LineaDeTiempo',
+  z.strictObject({
+    obraId: z.uuid(),
+    nombre: z.string(),
+    estado: z.string(),
+    fin: dia.nullable(),
+    etapas: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        nombre: z.string(),
+        orden: z.number().int(),
+        inicio: dia.nullable(),
+        fin: dia.nullable(),
+        avance: z
+          .string()
+          .nullable()
+          .describe('% con dos decimales (spec 007); null = sin datos'),
+        hitos: z
+          .array(hitoLinea)
+          .optional()
+          .describe('No viene para el diseñador'),
+      }),
+    ),
+    cambios: z.array(
+      z.strictObject({
+        fecha: fecha(),
+        finEstimado: dia.nullable(),
+        motivo: z.string().describe('Texto por tipo (plan S4)'),
+      }),
+    ),
+  }),
+);
+
+export const semanaObras = esquema(
+  'SemanaObras',
+  z.strictObject({
+    desde: dia,
+    hasta: dia,
+    turnos: z.array(
+      z.strictObject({
+        fecha: dia,
+        turno,
+        horas: z.number(),
+        obraId: z.uuid(),
+        obra: z.string(),
+        tareaId: z.uuid(),
+        tarea: z.string(),
+        contratista: z
+          .strictObject({ id: z.uuid(), nombre: z.string() })
+          .nullable(),
+      }),
+    ),
+    entregas: z.array(
+      z.strictObject({
+        obraId: z.uuid(),
+        obra: z.string().nullable(),
+        fecha: dia,
+        descripcion: z.string(),
+      }),
+    ),
+  }),
+);
+
+export const agendaContratista = esquema(
+  'AgendaContratista',
+  z.strictObject({
+    desde: dia,
+    hasta: dia,
+    dias: z.array(
+      z.strictObject({
+        fecha: dia,
+        items: z.array(
+          z.union([
+            z.strictObject({
+              confirmada: z.literal(true),
+              obraId: z.uuid(),
+              obra: z.string(),
+              tareaId: z.uuid(),
+              tarea: z.string(),
+              turno,
+              direccion: z.string().nullable(),
+              horariosPermitidos: z.array(z.unknown()),
+            }),
+            z.strictObject({ confirmada: z.literal(false), obra: z.string() }),
+          ]),
+        ),
+      }),
+    ),
+  }),
+);

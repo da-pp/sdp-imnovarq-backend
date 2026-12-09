@@ -8,6 +8,8 @@ import { RecalculosExternos } from './cambios/recalculos.js';
 import { LectorCronograma } from './cambios/estado.js';
 import { CronogramaController } from './cronograma.controller.js';
 import { CronogramaService } from './cronograma.service.js';
+import { VistasPorPerfilController } from './vistas/perfiles.controller.js';
+import { VistasPorPerfil } from './vistas/perfiles.service.js';
 import { VistaGantt } from './vistas/gantt.js';
 import { GeneracionCronograma } from './generacion/generacion.service.js';
 import { FeriadosController } from './feriados/feriados.controller.js';
@@ -26,6 +28,7 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
     LineaBaseController,
     FeriadosController,
     HitosController,
+    VistasPorPerfilController,
   ],
   providers: [
     ParametrosCronograma,
@@ -38,6 +41,7 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
     FeriadosService,
     RecalculosExternos,
     HitosService,
+    VistasPorPerfil,
     ...PUERTOS_CRONOGRAMA,
   ],
   exports: [CambiosCronograma],
