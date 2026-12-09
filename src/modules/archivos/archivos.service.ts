@@ -87,6 +87,14 @@ export class ArchivosService {
       });
       if (r) return r.pago.cuota.presupuesto.clienteId;
     }
+    // Spec 005: adjuntos de la ficha técnica de una obra.
+    if (uuid && entidad === 'obra') {
+      const o = await this.prisma.obra.findUnique({
+        where: { id: entidadId },
+        select: { clienteId: true },
+      });
+      if (o) return o.clienteId;
+    }
     throw new ErrorNegocio('NO_ENCONTRADO');
   }
 
