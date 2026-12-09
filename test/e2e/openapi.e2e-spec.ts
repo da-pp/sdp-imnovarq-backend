@@ -66,7 +66,7 @@ describe('OpenAPI (e2e)', () => {
   describe('respuestas y errores de cada ruta (T038)', () => {
     type Respuesta = {
       description: string;
-      content?: Record<string, { schema: { $ref?: string } }>;
+      content?: Record<string, { schema: { $ref?: string; format?: string } }>;
     };
     type Op = {
       security?: unknown[];
@@ -99,6 +99,8 @@ describe('OpenAPI (e2e)', () => {
           if (exitos.length === 0) faltantes.push(`${metodo} ${ruta}: sin 2xx`);
           for (const [c, r] of exitos) {
             if (c === '204' || c === '202') continue;
+            // Descargas (spec 002): el cuerpo es el archivo, con su propio tipo.
+            if (r.content?.['*/*']?.schema.format === 'binary') continue;
             const ref = r.content?.['application/json']?.schema.$ref;
             const nombre = ref?.split('/').pop();
             if (!nombre || !doc.components.schemas[nombre])

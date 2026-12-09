@@ -1,13 +1,11 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
 import type {
-  AlmacenamientoPort,
-  ClientesPort,
+  HitoDeCliente,
   LegajosPort,
+  ObrasDeClientePort,
+  PresupuestosDeClientePort,
   PerfilGoogle,
   PresupuestoAceptadoPort,
   RelojPort,
@@ -64,13 +62,13 @@ export class PresupuestosNulos implements PresupuestoAceptadoPort {
   async vincularCuenta(): Promise<void> {}
 }
 
-/** Hasta la spec 002 no hay ficha de cliente. */
+/** Hasta las specs 003 y 005 un cliente no tiene presupuestos ni obras. */
 @Injectable()
-export class ClientesNulos implements ClientesPort {
-  async crearOVincular(datos: {
-    usuarioId: string;
-  }): Promise<{ clienteId: string }> {
-    return { clienteId: datos.usuarioId };
+export class SinHitosDeCliente
+  implements PresupuestosDeClientePort, ObrasDeClientePort
+{
+  async deCliente(): Promise<HitoDeCliente[]> {
+    return [];
   }
 }
 
@@ -85,28 +83,5 @@ export class LegajosNulos implements LegajosPort {
 export class SinTareasAbiertas implements TareasAbiertasPort {
   async deContratista(): Promise<TareaAbierta[]> {
     return [];
-  }
-}
-
-/** Disco local (VPS) hasta el módulo común de la spec 002. */
-@Injectable()
-export class AlmacenamientoLocal implements AlmacenamientoPort {
-  private readonly raiz: string;
-
-  constructor(config: ConfigService) {
-    this.raiz = tipar(config).get('ALMACENAMIENTO_DIR', { infer: true });
-  }
-
-  async guardar(archivo: {
-    nombre: string;
-    contenido: Buffer;
-  }): Promise<{ key: string }> {
-    const extension = archivo.nombre.includes('.')
-      ? archivo.nombre.split('.').pop()
-      : 'bin';
-    const key = `${randomUUID()}.${extension}`;
-    await mkdir(this.raiz, { recursive: true });
-    await writeFile(join(this.raiz, key), archivo.contenido);
-    return { key };
   }
 }

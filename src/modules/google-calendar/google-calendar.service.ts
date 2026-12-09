@@ -1,0 +1,361 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { OnOutboxMessage, Outbox } from '@nestjs/outbox';
+import type { ContextoPeticion } from '../../common/contexto.js';
+import { ErrorNegocio } from '../../common/errores/error-negocio.js';
+import {
+  NOTIFICADOR,
+  type NotificadorPort,
+  RELOJ,
+  type RelojPort,
+} from '../../common/puertos.js';
+import { tipar } from '../../config/configuracion.module.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../infraestructura/prisma.service.js';
+import { fin } from '../agenda/citas.service.js';
+import {
+  type Bloque,
+  EVENTOS_CITA,
+  type EventoCita,
+  type EventoReprogramacion,
+  type OcupadosPort,
+} from '../agenda/eventos.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
+import { Cifrador } from '../auth/cifrado.js';
+import {
+  CALENDARIO_GOOGLE,
+  type CalendarioGooglePort,
+} from './calendario-google.js';
+
+type Tx = Prisma.TransactionClient;
+const CONECTADO = 'google-calendar.conectado';
+const REVOCAR = 'google-calendar.revocar';
+
+/**
+ * Google Calendar personal de la Arquitecta (CA-4.6 a CA-4.9). La agenda
+ * propia nunca depende de Google: la publicación es asíncrona por outbox, con
+ * reintentos, y una falla marca la conexión CON_ERROR y avisa para reconectar.
+ */
+@Injectable()
+export class GoogleCalendarService implements OcupadosPort {
+  private readonly logger = new Logger(GoogleCalendarService.name);
+  private readonly cifrador: Cifrador;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditoria: AuditoriaService,
+    private readonly outbox: Outbox<Tx>,
+    @Inject(CALENDARIO_GOOGLE) private readonly google: CalendarioGooglePort,
+    @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
+    config: ConfigService,
+  ) {
+    const c = tipar(config);
+    // La misma clave que los secretos TOTP de la 001.
+    this.cifrador = new Cifrador(
+      c.get('CIFRADO_CLAVE', { infer: true }) ??
+        c.get('JWT_ACCESS_SECRET', { infer: true }),
+    );
+  }
+
+  async estado(usuarioId: string) {
+    const c = await this.prisma.conexionGoogle.findUnique({
+      where: { usuarioId },
+    });
+    return { conectada: Boolean(c), estado: c?.estado ?? null };
+  }
+
+  /** CA-4.6: conecta (o reconecta) con el código de autorización de la web. */
+  async conectar(
+    usuarioId: string,
+    codigo: string,
+    contexto?: ContextoPeticion,
+  ) {
+    let refreshToken: string;
+    try {
+      ({ refreshToken } = await this.google.conectar(codigo));
+    } catch {
+      throw new ErrorNegocio(
+        'SOLICITUD_INVALIDA',
+        'Google no aceptó la autorización: volvé a intentarlo',
+      );
+    }
+    const cifrado = this.cifrador.cifrar(refreshToken);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conexionGoogle.upsert({
+        where: { usuarioId },
+        create: { usuarioId, refreshToken: cifrado },
+        update: {
+          refreshToken: cifrado,
+          estado: 'CONECTADA',
+          ultimoError: null,
+        },
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'GOOGLE_CALENDAR_CONECTADO',
+          usuarioId,
+          contexto,
+          entidad: 'conexion-google',
+          entidadId: usuarioId,
+        },
+        tx,
+      );
+      // CA-4.9: las citas futuras sin evento se publican en este calendario.
+      await this.outbox.add(tx, {
+        topic: CONECTADO,
+        key: `google-${usuarioId}`,
+        payload: { usuarioId },
+      });
+    });
+    this.outbox.notify();
+    return this.estado(usuarioId);
+  }
+
+  /**
+   * Borra la conexión y revoca el acceso en Google, para que reconectar vuelva
+   * a pedir el consentimiento (T032); si Google no revoca, se borra igual. Con
+   * `tx`, dentro de otra operación: la transferencia del rol de Arquitecta
+   * (CA-4.9), que además suelta los eventos de las citas futuras para que se
+   * publiquen en el calendario de la nueva; ahí la revocación va por el
+   * outbox, después de confirmar.
+   */
+  async desconectar(
+    usuarioId: string,
+    actorId: string,
+    contexto?: ContextoPeticion,
+    motivo: 'MANUAL' | 'TRANSFERENCIA' = 'MANUAL',
+    tx?: Tx,
+  ): Promise<void> {
+    const trabajo = async (t: Tx) => {
+      const conexion = await t.conexionGoogle.findUnique({
+        where: { usuarioId },
+      });
+      const { count } = await t.conexionGoogle.deleteMany({
+        where: { usuarioId },
+      });
+      if (motivo === 'TRANSFERENCIA')
+        await t.cita.updateMany({
+          where: {
+            estado: 'AGENDADA',
+            inicio: { gt: this.reloj.ahora() },
+            googleEventId: { not: null },
+          },
+          data: { googleEventId: null },
+        });
+      if (count)
+        await this.auditoria.registrar(
+          {
+            accion: 'GOOGLE_CALENDAR_DESCONECTADO',
+            usuarioId: actorId,
+            contexto,
+            entidad: 'conexion-google',
+            entidadId: usuarioId,
+            detalle: { motivo },
+          },
+          t,
+        );
+      const token = count ? conexion?.refreshToken : undefined;
+      if (token && tx)
+        await this.outbox.add(t, {
+          topic: REVOCAR,
+          key: `google-${usuarioId}`,
+          payload: { usuarioId, token },
+        });
+      return token;
+    };
+    if (tx) {
+      await trabajo(tx);
+      return;
+    }
+    const token = await this.prisma.$transaction(trabajo);
+    if (token) await this.revocar(token);
+  }
+
+  /** Revoca en Google sin frenar la desconexión. Sin datos personales en el log. */
+  private async revocar(cifrado: string): Promise<void> {
+    try {
+      await this.google.revocar(this.cifrador.descifrar(cifrado));
+    } catch {
+      this.logger.warn(
+        'No se pudo revocar el acceso a Google Calendar; la conexión se borró igual',
+      );
+    }
+  }
+
+  @OnOutboxMessage(REVOCAR, { consumer: 'google-calendar' })
+  async alRevocar({
+    usuarioId,
+    token,
+  }: {
+    usuarioId: string;
+    token: string;
+  }): Promise<void> {
+    // Si ya reconectó, revocar cortaría también el acceso nuevo (es el mismo permiso).
+    if (await this.prisma.conexionGoogle.findUnique({ where: { usuarioId } }))
+      return;
+    await this.revocar(token);
+  }
+
+  // ─── Lectura de ocupados (CA-4.7, CA-4.8) ─────────────────────────────────
+
+  async de(usuarioId: string, desde: Date, hasta: Date): Promise<Bloque[]> {
+    const c = await this.prisma.conexionGoogle.findUnique({
+      where: { usuarioId },
+    });
+    // Con la conexión en error no se insiste en cada pedido: hasta reconectar.
+    if (!c || c.estado !== 'CONECTADA') return [];
+    try {
+      return await this.google.ocupados(
+        this.cifrador.descifrar(c.refreshToken),
+        desde,
+        hasta,
+      );
+    } catch (e) {
+      await this.marcarError(usuarioId, e);
+      return [];
+    }
+  }
+
+  // ─── Publicación (CA-4.6) ─────────────────────────────────────────────────
+
+  /** La conexión de la Arquitecta activa: las citas son de su agenda. */
+  private async conexionActiva() {
+    const c = await this.prisma.conexionGoogle.findFirst({
+      where: { usuario: { perfil: 'ARQUITECTA', estado: 'ACTIVA' } },
+    });
+    return c
+      ? {
+          usuarioId: c.usuarioId,
+          token: this.cifrador.descifrar(c.refreshToken),
+        }
+      : null;
+  }
+
+  /**
+   * Corre una llamada a Google. Si falla, marca la conexión y relanza: el
+   * outbox reintenta con backoff y, al reconectar, el reintento publica.
+   */
+  private async conGoogle<T>(
+    conexion: { usuarioId: string },
+    llamada: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      const r = await llamada();
+      await this.prisma.conexionGoogle.updateMany({
+        where: { usuarioId: conexion.usuarioId, estado: 'CON_ERROR' },
+        data: { estado: 'CONECTADA', ultimoError: null },
+      });
+      return r;
+    } catch (e) {
+      await this.marcarError(conexion.usuarioId, e);
+      throw e;
+    }
+  }
+
+  /** Pasa a CON_ERROR y avisa una sola vez (CA-4.8). Sin datos personales en el log. */
+  private async marcarError(usuarioId: string, e: unknown): Promise<void> {
+    const mensaje = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    const { count } = await this.prisma.conexionGoogle.updateMany({
+      where: { usuarioId, estado: 'CONECTADA' },
+      data: { estado: 'CON_ERROR', ultimoError: mensaje },
+    });
+    if (!count) return;
+    this.logger.warn('Google Calendar falló; la conexión queda con error');
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+    });
+    if (usuario)
+      await this.notificador.enviar({
+        tipo: 'GOOGLE_CALENDAR_RECONECTAR',
+        para: usuario.email,
+        datos: {},
+      });
+  }
+
+  private async publicar(citaId: string): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const cita = await this.prisma.cita.findUnique({
+      where: { id: citaId },
+      include: { cliente: { select: { nombre: true, apellido: true } } },
+    });
+    if (!cita || cita.estado !== 'AGENDADA' || cita.googleEventId) return;
+    const { id } = await this.conGoogle(conexion, () =>
+      this.google.crearEvento(conexion.token, {
+        titulo: `Cita con ${cita.cliente.nombre} ${cita.cliente.apellido}`,
+        inicio: cita.inicio,
+        fin: fin(cita),
+      }),
+    );
+    await this.prisma.cita.updateMany({
+      where: { id: citaId, googleEventId: null },
+      data: { googleEventId: id },
+    });
+  }
+
+  @OnOutboxMessage(EVENTOS_CITA.agendada, { consumer: 'google-calendar' })
+  async alAgendar({ citaId }: EventoCita): Promise<void> {
+    await this.publicar(citaId);
+  }
+
+  /** Reprogramar mueve el mismo evento y lo pasa a la cita nueva. */
+  @OnOutboxMessage(EVENTOS_CITA.reprogramada, { consumer: 'google-calendar' })
+  async alReprogramar({
+    citaId,
+    nuevaCitaId,
+  }: EventoReprogramacion): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const [original, nueva] = await Promise.all([
+      this.prisma.cita.findUnique({ where: { id: citaId } }),
+      this.prisma.cita.findUnique({ where: { id: nuevaCitaId } }),
+    ]);
+    if (!nueva) return;
+    if (!original?.googleEventId) return this.publicar(nuevaCitaId);
+    const eventoId = original.googleEventId;
+    await this.conGoogle(conexion, () =>
+      this.google.moverEvento(conexion.token, eventoId, {
+        inicio: nueva.inicio,
+        fin: fin(nueva),
+      }),
+    );
+    await this.prisma.$transaction([
+      this.prisma.cita.update({
+        where: { id: citaId },
+        data: { googleEventId: null },
+      }),
+      this.prisma.cita.update({
+        where: { id: nuevaCitaId },
+        data: { googleEventId: eventoId },
+      }),
+    ]);
+  }
+
+  @OnOutboxMessage(EVENTOS_CITA.cancelada, { consumer: 'google-calendar' })
+  async alCancelar({ citaId }: EventoCita): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const cita = await this.prisma.cita.findUnique({ where: { id: citaId } });
+    if (!cita?.googleEventId) return;
+    const eventoId = cita.googleEventId;
+    await this.conGoogle(conexion, () =>
+      this.google.cancelarEvento(conexion.token, eventoId),
+    );
+  }
+
+  /** CA-4.9: al conectar, las citas futuras que no tienen evento. */
+  @OnOutboxMessage(CONECTADO, { consumer: 'google-calendar' })
+  async alConectar(): Promise<void> {
+    const pendientes = await this.prisma.cita.findMany({
+      where: {
+        estado: 'AGENDADA',
+        googleEventId: null,
+        inicio: { gt: this.reloj.ahora() },
+      },
+      select: { id: true },
+      orderBy: { inicio: 'asc' },
+    });
+    for (const { id } of pendientes) await this.publicar(id);
+  }
+}

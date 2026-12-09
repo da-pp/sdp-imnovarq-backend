@@ -9,6 +9,8 @@ export const RELOJ = 'RelojPort';
 export const VERIFICADOR_GOOGLE = 'VerificadorGooglePort';
 export const PRESUPUESTO_ACEPTADO = 'PresupuestoAceptadoPort';
 export const CLIENTES = 'ClientesPort';
+export const PRESUPUESTOS_DE_CLIENTE = 'PresupuestosDeClientePort';
+export const OBRAS_DE_CLIENTE = 'ObrasDeClientePort';
 export const LEGAJOS = 'LegajosPort';
 export const TAREAS_ABIERTAS = 'TareasAbiertasPort';
 export const ALMACENAMIENTO = 'AlmacenamientoPort';
@@ -21,7 +23,11 @@ export type TipoMensaje =
   | 'DOSFA_RESETEADO'
   | 'PERMISO_CAMBIADO'
   | 'SOLICITUD_SOPORTE'
-  | 'ARQUITECTA_TRANSFERIDA';
+  | 'ARQUITECTA_TRANSFERIDA'
+  // Spec 002
+  | 'CITA_CONFIRMACION'
+  | 'CITA_RECORDATORIO'
+  | 'GOOGLE_CALENDAR_RECONECTAR';
 
 export type Mensaje = {
   tipo: TipoMensaje;
@@ -51,20 +57,61 @@ export interface VerificadorGooglePort {
   verificar(idToken: string): Promise<PerfilGoogle>;
 }
 
+export type PresupuestoResuelto = {
+  presupuestoId: string;
+  /** Ficha del cliente del presupuesto (spec 002, CA-1.4). */
+  clienteId?: string;
+};
+
 /** Spec 003: link del presupuesto aceptado. */
 export interface PresupuestoAceptadoPort {
-  resolver(token: string): Promise<{ presupuestoId: string } | null>;
+  resolver(token: string): Promise<PresupuestoResuelto | null>;
   vincularCuenta(presupuestoId: string, usuarioId: string): Promise<void>;
 }
 
+export type Prellenado = {
+  nombre?: string;
+  apellido?: string;
+  email?: string;
+  telefono?: string;
+  datosFiscales: Partial<DatosFiscales>;
+};
+
 /** Spec 002: ficha del cliente. */
 export interface ClientesPort {
+  /**
+   * Vincula la cuenta a la ficha del presupuesto (o a una Potencial con su
+   * email) y la pasa a Activo; si no hay, crea la ficha Activo (CA-1.4).
+   */
   crearOVincular(datos: {
     usuarioId: string;
     presupuestoId: string;
+    clienteId?: string;
     telefono?: string;
     datosFiscales?: DatosFiscales;
   }): Promise<{ clienteId: string }>;
+  /** Datos de la ficha para que el cliente los confirme al crear la cuenta. */
+  prellenado(clienteId: string): Promise<Prellenado>;
+}
+
+/** Presupuesto o obra en la ficha y la línea de tiempo del cliente (002/CA-2.1). */
+export type HitoDeCliente = {
+  id: string;
+  fecha: Date;
+  estado: string;
+  /** Presupuestos: versión vigente. */
+  version?: number;
+  titulo: string;
+};
+
+/** Spec 003: presupuestos de un cliente. Hasta entonces, ninguno. */
+export interface PresupuestosDeClientePort {
+  deCliente(clienteId: string): Promise<HitoDeCliente[]>;
+}
+
+/** Spec 005: obras de un cliente. Hasta entonces, ninguna. */
+export interface ObrasDeClientePort {
+  deCliente(clienteId: string): Promise<HitoDeCliente[]>;
 }
 
 /** Spec 010: legajo del contratista. */
@@ -81,11 +128,18 @@ export interface TareasAbiertasPort {
 
 /** Spec 002 (módulo común `almacenamiento`), Constitución IX. */
 export interface AlmacenamientoPort {
+  /** `carpeta`: agrupa los archivos (en Drive, una carpeta por cliente u obra). */
   guardar(archivo: {
     nombre: string;
     tipo: string;
     contenido: Buffer;
+    carpeta?: string;
   }): Promise<{ key: string }>;
+  descargar(key: string): Promise<Buffer>;
+  /** No falla si ya no existe. */
+  borrar(key: string): Promise<void>;
+  /** Pasa el archivo a otra carpeta; la key puede cambiar. */
+  mover(key: string, carpeta: string): Promise<{ key: string }>;
 }
 
 /** T045: descarga la foto de perfil de Google; null si no se pudo o no es válida. */

@@ -56,6 +56,28 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'Esta notificación es obligatoria',
   },
+
+  // Spec 002
+  CLIENTE_DUPLICADO: {
+    status: 409,
+    titulo: 'Ya hay un cliente con ese email o teléfono',
+  },
+  CLIENTE_NO_ACTIVO: {
+    status: 409,
+    titulo: 'El cliente no tiene una cuenta activa',
+  },
+  CLIENTE_INACTIVO: {
+    status: 409,
+    titulo: 'El cliente está inactivo: reactivalo primero',
+  },
+  CONTACTO_REQUERIDO: {
+    status: 400,
+    titulo: 'El cliente necesita un email o un teléfono',
+  },
+  ID_EN_USO: {
+    status: 409,
+    titulo: 'Ese id ya se usó para un alta con otros datos',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

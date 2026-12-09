@@ -26,9 +26,9 @@ export function configurarApp<T extends INestApplication>(app: T): T {
   app.use(cabecerasDeSeguridad());
 
   app.setGlobalPrefix(PREFIJO_API);
-  // Solo la web, con credenciales: el refresh token viaja en cookie httpOnly.
+  // Solo la web (y en desarrollo sus otros orígenes), con credenciales: el refresh token viaja en cookie httpOnly.
   app.enableCors({
-    origin: [config.get('WEB_URL', { infer: true })],
+    origin: config.get('ORIGENES_WEB', { infer: true }),
     credentials: true,
   });
   app.useGlobalPipes(new StandardSchemaValidationPipe());

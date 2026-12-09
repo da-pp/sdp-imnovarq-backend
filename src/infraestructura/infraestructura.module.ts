@@ -3,9 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import {
   ALMACENAMIENTO,
-  CLIENTES,
   FOTOS_EXTERNAS,
   LEGAJOS,
+  OBRAS_DE_CLIENTE,
+  PRESUPUESTOS_DE_CLIENTE,
   PRESUPUESTO_ACEPTADO,
   RELOJ,
   TAREAS_ABIERTAS,
@@ -13,14 +14,14 @@ import {
 } from '../common/puertos.js';
 import { tipar } from '../config/configuracion.module.js';
 import {
-  AlmacenamientoLocal,
-  ClientesNulos,
   LegajosNulos,
   PresupuestosNulos,
   RelojSistema,
+  SinHitosDeCliente,
   SinTareasAbiertas,
   VerificadorGoogle,
 } from './implementaciones.js';
+import { almacenamiento } from './almacenamiento.js';
 import { FotosGoogle } from './fotos-externas.js';
 import { LimiteRedis } from './limite-redis.js';
 import { PrismaService } from './prisma.service.js';
@@ -30,14 +31,22 @@ const puertos = [
   { provide: RELOJ, useClass: RelojSistema },
   { provide: VERIFICADOR_GOOGLE, useClass: VerificadorGoogle },
   { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestosNulos },
-  { provide: CLIENTES, useClass: ClientesNulos },
   { provide: LEGAJOS, useClass: LegajosNulos },
+  { provide: PRESUPUESTOS_DE_CLIENTE, useClass: SinHitosDeCliente },
+  { provide: OBRAS_DE_CLIENTE, useClass: SinHitosDeCliente },
   { provide: TAREAS_ABIERTAS, useClass: SinTareasAbiertas },
-  { provide: ALMACENAMIENTO, useClass: AlmacenamientoLocal },
+  {
+    provide: ALMACENAMIENTO,
+    inject: [ConfigService],
+    useFactory: almacenamiento,
+  },
   { provide: FOTOS_EXTERNAS, useClass: FotosGoogle },
 ];
 
-/** Prisma, Redis y las implementaciones por defecto de los puertos. */
+/**
+ * Prisma, Redis y las implementaciones por defecto de los puertos. ClientesPort
+ * lo provee el módulo de clientes (spec 002).
+ */
 @Global()
 @Module({
   providers: [

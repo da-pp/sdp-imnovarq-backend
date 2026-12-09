@@ -55,11 +55,27 @@ describe('Acceso de contactos adicionales en el backend (RF-8)', () => {
     await ctx?.cerrar();
   });
 
+  // Desde la 002 cliente_id referencia a la ficha del cliente.
+  const fichaDeCliente = async () =>
+    (
+      await ctx.prisma.cliente.create({
+        data: {
+          nombre: 'Ficha',
+          apellido: 'De prueba',
+          email: `ficha-${randomUUID()}@prueba.com`,
+        },
+      })
+    ).id;
+
   async function contacto(permisos: PermisoContacto[]): Promise<Sesion> {
     const usuario = await crearUsuario(ctx, { perfil: 'CONTACTO' });
     for (const permiso of permisos) {
       await ctx.prisma.contactoAdicional.create({
-        data: { usuarioId: usuario.id, clienteId: randomUUID(), permiso },
+        data: {
+          usuarioId: usuario.id,
+          clienteId: await fichaDeCliente(),
+          permiso,
+        },
       });
     }
     return iniciarSesion(ctx, usuario.email);

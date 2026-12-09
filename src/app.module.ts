@@ -12,6 +12,12 @@ import { PermisosGuard } from './modules/permisos/permisos.guard.js';
 import { PermisosModule } from './modules/permisos/permisos.module.js';
 import { SaludModule } from './modules/salud/salud.module.js';
 import { SoporteModule } from './modules/soporte/soporte.module.js';
+import { ClientesModule } from './modules/clientes/clientes.module.js';
+import { AgendaModule } from './modules/agenda/agenda.module.js';
+import { ArchivosModule } from './modules/archivos/archivos.module.js';
+import { RelevamientosModule } from './modules/relevamientos/relevamientos.module.js';
+import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module.js';
+import { EventosModule } from './infraestructura/eventos.module.js';
 import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
 
 @Module({
@@ -25,6 +31,12 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
     AuthModule,
     UsuariosModule,
     SoporteModule,
+    EventosModule,
+    ClientesModule,
+    AgendaModule,
+    GoogleCalendarModule,
+    ArchivosModule,
+    RelevamientosModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

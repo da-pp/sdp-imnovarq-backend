@@ -11,6 +11,7 @@ import {
   type FotosExternasPort,
   PRESUPUESTO_ACEPTADO,
   type PresupuestoAceptadoPort,
+  type PresupuestoResuelto,
   VERIFICADOR_GOOGLE,
   type VerificadorGooglePort,
 } from '../../common/puertos.js';
@@ -162,7 +163,7 @@ export class AuthService {
     const conFoto = perfil.foto
       ? await this.guardarFoto(usuario, perfil.foto)
       : usuario;
-    await this.vincularPresupuesto(conFoto, presupuesto.presupuestoId);
+    await this.vincularPresupuesto(conFoto, presupuesto);
     return { ...(await this.sesion(conFoto, contexto)), creada: true };
   }
 
@@ -238,8 +239,7 @@ export class AuthService {
   ) {
     if (tokenPresupuesto && usuario.perfil === 'CLIENTE') {
       const presupuesto = await this.presupuestos.resolver(tokenPresupuesto);
-      if (presupuesto)
-        await this.vincularPresupuesto(usuario, presupuesto.presupuestoId);
+      if (presupuesto) await this.vincularPresupuesto(usuario, presupuesto);
     }
     return this.sesion(usuario, contexto);
   }
@@ -259,13 +259,17 @@ export class AuthService {
 
   async vincularPresupuesto(
     usuario: Usuario,
-    presupuestoId: string,
+    presupuesto: PresupuestoResuelto,
     extra: { telefono?: string; datosFiscales?: DatosFiscales } = {},
   ): Promise<void> {
-    await this.presupuestos.vincularCuenta(presupuestoId, usuario.id);
+    await this.presupuestos.vincularCuenta(
+      presupuesto.presupuestoId,
+      usuario.id,
+    );
     await this.clientes.crearOVincular({
       usuarioId: usuario.id,
-      presupuestoId,
+      presupuestoId: presupuesto.presupuestoId,
+      clienteId: presupuesto.clienteId,
       ...extra,
     });
   }

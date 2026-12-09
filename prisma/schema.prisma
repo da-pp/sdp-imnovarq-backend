@@ -49,6 +49,14 @@ enum PermisoContacto {
   @@map("permiso_contacto")
 }
 
+/// Vínculo de un contacto adicional (estados.md, Contacto adicional): revocar no borra (H21).
+enum EstadoContactoAdicional {
+  ACTIVO
+  REVOCADO
+
+  @@map("estado_contacto_adicional")
+}
+
 enum TipoCodigo {
   ACTIVACION
   RECUPERACION
@@ -99,31 +107,42 @@ model Usuario {
 
   sesiones             Sesion[]
   codigos              CodigoVerificacion[]
-  contactos            ContactoAdicional[]
-  historial            HistorialDatoUsuario[] @relation("historial_de")
-  cambiosHechos        HistorialDatoUsuario[] @relation("historial_por")
-  solicitudesRecibidas SolicitudSoporte[]     @relation("soporte_usuario")
-  solicitudesHechas    SolicitudSoporte[]     @relation("soporte_solicitante")
+  contactos            ContactoAdicional[]       @relation("contacto_usuario")
+  contactosRevocados   ContactoAdicional[]       @relation("contacto_revocado_por")
+  historial            HistorialDatoUsuario[]    @relation("historial_de")
+  cambiosHechos        HistorialDatoUsuario[]    @relation("historial_por")
+  solicitudesRecibidas SolicitudSoporte[]        @relation("soporte_usuario")
+  solicitudesHechas    SolicitudSoporte[]        @relation("soporte_solicitante")
   registrosAuditoria   RegistroAuditoria[]
   preferencias         PreferenciaNotificacion[]
+  ficha                Cliente?
+  conexionGoogle       ConexionGoogle?
 
   @@index([perfil, estado])
   @@map("usuarios")
 }
 
-/// Contacto adicional de un cliente. cliente_id referencia a clientes (FK en la spec 002).
+/// Contacto adicional de un cliente (001/RF-8; gestión desde la ficha en 002/RF-3).
+/// Revocar no borra: pasa a REVOCADO con fecha y quién (H21); solo los ACTIVO
+/// dan acceso. Único parcial en la migración: un vínculo ACTIVO por contacto y
+/// cliente (volver a invitar crea otro). CHECK: REVOCADO ⇔ revocadoEn y revocadoPorId.
 model ContactoAdicional {
-  id        String          @id @default(uuid(7)) @db.Uuid
-  usuarioId String          @map("usuario_id") @db.Uuid
-  clienteId String          @map("cliente_id") @db.Uuid
-  relacion  String?
-  permiso   PermisoContacto
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  usuarioId     String                  @map("usuario_id") @db.Uuid
+  clienteId     String                  @map("cliente_id") @db.Uuid
+  relacion      String?
+  permiso       PermisoContacto
+  estado        EstadoContactoAdicional @default(ACTIVO)
+  revocadoEn    DateTime?               @map("revocado_en") @db.Timestamptz(3)
+  revocadoPorId String?                 @map("revocado_por_id") @db.Uuid
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  usuario Usuario @relation(fields: [usuarioId], references: [id])
+  usuario     Usuario  @relation("contacto_usuario", fields: [usuarioId], references: [id])
+  cliente     Cliente  @relation(fields: [clienteId], references: [id])
+  revocadoPor Usuario? @relation("contacto_revocado_por", fields: [revocadoPorId], references: [id], onDelete: Restrict)
 
-  @@unique([usuarioId, clienteId])
+  @@index([usuarioId])
   @@index([clienteId])
   @@map("contactos_adicionales")
 }
@@ -250,4 +269,243 @@ model PreferenciaNotificacion {
 
   @@id([usuarioId, tipo])
   @@map("preferencias_notificacion")
+}
+
+// ─── Spec 002: clientes, agenda y relevamiento ────────────────────────────
+
+enum TipoCliente {
+  PERSONA
+  EMPRESA
+
+  @@map("tipo_cliente")
+}
+
+enum EstadoCliente {
+  POTENCIAL
+  ACTIVO
+  INACTIVO
+
+  @@map("estado_cliente")
+}
+
+enum TipoDocumento {
+  DNI
+  CUIT
+
+  @@map("tipo_documento")
+}
+
+enum CondicionIva {
+  CONSUMIDOR_FINAL
+  MONOTRIBUTO
+  RESPONSABLE_INSCRIPTO
+  EXENTO
+
+  @@map("condicion_iva")
+}
+
+enum MotivoCita {
+  PRIMERA_REUNION
+  RELEVAMIENTO
+  PRESENTACION_PRESUPUESTO
+  OTRO
+
+  @@map("motivo_cita")
+}
+
+enum EstadoCita {
+  AGENDADA
+  REALIZADA
+  CANCELADA
+  REPROGRAMADA
+
+  @@map("estado_cita")
+}
+
+enum TipoInmueble {
+  DEPARTAMENTO
+  CASA
+  OFICINA
+  LOCAL
+
+  @@map("tipo_inmueble")
+}
+
+enum TipoAmbiente {
+  COCINA
+  BANO
+  DORMITORIO
+  LIVING
+  OFICINA
+  OTRO
+
+  @@map("tipo_ambiente")
+}
+
+enum EstadoConexionGoogle {
+  CONECTADA
+  CON_ERROR
+
+  @@map("estado_conexion_google")
+}
+
+/// Ficha del cliente (RF-1). Únicos parciales en la migración: email y
+/// teléfono entre los no inactivos (CA-1.2, también con altas simultáneas).
+/// CHECK en la migración: email o teléfono, al menos uno (CA-1.1, H19).
+model Cliente {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  tipo               TipoCliente    @default(PERSONA)
+  nombre             String
+  apellido           String
+  razonSocial        String?        @map("razon_social")
+  tipoDocumento      TipoDocumento? @map("tipo_documento")
+  /// Solo dígitos (DNI o CUIT, como en la 001).
+  documento          String?
+  condicionIva       CondicionIva?  @map("condicion_iva")
+  email              String?        @db.Citext
+  /// Normalizado a E.164 por la aplicación.
+  telefonoE164       String?        @map("telefono_e164")
+  fotoKey            String?        @map("foto_key")
+  comoConocio        String?        @map("como_conocio")
+  canalPreferido     String?        @map("canal_preferido")
+  horarioContacto    String?        @map("horario_contacto")
+  estado             EstadoCliente  @default(POTENCIAL)
+  motivoInactivacion String?        @map("motivo_inactivacion")
+  usuarioId          String?        @unique @map("usuario_id") @db.Uuid
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  usuario           Usuario?            @relation(fields: [usuarioId], references: [id])
+  contactos         ContactoAdicional[]
+  contactosExternos ContactoExterno[]
+  citas             Cita[]
+  relevamientos     Relevamiento[]
+
+  @@index([estado])
+  @@map("clientes")
+}
+
+/// Contacto sin usuario (RF-6): nunca tiene acceso al sistema.
+model ContactoExterno {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  clienteId String?  @map("cliente_id") @db.Uuid
+  /// Referencia a obras (spec 005), sin FK hasta entonces.
+  obraId    String?  @map("obra_id") @db.Uuid
+  nombre    String
+  rol       String?
+  telefono  String?
+  email     String?  @db.Citext
+  notas     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cliente Cliente? @relation(fields: [clienteId], references: [id])
+
+  @@index([clienteId])
+  @@index([obraId])
+  @@map("contactos_externos")
+}
+
+/// Cita (RF-4). Reprogramar deja la original REPROGRAMADA y crea otra con
+/// cita_anterior_id (único: una cita se reprograma una sola vez).
+model Cita {
+  id                String     @id @default(uuid(7)) @db.Uuid
+  clienteId         String     @map("cliente_id") @db.Uuid
+  inicio            DateTime   @db.Timestamptz(3)
+  duracionMin       Int        @map("duracion_min")
+  lugar             String?
+  link              String?
+  motivo            MotivoCita
+  estado            EstadoCita @default(AGENDADA)
+  motivoCancelacion String?    @map("motivo_cancelacion")
+  citaAnteriorId    String?    @unique @map("cita_anterior_id") @db.Uuid
+  googleEventId     String?    @map("google_event_id")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cliente       Cliente        @relation(fields: [clienteId], references: [id])
+  anterior      Cita?          @relation("reprogramacion", fields: [citaAnteriorId], references: [id])
+  siguiente     Cita?          @relation("reprogramacion")
+  relevamientos Relevamiento[]
+
+  @@index([clienteId, inicio])
+  @@index([estado, inicio])
+  @@map("citas")
+}
+
+/// Relevamiento (RF-5). Servicios y reglamento son estructurados pero abiertos.
+model Relevamiento {
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  clienteId            String        @map("cliente_id") @db.Uuid
+  citaId               String?       @map("cita_id") @db.Uuid
+  direccion            String
+  tipoInmueble         TipoInmueble? @map("tipo_inmueble")
+  piso                 String?
+  ascensor             Boolean?
+  superficieTotal      Decimal?      @map("superficie_total") @db.Decimal(10, 2)
+  superficieIntervenir Decimal?      @map("superficie_intervenir") @db.Decimal(10, 2)
+  estructura           String?
+  estadoPrevio         String?       @map("estado_previo")
+  servicios            Json?
+  acopio               String?
+  reglamento           Json?
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cliente   Cliente            @relation(fields: [clienteId], references: [id])
+  cita      Cita?              @relation(fields: [citaId], references: [id])
+  ambientes AmbienteRelevado[]
+
+  @@index([clienteId])
+  @@map("relevamientos")
+}
+
+model AmbienteRelevado {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  relevamientoId String       @map("relevamiento_id") @db.Uuid
+  tipo           TipoAmbiente
+  nombre         String?
+  /// Metros, exactos (Constitución: nada de float).
+  largo          Decimal?     @db.Decimal(8, 2)
+  ancho          Decimal?     @db.Decimal(8, 2)
+  alto           Decimal?     @db.Decimal(8, 2)
+  observaciones  String?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  relevamiento Relevamiento @relation(fields: [relevamientoId], references: [id], onDelete: Cascade)
+
+  @@index([relevamientoId])
+  @@map("ambientes_relevados")
+}
+
+/// Archivo subido vía AlmacenamientoPort; tabla común para las demás specs.
+model Archivo {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entidad      String
+  entidadId    String   @map("entidad_id") @db.Uuid
+  storageKey   String   @unique @map("storage_key")
+  nombre       String
+  mime         String
+  bytes        Int
+  miniaturaKey String?  @map("miniatura_key")
+  subidoPorId  String   @map("subido_por") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([entidad, entidadId])
+  @@map("archivos")
+}
+
+/// Conexión personal con Google Calendar (CA-4.6, CA-4.9). Token cifrado.
+model ConexionGoogle {
+  usuarioId    String               @id @map("usuario_id") @db.Uuid
+  refreshToken String               @map("refresh_token")
+  estado       EstadoConexionGoogle @default(CONECTADA)
+  ultimoError  String?              @map("ultimo_error")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@map("conexiones_google")
 }

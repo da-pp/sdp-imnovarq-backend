@@ -1,6 +1,28 @@
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 
+/**
+ * T040 (H18): origen web http/https. Sin esto, `localhost:3000` o `file:///…`
+ * pasan como URL y su origen es "null": CORS aceptaría `Origin: null` con credenciales.
+ */
+const origenHttp = z.string().transform((valor, ctx) => {
+  let url: URL;
+  try {
+    url = new URL(valor);
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'no es una URL' });
+    return z.NEVER;
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.origin === 'null') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'debe ser un origen http o https',
+    });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
 const texto = z.string().trim().min(1);
 const opcional = z.string().trim().min(1).optional();
 
@@ -44,9 +66,23 @@ const esquema = z
 
     // Login con Google: se verifica el id_token contra este client id (D-006).
     GOOGLE_CLIENT_ID: opcional,
+    // Spec 002: OAuth de Google Calendar (código de autorización de la web).
+    GOOGLE_CLIENT_SECRET: opcional,
 
     // Origen de la web: CORS, cookie de refresh y links en emails.
     WEB_URL: z.url().optional(),
+    // Solo desarrollo: otros orígenes de la misma web (127.0.0.1, IP de la red local para probar
+    // desde el celular), separados por comas. En producción la API acepta solo WEB_URL.
+    CORS_ORIGENES_EXTRA: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v ?? '')
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(origenHttp)),
 
     // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
     THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),
@@ -55,12 +91,30 @@ const esquema = z
     TRUST_PROXY: texto.optional(),
 
     // Archivos (firma, fotos) en disco hasta el módulo común de la spec 002. Ruta absoluta.
+    // Spec 002 (D-011): con carpeta, los archivos van a Google Drive con una
+    // cuenta de servicio (JSON de credenciales en un archivo); si no, al disco.
+    GOOGLE_DRIVE_CARPETA: opcional,
+    GOOGLE_DRIVE_CREDENCIALES: texto
+      .refine(isAbsolute, 'debe ser una ruta absoluta')
+      .optional(),
     ALMACENAMIENTO_DIR: texto
       .refine(isAbsolute, 'debe ser una ruta absoluta')
       .optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.GOOGLE_DRIVE_CARPETA && !env.GOOGLE_DRIVE_CREDENCIALES)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_DRIVE_CREDENCIALES'],
+        message: 'obligatoria con GOOGLE_DRIVE_CARPETA',
+      });
     if (env.NODE_ENV !== 'production') return;
+    if (env.CORS_ORIGENES_EXTRA.length)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGENES_EXTRA'],
+        message: 'no se admite en producción',
+      });
     for (const clave of OBLIGATORIAS_EN_PRODUCCION) {
       if (!env[clave]) {
         ctx.addIssue({
@@ -71,13 +125,20 @@ const esquema = z
       }
     }
   })
-  .transform((env) => ({
-    ...env,
-    WEB_URL: env.WEB_URL ?? 'http://localhost:3000',
-    TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
-    ALMACENAMIENTO_DIR:
-      env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento'),
-  }));
+  .transform((env) => {
+    const web = env.WEB_URL ?? 'http://localhost:3000';
+    return {
+      ...env,
+      WEB_URL: web,
+      // Orígenes que CORS y la subida tus aceptan: la web y, en desarrollo, los extra.
+      ORIGENES_WEB: [
+        ...new Set([new URL(web).origin, ...env.CORS_ORIGENES_EXTRA]),
+      ],
+      TRUST_PROXY: interpretarProxy(env.TRUST_PROXY),
+      ALMACENAMIENTO_DIR:
+        env.ALMACENAMIENTO_DIR ?? join(process.cwd(), '.almacenamiento'),
+    };
+  });
 
 /** Valor de Express para 'trust proxy': booleano, saltos o lista de IPs/subredes. */
 function interpretarProxy(

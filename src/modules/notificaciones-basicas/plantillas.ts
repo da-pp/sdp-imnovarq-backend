@@ -128,6 +128,31 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
             `El administrador del sistema transfirió el rol de Arquitecta a ${txt(d.nueva)}.`,
             'Tu cuenta ya no tiene acceso. Si no lo esperabas, avisá al estudio.',
           ]);
+    case 'CITA_CONFIRMACION':
+    case 'CITA_RECORDATORIO': {
+      const donde = txt(d.lugar)
+        ? `Lugar: ${txt(d.lugar)}`
+        : `Es virtual: ${txt(d.link)}`;
+      return m.tipo === 'CITA_CONFIRMACION'
+        ? email('Tu cita con el estudio', [
+            `Hola ${txt(d.nombre)}, te confirmamos la cita del ${fechaHora(d.inicio)}.`,
+            donde,
+            'Si no podés asistir, avisanos para reprogramarla.',
+          ])
+        : email('Mañana tenés cita con el estudio', [
+            `Hola ${txt(d.nombre)}, te recordamos la cita del ${fechaHora(d.inicio)}.`,
+            donde,
+          ]);
+    }
+    case 'GOOGLE_CALENDAR_RECONECTAR':
+      return email(
+        'Reconectá tu Google Calendar',
+        [
+          'No pudimos actualizar tu Google Calendar: la conexión falló o se revocó.',
+          'La agenda de Innovarq sigue funcionando; reconectá para volver a sincronizar.',
+        ],
+        { texto: 'Ir a Mi perfil', url: `${webUrl}/perfil` },
+      );
     case 'SOLICITUD_SOPORTE':
       return email(
         'Pedido de acceso de soporte',

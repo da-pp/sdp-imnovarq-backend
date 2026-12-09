@@ -59,3 +59,27 @@ export const activacionDosfa = esquema(
   z.union([configuracionTotp, dosfaActivo]),
   'Sin código, TOTP devuelve la configuración; con el código (o con EMAIL) queda activo',
 );
+
+export const prellenado = esquema(
+  'PrellenadoRegistroCliente',
+  z.strictObject({
+    nombre: z.string().optional(),
+    apellido: z.string().optional(),
+    email: z.string().optional(),
+    telefono: z.string().optional().describe('E.164'),
+    datosFiscales: z.strictObject({
+      tipoDocumento: z.enum(['DNI', 'CUIT']).optional(),
+      numero: z.string().optional(),
+      condicionIva: z
+        .enum([
+          'CONSUMIDOR_FINAL',
+          'MONOTRIBUTO',
+          'RESPONSABLE_INSCRIPTO',
+          'EXENTO',
+        ])
+        .optional(),
+      razonSocial: z.string().optional(),
+    }),
+  }),
+  'Datos de la ficha del cliente para confirmar al crear la cuenta (002/CA-1.4)',
+);
