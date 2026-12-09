@@ -24,13 +24,17 @@ export const sumarDias = (fecha: string, dias: number) => {
 export class Sena {
   constructor(private readonly outbox: Outbox<Tx>) {}
 
+  /**
+   * Keys propias por evento: el outbox retiene los mensajes de una key
+   * mientras uno anterior reintenta, y la 005 recién consume estos.
+   */
   async alPagar(tx: Tx, cuota: Cuota, fechaAcreditacion: string) {
     if (!cuota.esSena) return;
     await this.fijarRelativas(tx, cuota.presupuestoId, fechaAcreditacion);
     if (cuota.obraId)
       await this.outbox.add(tx, {
         topic: EVENTOS_COBROS.adicionalValidado,
-        key: cuota.presupuestoId,
+        key: `adicional-${cuota.presupuestoId}`,
         payload: {
           presupuestoId: cuota.presupuestoId,
           obraId: cuota.obraId,
@@ -40,7 +44,7 @@ export class Sena {
     else
       await this.outbox.add(tx, {
         topic: EVENTOS_COBROS.senaValidada,
-        key: cuota.presupuestoId,
+        key: `sena-${cuota.presupuestoId}`,
         payload: {
           presupuestoId: cuota.presupuestoId,
           cuotaId: cuota.id,

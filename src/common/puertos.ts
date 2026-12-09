@@ -40,7 +40,8 @@ export type TipoMensaje =
   | 'CUOTA_HABILITADA'
   | 'COMPROBANTE_SUBIDO'
   | 'COMPROBANTE_RECHAZADO'
-  | 'PAGO_VALIDADO';
+  | 'PAGO_VALIDADO'
+  | 'PLAN_MODIFICADO';
 
 export type Mensaje = {
   tipo: TipoMensaje;

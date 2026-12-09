@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { esquema } from '../../common/openapi/documentar.js';
 import { fecha } from '../../common/openapi/enumeraciones.js';
 import {
+  DisparadorCuota,
   EstadoComprobante,
   EstadoCuota,
   EstadoRecibo,
@@ -141,4 +142,45 @@ export const recibos = esquema('Recibos', z.array(recibo));
 export const reciboAnulado = esquema(
   'ReciboAnulado',
   z.strictObject({ anulado: recibo, nuevo: recibo }),
+);
+
+const formaCuota = z.strictObject({
+  monto,
+  disparadorTipo: z.enum(DisparadorCuota),
+  disparadorValor: z.record(z.string(), z.unknown()).nullable(),
+});
+
+export const planEnCurso = esquema(
+  'PlanEnCurso',
+  z.strictObject({
+    presupuestoId: z.uuid(),
+    version: z.number().int().describe('Versión del plan (0 = la aceptada)'),
+    cuotas: z.array(
+      formaCuota.extend({
+        id: z.uuid(),
+        numero: z.number().int(),
+        concepto: z.string(),
+        estado: estadoCuota,
+        editable: z.boolean().describe('false si está pagada o en validación'),
+      }),
+    ),
+  }),
+);
+
+export const historialPlan = esquema(
+  'HistorialPlan',
+  z.array(
+    z.strictObject({
+      version: z.number().int(),
+      usuarioId: z.uuid(),
+      fecha: fecha(),
+      cambios: z.array(
+        z.strictObject({
+          numero: z.number().int(),
+          antes: formaCuota.nullable().describe('null = cuota nueva'),
+          despues: formaCuota.nullable().describe('null = cuota quitada'),
+        }),
+      ),
+    }),
+  ),
 );

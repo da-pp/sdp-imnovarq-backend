@@ -268,5 +268,16 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Ver pagos', url: `${webUrl}/mi-obra/pagos` },
       );
+    case 'PLAN_MODIFICADO': {
+      const detalle = Array.isArray(d.detalle) ? d.detalle.map(txt) : [];
+      return email(
+        `Cambió el plan de cuotas de «${txt(d.objeto)}»`,
+        [
+          `La arquitecta actualizó el plan de cuotas (versión ${txt(d.version)}); el total no cambia. Montos en ${txt(d.moneda)}:`,
+          ...detalle,
+        ],
+        { texto: 'Ver el plan', url: `${webUrl}/mi-obra/pagos` },
+      );
+    }
   }
 }

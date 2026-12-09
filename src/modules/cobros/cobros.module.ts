@@ -4,6 +4,8 @@ import { PdfModule } from '../../workers/pdf/pdf.module.js';
 import { DisparadoresController } from './disparadores/disparadores.controller.js';
 import { Disparadores } from './disparadores/disparadores.service.js';
 import { COLA_COBROS } from './eventos.js';
+import { PlanEnCursoController } from './plan/plan-en-curso.controller.js';
+import { PlanEnCursoService } from './plan/plan-en-curso.service.js';
 import { RecibosController } from './recibos/recibos.controller.js';
 import { RecibosService, TrabajosCobros } from './recibos/recibos.service.js';
 import { ArchivosModule } from '../archivos/archivos.module.js';
@@ -42,6 +44,7 @@ import {
     PagosController,
     RecibosController,
     DisparadoresController,
+    PlanEnCursoController,
   ],
   providers: [
     CuotasService,
@@ -52,6 +55,7 @@ import {
     RecibosService,
     TrabajosCobros,
     Disparadores,
+    PlanEnCursoService,
     Sena,
     AvisosPago,
     { provide: HITOS, useClass: HitosNulos },

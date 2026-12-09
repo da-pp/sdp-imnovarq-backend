@@ -4,7 +4,7 @@ import { monto, porcentaje } from '../../catalogo/esquemas.js';
 const texto = z.string().trim().min(1).max(200);
 
 /** Valor de cada disparador (CA-10.1). */
-const disparador = z.discriminatedUnion('disparadorTipo', [
+export const disparador = z.discriminatedUnion('disparadorTipo', [
   z.strictObject({
     disparadorTipo: z.literal('AL_ACEPTAR'),
     disparadorValor: z.null().optional(),
