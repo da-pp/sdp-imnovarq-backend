@@ -245,7 +245,7 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           `${txt(d.cliente)} subió un comprobante por ${monto(d.monto, d.moneda)} para la cuota ${txt(d.numero)} de «${txt(d.objeto)}».`,
           'Revisalo y validalo cuando lo recibido cubra el total de la cuota, o rechazalo con un motivo.',
         ],
-        { texto: 'Ver comprobantes', url: `${webUrl}/cobros/comprobantes` },
+        { texto: 'Ver comprobantes', url: `${webUrl}/administracion/cobros` },
       );
     case 'COMPROBANTE_RECHAZADO':
       return email(
@@ -305,7 +305,7 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           `La cuota ${txt(d.numero)} de «${txt(d.objeto)}» (${txt(d.cliente)}) por ${monto(d.monto, d.moneda)} venció el ${fechaDia(d.venceEn)} sin pago.`,
           'Figura en la lista de morosos, desde donde podés mandarle un recordatorio.',
         ],
-        { texto: 'Ver morosos', url: `${webUrl}/cobros/morosos` },
+        { texto: 'Ver morosos', url: `${webUrl}/administracion/cobros` },
       );
     case 'ALERTA_EJECUTADO':
       return email(
