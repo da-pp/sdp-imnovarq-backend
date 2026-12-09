@@ -116,6 +116,25 @@ describe('Pago manual (RF-4)', () => {
     expect(res.body.pago.medio).toBe('TRANSFERENCIA');
   });
 
+  it('con un comprobante en validación, el pago manual lo cierra con motivo (T033)', async () => {
+    const { cuotas, cliente } = await api.aceptada();
+    const comp = await api.subirComprobante(cliente, cuotas[0].id, '1000.00');
+    const res = await registrar(adm, campos(cuotas[0].id));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const c = await ctx.prisma.comprobante.findUniqueOrThrow({
+      where: { id: comp.id },
+    });
+    expect(c).toMatchObject({
+      estado: 'RECHAZADO',
+      revisadoPorId: adm.usuarioId,
+    });
+    expect(c.motivoRechazo).toMatch(/ya quedó pagada/);
+    const panel = await api.como(adm).get('/comprobantes?estado=SUBIDO');
+    expect(panel.body.some((x: { id: string }) => x.id === comp.id)).toBe(
+      false,
+    );
+  });
+
   it('no acepta menos que el total ni otra moneda', async () => {
     const { cuotas } = await api.aceptada();
     esProblema(

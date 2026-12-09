@@ -60,6 +60,21 @@ export class RegistroPagos {
       where: { id: p.cuotaId },
       data: { estado: 'PAGADA', pagadaEn: p.ahora, version: { increment: 1 } },
     });
+    // Los comprobantes que siguen subidos ya no tienen qué validar: se cierran
+    // para que no queden en el panel ni se rechacen después de pagada (T033).
+    await tx.comprobante.updateMany({
+      where: {
+        cuotaId: p.cuotaId,
+        estado: 'SUBIDO',
+        id: { notIn: p.comprobanteIds ?? [] },
+      },
+      data: {
+        estado: 'RECHAZADO',
+        motivoRechazo: 'La cuota ya quedó pagada con otro pago',
+        revisadoPorId: p.registradoPorId,
+        revisadoEn: p.ahora,
+      },
+    });
     await this.sena.alPagar(tx, cuota, p.fechaAcreditacion);
     const recibo = await this.emitirRecibo(tx, {
       pagoId: pago.id,

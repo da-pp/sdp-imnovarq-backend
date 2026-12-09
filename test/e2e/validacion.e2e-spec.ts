@@ -324,4 +324,27 @@ describe('Validación de comprobantes (RF-2)', () => {
       ),
     );
   });
+
+  it('validar con parte de los comprobantes cierra los demás de la cuota (T033)', async () => {
+    const { cuotas, cliente } = await api.aceptada();
+    const uno = await api.subirComprobante(cliente, cuotas[0].id, '1000.00');
+    const otro = await api.subirComprobante(cliente, cuotas[0].id, '1000.00');
+    const r = await api.validarCuota(adm, cuotas[0].id, {
+      montoRecibido: '1000.00',
+      comprobantes: [uno.id],
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const c = await ctx.prisma.comprobante.findUniqueOrThrow({
+      where: { id: otro.id },
+    });
+    expect(c.estado).toBe('RECHAZADO');
+    expect(c.motivoRechazo).toMatch(/ya quedó pagada/);
+    expect(
+      (
+        await ctx.prisma.comprobante.findUniqueOrThrow({
+          where: { id: uno.id },
+        })
+      ).estado,
+    ).toBe('VALIDADO');
+  });
 });
