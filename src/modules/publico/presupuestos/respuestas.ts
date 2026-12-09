@@ -28,9 +28,14 @@ export const aceptado = esquema(
   z.strictObject({
     estado: z.literal('ACEPTADO'),
     siguiente: z
-      .enum(['CREAR_CUENTA', 'SUBIR_SENA'])
+      .enum(['CREAR_CUENTA', 'SUBIR_SENA', 'ESPERAR_PLAN'])
       .describe(
-        'Sin cuenta: crearla con el link (CA-15.4); con cuenta: la seña',
+        'Sin cuenta: crearla con el link (CA-15.4); con cuenta: la seña, o esperar a que la Arquitecta confirme el plan si la aceptación fue parcial (CA-10.4)',
+      ),
+    planPendiente: z
+      .boolean()
+      .describe(
+        'Aceptación parcial: el plan recalculado espera la confirmación de la Arquitecta',
       ),
   }),
 );

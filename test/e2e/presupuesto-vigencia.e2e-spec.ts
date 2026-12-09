@@ -268,6 +268,11 @@ describe('Vigencia, regeneración y anulación (RF-17, RF-18, RF-19)', () => {
       const { p, cliente, placares } = await encargoParcial();
       const res = await aceptarDespues(cliente, p.id, [placares.id]);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
+      // T042: el plan vuelve a esperar la confirmación de la Arquitecta.
+      expect(res.body).toMatchObject({
+        siguiente: 'ESPERAR_PLAN',
+        planPendiente: true,
+      });
       const partida = (
         await api.get(`/presupuestos/${p.id}`)
       ).body.partidas.find((x: { id: string }) => x.id === placares.id);

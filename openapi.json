@@ -19059,14 +19059,20 @@
             "type": "string",
             "enum": [
               "CREAR_CUENTA",
-              "SUBIR_SENA"
+              "SUBIR_SENA",
+              "ESPERAR_PLAN"
             ],
-            "description": "Sin cuenta: crearla con el link (CA-15.4); con cuenta: la seña"
+            "description": "Sin cuenta: crearla con el link (CA-15.4); con cuenta: la seña, o esperar a que la Arquitecta confirme el plan si la aceptación fue parcial (CA-10.4)"
+          },
+          "planPendiente": {
+            "type": "boolean",
+            "description": "Aceptación parcial: el plan recalculado espera la confirmación de la Arquitecta"
           }
         },
         "required": [
           "estado",
-          "siguiente"
+          "siguiente",
+          "planPendiente"
         ],
         "additionalProperties": false
       },

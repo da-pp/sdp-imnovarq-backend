@@ -73,11 +73,23 @@ export class PartidasPendientesService {
         where: { id: presupuestoId },
         data: { planPendiente: true },
       });
-      await this.aceptacion.registrar(tx, p, ids, quien.usuarioId, contexto);
+      await this.aceptacion.registrar(
+        tx,
+        p,
+        ids,
+        quien.usuarioId,
+        contexto,
+        true,
+      );
     });
     this.outbox.notify();
     const p = await cargar(this.prisma, presupuestoId);
     await this.publico.avisarArquitecta('PRESUPUESTO_ACEPTADO', p);
-    return { estado: 'ACEPTADO' as const, siguiente: 'SUBIR_SENA' as const };
+    // El plan vuelve a quedar pendiente de confirmar (CA-10.4).
+    return {
+      estado: 'ACEPTADO' as const,
+      siguiente: 'ESPERAR_PLAN' as const,
+      planPendiente: true,
+    };
   }
 }

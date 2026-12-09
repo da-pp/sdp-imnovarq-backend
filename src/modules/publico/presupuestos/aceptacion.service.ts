@@ -69,6 +69,7 @@ export class AceptacionService {
         partidas,
         quien.usuarioId,
         contexto,
+        parcial,
       );
       await this.reactivarFicha(
         tx,
@@ -76,15 +77,20 @@ export class AceptacionService {
         quien.conCuenta,
         quien.usuarioId,
       );
-      return { aceptacion, conCuenta: quien.conCuenta };
+      return { aceptacion, conCuenta: quien.conCuenta, parcial };
     });
     this.outbox.notify();
     await this.publico.avisarArquitecta('PRESUPUESTO_ACEPTADO', p);
+    // CA-10.4: con aceptación parcial, la seña espera que la Arquitecta
+    // confirme el plan recalculado (evento presupuesto.plan-confirmado).
     return {
       estado: 'ACEPTADO' as const,
-      siguiente: r.conCuenta
-        ? ('SUBIR_SENA' as const)
-        : ('CREAR_CUENTA' as const),
+      siguiente: !r.conCuenta
+        ? ('CREAR_CUENTA' as const)
+        : r.parcial
+          ? ('ESPERAR_PLAN' as const)
+          : ('SUBIR_SENA' as const),
+      planPendiente: r.parcial,
     };
   }
 
@@ -109,6 +115,7 @@ export class AceptacionService {
     partidas: string[],
     usuarioId: string | null,
     contexto: ContextoPeticion,
+    planPendiente = false,
   ) {
     const aceptacion = await tx.aceptacion.create({
       data: {
@@ -141,6 +148,8 @@ export class AceptacionService {
         partidas,
         esAdicional: p.obraId != null,
         aceptacionId: aceptacion.id,
+        // La spec 004 habilita la seña recién con presupuesto.plan-confirmado.
+        planPendiente,
       },
     });
     return aceptacion;

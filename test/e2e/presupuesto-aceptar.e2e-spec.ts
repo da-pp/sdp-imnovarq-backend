@@ -325,6 +325,57 @@ describe('Aceptar el presupuesto (RF-15)', () => {
       ).toBeTruthy();
     });
 
+    // T042 (H5): la seña no se pide antes de que la Arquitecta confirme el plan.
+    it('con cuenta y aceptación parcial, el cliente espera la confirmación del plan', async () => {
+      const { usuario, ficha } = await crearClienteConCuenta(ctx);
+      const sesion = await iniciarSesion(ctx, usuario.email);
+      const p = await api.encargoListo({ clienteId: ficha.id });
+      const { token } = await api.enviar(p.id);
+      const res = await api.publico.aceptar(
+        token,
+        { aceptaTerminos: true, partidas: [p.partidas[0].id] },
+        sesion.auth,
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body).toEqual({
+        estado: 'ACEPTADO',
+        siguiente: 'ESPERAR_PLAN',
+        planPendiente: true,
+      });
+      const evento = await esperarA(async () =>
+        (await eventosOutbox(ctx, 'presupuesto.aceptado')).find(
+          (e) => e.presupuestoId === p.id,
+        ),
+      );
+      expect(evento).toMatchObject({ planPendiente: true });
+    });
+
+    it('aceptado completo, la seña se paga enseguida y el evento lo dice', async () => {
+      const { usuario, ficha } = await crearClienteConCuenta(ctx);
+      const sesion = await iniciarSesion(ctx, usuario.email);
+      const p = await api.encargoListo({ clienteId: ficha.id });
+      const { token } = await api.enviar(p.id);
+      const res = await api.publico.aceptar(
+        token,
+        {
+          aceptaTerminos: true,
+          partidas: p.partidas.map((x: { id: string }) => x.id),
+        },
+        sesion.auth,
+      );
+      expect(res.body).toEqual({
+        estado: 'ACEPTADO',
+        siguiente: 'SUBIR_SENA',
+        planPendiente: false,
+      });
+      const evento = await esperarA(async () =>
+        (await eventosOutbox(ctx, 'presupuesto.aceptado')).find(
+          (e) => e.presupuestoId === p.id,
+        ),
+      );
+      expect(evento).toMatchObject({ planPendiente: false });
+    });
+
     it('la Arquitecta puede ajustar el plan al confirmarlo, si suma lo aceptado', async () => {
       const p = await api.encargoListo();
       const { token } = await api.enviar(p.id);
