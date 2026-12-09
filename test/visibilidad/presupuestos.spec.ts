@@ -77,4 +77,15 @@ describe('Visibilidad del presupuesto en la matriz', () => {
       true,
     );
   });
+
+  // T049 (H17): guardar y confirmar el plan devuelven la vista con costos.
+  it('el plan de cuotas solo lo edita la Arquitecta y nadie lo puede cambiar', () => {
+    const filas = filasDePermisos().filter(
+      (f) => f.recurso === 'plan-cuotas' && f.accion === 'EDITAR',
+    );
+    for (const f of filas.filter((x) => x.perfil !== 'ARQUITECTA'))
+      expect(f, f.perfil).toMatchObject({ permitido: false, editable: false });
+    expect(permitido('ARQUITECTA', 'plan-cuotas', 'EDITAR')).toBe(true);
+    expect(permitido('ADMINISTRACION', 'plan-cuotas', 'LEER')).toBe(true);
+  });
 });

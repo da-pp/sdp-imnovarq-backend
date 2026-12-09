@@ -285,6 +285,16 @@ export const BLOQUEOS: readonly Bloqueo[] = [
       'Solo la Arquitecta ve costos, márgenes y el catálogo (Constitución II)',
   },
   {
+    // Spec 003, T049: guardar y confirmar el plan devuelven la vista con
+    // costos y margen, y confirmarlo es una aprobación de la Arquitecta.
+    perfiles: TODOS.filter((p) => p !== 'ARQUITECTA'),
+    recursos: ['plan-cuotas'],
+    acciones: ['EDITAR'],
+    efecto: 'denegar',
+    motivo:
+      'Solo la Arquitecta arma y confirma el plan de cuotas (Constitución II y III)',
+  },
+  {
     perfiles: TODOS,
     recursos: ['auditoria'],
     acciones: ['EDITAR', 'APROBAR'],

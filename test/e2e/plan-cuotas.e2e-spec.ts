@@ -235,4 +235,34 @@ describe('Plan de cuotas (RF-10)', () => {
       'SIN_PERMISO',
     );
   });
+
+  // T049 (H17): aunque la fila quede en true en la base, manda el código.
+  it('con la matriz forzada, Administración tampoco edita ni confirma el plan', async () => {
+    const p = await obraSinPlan();
+    const fila = {
+      perfil: 'ADMINISTRACION',
+      recurso: 'plan-cuotas',
+      accion: 'EDITAR',
+    } as const;
+    await ctx.prisma.permiso.update({
+      where: { perfil_recurso_accion: fila },
+      data: { permitido: true },
+    });
+    try {
+      const adm = await sesionComo(ctx, 'ADMINISTRACION');
+      for (const pedido of [
+        ctx
+          .http()
+          .put(`/api/v1/presupuestos/${p.id}/cuotas`)
+          .send({ cuotas: [] }),
+        ctx.http().post(`/api/v1/presupuestos/${p.id}/confirmar-plan`).send({}),
+      ])
+        esProblema(await pedido.set(adm.auth), 403, 'SIN_PERMISO');
+    } finally {
+      await ctx.prisma.permiso.update({
+        where: { perfil_recurso_accion: fila },
+        data: { permitido: false },
+      });
+    }
+  });
 });

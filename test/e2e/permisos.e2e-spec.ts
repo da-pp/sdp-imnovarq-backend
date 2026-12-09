@@ -107,6 +107,8 @@ describe('Permisos editables (RF-9)', () => {
     for (const recurso of [
       'presupuesto-costos',
       'catalogo-trabajos-plantillas',
+      // T049 (H17): editar el plan devuelve la vista con costos.
+      'plan-cuotas',
     ])
       esProblema(
         await cambiar([
