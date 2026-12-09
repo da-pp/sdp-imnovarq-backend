@@ -43,6 +43,9 @@ export class CronogramaController {
     'CONFLICTO_CONTRATISTA',
     'TAREA_SIN_TURNOS',
     'TRANSICION_INVALIDA',
+    'CUOTA_NO_VINCULABLE',
+    'HITO_YA_APROBADO',
+    'VALIDACION',
   )
   @ApiOperation({
     summary:

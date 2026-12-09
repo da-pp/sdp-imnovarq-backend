@@ -19,6 +19,7 @@ export class LineaBaseController {
   @Get()
   @Requiere('cronograma-gantt', 'LEER')
   @Devuelve(lineasBase)
+  @Errores('NO_ENCONTRADO')
   @ApiOperation({ summary: 'Historial de líneas base de la obra (RF-7)' })
   historial(@Param('id', id) obraId: string, @Actual() u: UsuarioActual) {
     return this.lineas.historial(u, obraId);

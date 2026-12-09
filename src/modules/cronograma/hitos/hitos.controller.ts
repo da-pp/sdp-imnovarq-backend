@@ -33,6 +33,7 @@ export class HitosController {
 
   @Get('hitos-cobro')
   @Devuelve(hitosDeCobro)
+  @Errores('NO_ENCONTRADO', 'SIN_PERMISO')
   @ApiOperation({
     summary:
       'Cuotas por hito del cronograma con fecha prevista, estado y monto (Administración y Arquitecta)',

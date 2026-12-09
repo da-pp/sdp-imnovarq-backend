@@ -44,6 +44,7 @@ export class FeriadosController {
 
   @Get()
   @Devuelve(feriados)
+  @Errores('SIN_PERMISO')
   @ApiOperation({
     summary:
       'Feriados que saltea el cronograma (CA-2.1); lo lee todo el personal',

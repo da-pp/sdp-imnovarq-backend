@@ -49,6 +49,7 @@ export class VistasPorPerfilController {
 
   @Get('mi-agenda')
   @Devuelve(agendaContratista)
+  @Errores('SIN_PERMISO', 'VALIDACION')
   @ApiOperation({
     summary:
       'Agenda del contratista por día (CA-10.1): con la tarea aceptada, turno, dirección y horarios; si no, obra y fecha',
