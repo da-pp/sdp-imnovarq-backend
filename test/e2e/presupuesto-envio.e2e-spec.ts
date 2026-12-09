@@ -110,6 +110,8 @@ describe('Envío y seguimiento (RF-12, RF-13)', () => {
             mime: 'application/pdf',
           },
         }),
+        // Chromium arranca en frío y compite con otros e2e de PDF (recibos, 004).
+        { timeoutMs: 30_000 },
       );
       expect(archivo.nombre).toBe(`${p.numero} v1.pdf`);
       const guardado = ctx.dobles.almacenamiento.guardados.find(
@@ -124,7 +126,7 @@ describe('Envío y seguimiento (RF-12, RF-13)', () => {
       expect(texto).toContain('$ 1.000,00');
       // 60,00 es el costo de MO del ítem y 100,00 su precio unitario: no van.
       expect(texto).not.toMatch(/\$ 60,00|\$ 100,00|\$ 600,00/);
-    });
+    }, 60_000);
 
     it('la Arquitecta descarga el PDF archivado', async () => {
       const p = await api.obraLista();
