@@ -25,7 +25,8 @@
     "db:generar": "prisma generate",
     "postinstall": "prisma generate",
     "openapi:exportar": "nest build && node dist/scripts/exportar-openapi.js",
-    "bench:login": "nest build && tsx test/bench/login.ts"
+    "bench:login": "nest build && tsx test/bench/login.ts",
+    "bench:pdf": "tsx test/bench/pdf.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "5.3.1",
