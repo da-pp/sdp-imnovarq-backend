@@ -340,6 +340,52 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         { texto: 'Completar los datos', url: `${webUrl}/mi-obra/checklist` },
       );
     }
+    case 'OBRA_INICIADA':
+      return email(
+        `Arrancó la obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» ya está en curso.`,
+          'Desde la app seguís el avance, el cronograma y lo que te toca.',
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'OBRA_SUSPENDIDA':
+      return email(
+        `Obra suspendida: «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» quedó suspendida${d.motivo ? `: ${txt(d.motivo)}` : '.'}`,
+          'Las tareas en curso se pausan hasta que se reanude. Te avisamos cuando eso pase.',
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'OBRA_REANUDADA':
+      return email(
+        `Se reanudó la obra «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» vuelve a estar en curso. El cronograma se recalculó.`,
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'OBRA_CANCELADA':
+      return email(
+        `Obra cancelada: «${txt(d.nombre)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la obra «${txt(d.nombre)}» se canceló${d.motivo ? `: ${txt(d.motivo)}` : '.'}`,
+          'Las tareas abiertas se cerraron. Administración se va a comunicar para cerrar las cuentas.',
+        ],
+        { texto: 'Abrir la obra', url: `${webUrl}${txt(d.ruta)}` },
+      );
+    case 'LIQUIDACION_CANCELACION':
+      return email(
+        `Saldo a confirmar: «${txt(d.nombre)}» se canceló`,
+        [
+          `La obra «${txt(d.nombre)}» se canceló. El sistema calculó el saldo con el cliente por moneda: revisalo, confirmalo y registrá la devolución o el cobro final.`,
+        ],
+        {
+          texto: 'Revisar el saldo',
+          url: `${webUrl}/administracion/obras/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

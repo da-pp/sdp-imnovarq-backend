@@ -44,7 +44,12 @@ export type TipoMensaje =
   | 'CUOTA_VENCIDA' // a Administración: datos.cuotaId
   | 'ALERTA_EJECUTADO' // a la Arquitecta: datos.presupuestoId, pagadoPct, ejecutadoPct
   | 'OBRA_ASIGNADA' // a quien se suma al equipo: datos.obraId, nombre, rol
-  | 'CHECKLIST_RECORDATORIO'; // al cliente: datos.obraId, cuando (PREVIO o DIA), items
+  | 'CHECKLIST_RECORDATORIO' // al cliente: datos.obraId, cuando (PREVIO o DIA), items
+  | 'OBRA_INICIADA' // a cliente, diseñador y contratistas: datos.obraId
+  | 'OBRA_SUSPENDIDA' // a todos; al cliente, el motivo solo si es visible
+  | 'OBRA_REANUDADA' // a todos: datos.obraId
+  | 'OBRA_CANCELADA' // a todos: datos.obraId, motivo (al cliente)
+  | 'LIQUIDACION_CANCELACION'; // a Administración: datos.obraId
 
 export type Mensaje = {
   tipo: TipoMensaje;

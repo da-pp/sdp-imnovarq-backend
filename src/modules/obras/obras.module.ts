@@ -13,6 +13,9 @@ import {
   TrabajosObras,
 } from './checklist/checklist.service.js';
 import { COLA_OBRAS } from './eventos.js';
+import { AvisosObra } from './avisos.js';
+import { InicioController } from './inicio/inicio.controller.js';
+import { InicioObras } from './inicio/inicio.service.js';
 import { CambiosDeEstado } from './cambios.js';
 import { EquipoController } from './equipo/equipo.controller.js';
 import { EquipoService } from './equipo/equipo.service.js';
@@ -23,12 +26,19 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
 /** Spec 005: obras, ficha técnica, checklist del cliente y su ciclo de vida. */
 @Module({
   imports: [ArchivosModule, BullModule.registerQueue({ name: COLA_OBRAS })],
-  controllers: [FichaController, EquipoController, ChecklistController],
+  controllers: [
+    FichaController,
+    EquipoController,
+    ChecklistController,
+    InicioController,
+  ],
   providers: [
     AccesoObras,
     FichaService,
     EquipoService,
     ChecklistService,
+    AvisosObra,
+    InicioObras,
     RecordatoriosChecklist,
     TrabajosObras,
     { provide: CHECKLIST_COMPLETO, useClass: ChecklistCompleto },

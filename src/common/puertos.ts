@@ -47,7 +47,12 @@ export type TipoMensaje =
   | 'ALERTA_EJECUTADO'
   // Spec 005
   | 'OBRA_ASIGNADA'
-  | 'CHECKLIST_RECORDATORIO';
+  | 'CHECKLIST_RECORDATORIO'
+  | 'OBRA_INICIADA'
+  | 'OBRA_SUSPENDIDA'
+  | 'OBRA_REANUDADA'
+  | 'OBRA_CANCELADA'
+  | 'LIQUIDACION_CANCELACION';
 
 export type Mensaje = {
   tipo: TipoMensaje;

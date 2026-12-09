@@ -144,3 +144,23 @@ export const checklist = esquema(
   'Checklist',
   z.array(itemChecklist).describe('Por ambiente y en el orden de carga'),
 );
+
+export const condicionesInicio = esquema(
+  'CondicionesInicio',
+  z.strictObject({
+    puedeIniciar: z.boolean(),
+    condiciones: z.array(
+      z.strictObject({
+        codigo: z.enum([
+          'SENA_VALIDADA',
+          'CRONOGRAMA_ARMADO',
+          'TAREAS_ASIGNADAS',
+          'DISENO_APROBADO',
+        ]),
+        descripcion: z.string(),
+        cumplida: z.boolean(),
+        enlace: z.string().describe('Ruta de la web donde se resuelve'),
+      }),
+    ),
+  }),
+);
