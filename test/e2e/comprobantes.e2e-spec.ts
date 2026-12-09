@@ -8,6 +8,7 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { apiCobros, PLAN_COMPLETO } from './apoyo/cobros.js';
+import { TAMANO_MAXIMO_COMPROBANTE } from '../../src/modules/cobros/comprobantes/comprobantes.service.js';
 import { crearUsuario } from './apoyo/datos.js';
 import { crearContacto } from './apoyo/presupuestos.js';
 import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
@@ -189,6 +190,35 @@ describe('Comprobantes del cliente (RF-1)', () => {
       moneda: 'ARS',
       numero: 1,
     });
+  });
+
+  it('acepta hasta 10 MB y rechaza lo que pasa del tope (CA-1.2, T036)', async () => {
+    const { cliente, cuotas } = await api.aceptada();
+    const de = (bytes: number) => ({
+      contenido: Buffer.concat([PNG, Buffer.alloc(bytes - PNG.length)]),
+      nombre: 'grande.png',
+      tipo: 'image/png',
+    });
+    const justo = await subir(
+      cliente,
+      cuotas[0].id,
+      {},
+      de(TAMANO_MAXIMO_COMPROBANTE),
+    );
+    expect(justo.status, JSON.stringify(justo.body)).toBe(201);
+    esProblema(
+      await subir(cliente, cuotas[0].id, {}, de(TAMANO_MAXIMO_COMPROBANTE + 1)),
+      400,
+      'ARCHIVO_INVALIDO',
+    );
+    const mucho = await subir(
+      cliente,
+      cuotas[0].id,
+      {},
+      de(TAMANO_MAXIMO_COMPROBANTE + 1024 * 1024),
+    );
+    // Muy por encima, multer corta la subida antes de leerla entera.
+    esProblema(mucho, 413, 'SOLICITUD_INVALIDA');
   });
 
   it('un contacto con permiso Completo también sube, a su nombre (CA-1.4)', async () => {
