@@ -21,10 +21,12 @@ import { Requiere } from '../../permisos/requiere.js';
 import { AccesoCobros } from '../acceso.js';
 import * as respuestas from '../respuestas.js';
 import {
+  CAMPOS_NOMBRE_CLIENTE,
   vistaComprobante,
   vistaCuota,
   vistaPago,
   vistaRecibo,
+  vistaClienteEnLista,
 } from '../vistas.js';
 
 const esCliente = (u: UsuarioActual) =>
@@ -41,6 +43,23 @@ export class EstadoDeCuentaService {
     private readonly prisma: PrismaService,
     private readonly acceso: AccesoCobros,
   ) {}
+
+  /**
+   * CA-11.1: de qué clientes ve la cuenta quien entra al portal: el titular,
+   * el suyo; un contacto, cada cliente que lo sumó (puede ser más de uno).
+   * El estudio no tiene clientes propios: elige desde la lista de clientes.
+   */
+  async clientes(u: UsuarioActual) {
+    if (!esCliente(u)) return [];
+    const ids = await this.acceso.propias(u);
+    const fichas = await this.prisma.cliente.findMany({
+      where: { id: { in: ids } },
+      select: CAMPOS_NOMBRE_CLIENTE,
+    });
+    return fichas
+      .map(vistaClienteEnLista)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
 
   /** El cliente, su única ficha si no la nombra; el estudio, la que pida. */
   private async ficha(u: UsuarioActual, clienteId?: string) {
@@ -159,6 +178,17 @@ export class EstadoDeCuentaController {
     private readonly prisma: PrismaService,
     private readonly auditoria: AuditoriaService,
   ) {}
+
+  @Get('estado-de-cuenta/clientes')
+  @Requiere('comprobantes-recibos', 'LEER')
+  @Devuelve(respuestas.clientesDeCuenta)
+  @ApiOperation({
+    summary:
+      'Clientes cuya cuenta ve el usuario del portal; un contacto puede tener varios (CA-11.1)',
+  })
+  clientes(@Actual() u: UsuarioActual) {
+    return this.estado.clientes(u);
+  }
 
   @Get('estado-de-cuenta')
   @Requiere('comprobantes-recibos', 'LEER')

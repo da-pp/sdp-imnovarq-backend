@@ -8,7 +8,8 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { apiCobros } from './apoyo/cobros.js';
-import { type Sesion, sesionComo } from './apoyo/sesion.js';
+import { crearContacto } from './apoyo/presupuestos.js';
+import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 
 describe('Estado de cuenta y pagos en USD (RF-10, RF-11)', () => {
   let ctx: Contexto;
@@ -129,6 +130,52 @@ describe('Estado de cuenta y pagos en USD (RF-10, RF-11)', () => {
     });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body.pago.moneda).toBe('USD');
+  });
+
+  it('un contacto de varios clientes elige de cuál ver la cuenta (CA-11.1, T037)', async () => {
+    const uno = await api.aceptada();
+    const otro = await api.aceptada();
+    const ajeno = await api.aceptada();
+    const usuario = await crearContacto(ctx, uno.ficha.id, 'COMPLETO');
+    await ctx.prisma.contactoAdicional.create({
+      data: {
+        usuarioId: usuario.id,
+        clienteId: otro.ficha.id,
+        permiso: 'SOLO_LECTURA',
+      },
+    });
+    const s = await iniciarSesion(ctx, usuario.email);
+
+    const lista = await api.como(s).get('/estado-de-cuenta/clientes');
+    expect(lista.status, JSON.stringify(lista.body)).toBe(200);
+    expect(lista.body.map((c: { id: string }) => c.id).sort()).toEqual(
+      [uno.ficha.id, otro.ficha.id].sort(),
+    );
+    expect(
+      lista.body.find((c: { id: string }) => c.id === uno.ficha.id).nombre,
+    ).toBe(`${uno.ficha.nombre} ${uno.ficha.apellido}`);
+
+    const cuenta = await api
+      .como(s)
+      .get(`/estado-de-cuenta?clienteId=${otro.ficha.id}`);
+    expect(cuenta.status).toBe(200);
+    expect(cuenta.body.clienteId).toBe(otro.ficha.id);
+    esProblema(
+      await api.como(s).get(`/estado-de-cuenta?clienteId=${ajeno.ficha.id}`),
+      404,
+      'NO_ENCONTRADO',
+    );
+
+    // El titular tiene uno solo; el estudio no tiene «clientes propios».
+    const titular = await api
+      .como(uno.cliente)
+      .get('/estado-de-cuenta/clientes');
+    expect(titular.body.map((c: { id: string }) => c.id)).toEqual([
+      uno.ficha.id,
+    ]);
+    expect(
+      (await api.como(adm).get('/estado-de-cuenta/clientes')).body,
+    ).toEqual([]);
   });
 
   it('el estudio consulta el de un cliente; el cliente solo el suyo', async () => {

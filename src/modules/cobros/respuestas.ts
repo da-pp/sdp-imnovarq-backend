@@ -238,6 +238,11 @@ export const cuentasBancarias = esquema(
   z.array(cuentaBancariaEstudio),
 );
 
+export const clientesDeCuenta = esquema(
+  'ClientesDeCuenta',
+  z.array(z.strictObject({ id: z.uuid(), nombre: z.string() })),
+);
+
 export const estadoDeCuenta = esquema(
   'EstadoDeCuenta',
   z.strictObject({
