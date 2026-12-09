@@ -75,6 +75,7 @@ export type AccionAuditoria =
   | 'CUENTA_BANCARIA_EDITADA'
   // Spec 005 (N-017)
   | 'CUOTAS_ANULADAS'
+  | 'DEVOLUCION_REGISTRADA'
   // N-009
   | 'EVENTO_DESCARTADO';
 

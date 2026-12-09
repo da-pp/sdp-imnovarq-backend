@@ -167,6 +167,19 @@ export const condicionesInicio = esquema(
 
 const importe = z.string().regex(/^-?\d+\.\d{2}$/);
 
+export const devolucion = esquema(
+  'Devolucion',
+  z.strictObject({
+    id: z.uuid(),
+    numero: z.string().describe('DEV-AAAA-NNNN'),
+    monto: importe,
+    moneda: z.enum(['ARS', 'USD']),
+    medio: z.enum(['TRANSFERENCIA', 'EFECTIVO']),
+    fecha: z.iso.date(),
+    registradaEn: fecha(),
+  }),
+);
+
 export const liquidacion = esquema(
   'LiquidacionCancelacion',
   z.strictObject({
@@ -180,8 +193,14 @@ export const liquidacion = esquema(
       'Cobrado menos ejecutado, comprometido y gastos: positivo se devuelve, negativo se cobra',
     ),
     sentido: z.enum(['DEVOLVER', 'COBRAR', 'SALDADO']),
-    estado: z.enum(['PROPUESTA', 'CONFIRMADA']),
+    estado: z.enum(['PROPUESTA', 'CONFIRMADA', 'SALDADA']),
     confirmadoEn: fecha().nullable(),
+    cuotaId: z
+      .uuid()
+      .nullable()
+      .describe('Cuota «Saldo por cancelación» si el cliente debe (T036)'),
+    saldadaEn: fecha().nullable(),
+    devolucion: devolucion.nullable(),
   }),
 );
 

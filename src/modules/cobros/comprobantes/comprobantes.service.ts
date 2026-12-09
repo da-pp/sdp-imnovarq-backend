@@ -266,13 +266,18 @@ export class ComprobantesService {
         const vencida =
           fechaPrevista !== null &&
           fechaPrevista < hoyEnArgentina(this.reloj.ahora());
-        // Si la obra se canceló mientras se revisaba, la cuota se anula (N-017).
-        const cancelada = await tx.obra.count({
-          where: {
-            estado: 'CANCELADA',
-            OR: [{ presupuestoId }, ...(obraId ? [{ id: obraId }] : [])],
-          },
-        });
+        // Si la obra se canceló mientras se revisaba, la cuota se anula
+        // (N-017); no la de saldo por cancelación, que sigue cobrándose (T036).
+        const cancelada =
+          (await tx.obra.count({
+            where: {
+              estado: 'CANCELADA',
+              OR: [{ presupuestoId }, ...(obraId ? [{ id: obraId }] : [])],
+            },
+          })) > 0 &&
+          (await tx.liquidacionCancelacion.count({
+            where: { cuotaId: c.cuotaId },
+          })) === 0;
         await tx.cuota.update({
           where: { id: c.cuotaId },
           data: {

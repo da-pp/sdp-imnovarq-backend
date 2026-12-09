@@ -53,6 +53,7 @@ export type TipoMensaje =
   | 'OBRA_REANUDADA'
   | 'OBRA_CANCELADA'
   | 'LIQUIDACION_CANCELACION'
+  | 'DEVOLUCION_REGISTRADA'
   // N-009: a Sistema
   | 'EVENTO_DESCARTADO';
 

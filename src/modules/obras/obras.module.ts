@@ -14,8 +14,13 @@ import {
 } from './checklist/checklist.service.js';
 import { COLA_OBRAS } from './eventos.js';
 import { AvisosObra } from './avisos.js';
-import { CancelacionController } from './cancelacion/cancelacion.controller.js';
+import {
+  CancelacionController,
+  DevolucionesController,
+} from './cancelacion/cancelacion.controller.js';
 import { CancelacionObras } from './cancelacion/cancelacion.service.js';
+import { LiquidacionObras } from './cancelacion/liquidacion.service.js';
+import { PdfModule } from '../../workers/pdf/pdf.module.js';
 import { ConsultasController } from './consultas/consultas.controller.js';
 import { ConsultasObras } from './consultas/consultas.service.js';
 import { EstadoController } from './estado/estado.controller.js';
@@ -31,7 +36,11 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
 
 /** Spec 005: obras, ficha técnica, checklist del cliente y su ciclo de vida. */
 @Module({
-  imports: [ArchivosModule, BullModule.registerQueue({ name: COLA_OBRAS })],
+  imports: [
+    ArchivosModule,
+    PdfModule,
+    BullModule.registerQueue({ name: COLA_OBRAS }),
+  ],
   controllers: [
     FichaController,
     EquipoController,
@@ -39,6 +48,7 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
     InicioController,
     EstadoController,
     CancelacionController,
+    DevolucionesController,
     ConsultasController,
   ],
   providers: [
@@ -50,6 +60,7 @@ import { PUERTOS_OBRAS } from './puertos/puertos.js';
     InicioObras,
     EstadoObras,
     CancelacionObras,
+    LiquidacionObras,
     ConsultasObras,
     RecordatoriosChecklist,
     TrabajosObras,

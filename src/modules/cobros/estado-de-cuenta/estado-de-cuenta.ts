@@ -104,6 +104,12 @@ export class EstadoDeCuentaService {
         },
       },
     });
+    // T036: lo que el estudio le devolvió al cancelarse una obra.
+    const devoluciones = await this.prisma.devolucion.findMany({
+      where: { liquidacion: { obra: { clienteId } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: { liquidacion: { select: { obraId: true } } },
+    });
     const saldos = new Map<string, { total: bigint; pagado: bigint }>();
     for (const p of presupuestos)
       for (const c of p.cuotasCobro) {
@@ -116,6 +122,15 @@ export class EstadoDeCuentaService {
       }
     return {
       clienteId,
+      devoluciones: devoluciones.map((d) => ({
+        id: d.id,
+        obraId: d.liquidacion.obraId,
+        numero: d.numero,
+        monto: d.monto.toFixed(2),
+        moneda: d.moneda,
+        medio: d.medio,
+        fecha: d.fecha.toISOString().slice(0, 10),
+      })),
       presupuestos: presupuestos.map((p) => ({
         id: p.id,
         codigo: `${p.numero}-v${p.version}`,

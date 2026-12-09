@@ -1069,6 +1069,8 @@ enum EstadoItemChecklist {
 enum EstadoLiquidacion {
   PROPUESTA
   CONFIRMADA
+  /// Cuota de saldo pagada o devolución registrada (T036).
+  SALDADA
 
   @@map("estado_liquidacion")
 }
@@ -1208,10 +1210,35 @@ model LiquidacionCancelacion {
   estado        EstadoLiquidacion @default(PROPUESTA)
   confirmadoPor String?           @map("confirmado_por") @db.Uuid
   confirmadoEn  DateTime?         @map("confirmado_en") @db.Timestamptz(3)
+  /// Cuota «Saldo por cancelación» cuando el cliente debe (T036).
+  cuotaId       String?           @unique @map("cuota_id") @db.Uuid
+  saldadaEn     DateTime?         @map("saldada_en") @db.Timestamptz(3)
   createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  obra       Obra        @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  devolucion Devolucion?
 
   @@unique([obraId, moneda])
   @@map("liquidaciones_cancelacion")
+}
+
+/// Devolución del saldo de cancelación al cliente (T036, N-017): una por
+/// liquidación, por el total; su constancia se numera DEV-AAAA-NNNN.
+model Devolucion {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  liquidacionId String    @unique @map("liquidacion_id") @db.Uuid
+  monto         Decimal   @db.Decimal(14, 2)
+  moneda        Moneda
+  medio         MedioPago
+  fecha         DateTime  @db.Date
+  /// Comprobante de la transferencia (o recibo firmado) del estudio.
+  adjuntoId     String    @map("adjunto_id") @db.Uuid
+  numero        String    @unique
+  pdfKey        String?   @map("pdf_key")
+  registradaPor String    @map("registrada_por") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  liquidacion LiquidacionCancelacion @relation(fields: [liquidacionId], references: [id])
+
+  @@map("devoluciones")
 }

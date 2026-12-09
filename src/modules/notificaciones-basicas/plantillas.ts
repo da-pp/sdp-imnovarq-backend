@@ -399,6 +399,14 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}`,
         },
       );
+    case 'DEVOLUCION_REGISTRADA':
+      return email(
+        `Te devolvimos el saldo de «${txt(d.nombre)}»`,
+        [
+          `Registramos la devolución del saldo a tu favor por la cancelación de la obra «${txt(d.nombre)}»: ${monto(d.monto, d.moneda)}. Constancia ${txt(d.numero)} (comprobante interno, no válido como factura).`,
+        ],
+        { texto: 'Ver mis pagos', url: `${webUrl}/mi-obra/pagos` },
+      );
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

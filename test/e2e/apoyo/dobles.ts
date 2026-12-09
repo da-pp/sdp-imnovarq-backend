@@ -50,6 +50,7 @@ export type TipoMensaje =
   | 'OBRA_REANUDADA' // a todos: datos.obraId
   | 'OBRA_CANCELADA' // a todos: datos.obraId, motivo (al cliente)
   | 'LIQUIDACION_CANCELACION' // a Administración: datos.obraId
+  | 'DEVOLUCION_REGISTRADA' // al titular: datos.devolucionId, numero, monto, moneda, nombre
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

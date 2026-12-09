@@ -1,7 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 
 /** Tipos numerados con secuencias_numeracion (spec 004; plan §5). */
-export type TipoNumerado = 'REC';
+export type TipoNumerado = 'REC' | 'DEV';
 
 /**
  * Siguiente número correlativo del tipo y año, en la transacción que lo usa:

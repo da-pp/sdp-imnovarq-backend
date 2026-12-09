@@ -247,6 +247,19 @@ export const estadoDeCuenta = esquema(
   'EstadoDeCuenta',
   z.strictObject({
     clienteId: z.uuid(),
+    devoluciones: z
+      .array(
+        z.strictObject({
+          id: z.uuid(),
+          obraId: z.uuid(),
+          numero: z.string(),
+          monto,
+          moneda: z.enum(Moneda),
+          medio: z.enum(['TRANSFERENCIA', 'EFECTIVO']),
+          fecha: z.iso.date(),
+        }),
+      )
+      .describe('Saldos devueltos por obras canceladas (005, T036)'),
     presupuestos: z.array(
       z.strictObject({
         id: z.uuid(),

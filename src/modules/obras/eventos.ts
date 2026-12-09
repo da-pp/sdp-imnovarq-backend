@@ -8,6 +8,8 @@ export const EVENTOS_OBRAS = {
   suspendida: 'obra.suspendida',
   reanudada: 'obra.reanudada',
   cancelada: 'obra.cancelada',
+  /** T036: la constancia de devolución, en segundo plano. */
+  devolucionRegistrada: 'obras.devolucion-registrada',
 } as const;
 
 /** Cola de trabajos de obras: el barrido diario de recordatorios del checklist. */

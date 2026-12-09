@@ -2,14 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { NOTIFICADOR, type NotificadorPort } from '../../../common/puertos.js';
-import type {
-  LiquidacionCancelacion,
-  Moneda,
-  Prisma,
-} from '../../../generated/prisma/client.js';
+import type { Moneda, Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
-import { AccesoObras, esCliente } from '../acceso.js';
+import { AccesoObras } from '../acceso.js';
 import { AvisosObra } from '../avisos.js';
 import { CambiosDeEstado } from '../cambios.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../eventos.js';
@@ -22,28 +18,12 @@ import {
 import { vistaObra } from '../vistas.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { TRANSICIONES } from '../../cobros/cuotas/estados.js';
-import { saldoDeCancelacion, sentido } from './saldo.js';
+import { saldoDeCancelacion } from './saldo.js';
 
 type Tx = Prisma.TransactionClient;
 
 const monto = (d: { toFixed(n: number): string } | null | undefined) =>
   d ? d.toFixed(2) : '0.00';
-
-export const vistaLiquidacion = (l: LiquidacionCancelacion) => {
-  const saldo = monto(l.saldo);
-  return {
-    id: l.id,
-    moneda: l.moneda,
-    cobrado: monto(l.cobrado),
-    ejecutado: monto(l.ejecutado),
-    comprometido: monto(l.comprometido),
-    gastos: monto(l.gastos),
-    saldo,
-    sentido: sentido(saldo),
-    estado: l.estado,
-    confirmadoEn: l.confirmadoEn?.toISOString() ?? null,
-  };
-};
 
 /**
  * RF-7: la Arquitecta cancela con motivo (la web pide deslizar para
@@ -174,35 +154,5 @@ export class CancelacionObras {
     return vistaObra(
       await this.prisma.obra.findUniqueOrThrow({ where: { id: obraId } }),
     );
-  }
-
-  /** La ven la Arquitecta y Administración; no el cliente (CA-7.2). */
-  async liquidacion(u: UsuarioActual, obraId: string) {
-    await this.acceso.obra(u, obraId);
-    if (esCliente(u)) throw new ErrorNegocio('SIN_PERMISO');
-    const l = await this.prisma.liquidacionCancelacion.findMany({
-      where: { obraId },
-      orderBy: { moneda: 'asc' },
-    });
-    return l.map(vistaLiquidacion);
-  }
-
-  /** CA-7.2: Administración confirma el saldo propuesto; idempotente. */
-  async confirmar(u: UsuarioActual, obraId: string, moneda: Moneda) {
-    await this.acceso.obra(u, obraId);
-    if (u.perfil !== 'ADMINISTRACION') throw new ErrorNegocio('SIN_PERMISO');
-    await this.prisma.liquidacionCancelacion.updateMany({
-      where: { obraId, moneda, estado: 'PROPUESTA' },
-      data: {
-        estado: 'CONFIRMADA',
-        confirmadoPor: u.id,
-        confirmadoEn: new Date(),
-      },
-    });
-    const l = await this.prisma.liquidacionCancelacion.findUnique({
-      where: { obraId_moneda: { obraId, moneda } },
-    });
-    if (!l) throw new ErrorNegocio('NO_ENCONTRADO');
-    return vistaLiquidacion(l);
   }
 }
