@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { OnOutboxMessage, Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
@@ -13,6 +13,7 @@ import {
   ESTADOS_EDITABLES,
   MOTIVOS_CLIENTE,
 } from '../cambios/cambios.service.js';
+import { AlertasCronograma } from '../alertas/alertas.service.js';
 import { aDia, aFecha } from '../dias.js';
 import { EVENTOS_CRONOGRAMA, type FeriadosCambiados } from '../eventos.js';
 
@@ -28,13 +29,12 @@ const vista = (f: { fecha: Date; descripcion: string }): Feriado => ({
 /** RF-2 (CA-2.1): feriados que saltea el cronograma; los mantiene Sistema. */
 @Injectable()
 export class FeriadosService {
-  private readonly log = new Logger(FeriadosService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: Outbox<Tx>,
     private readonly auditoria: AuditoriaService,
     private readonly cambios: CambiosCronograma,
+    private readonly alertas: AlertasCronograma,
   ) {}
 
   /** Lo lee todo el personal; el cliente no. */
@@ -163,10 +163,7 @@ export class FeriadosService {
     });
     for (const o of obras) {
       const r = await this.cambios.recalcular(o.id, MOTIVOS_CLIENTE.EXTERNO);
-      if (r?.resultado.conflictos.length)
-        this.log.warn(
-          `La obra ${o.id} quedó con conflictos de contratista tras cambiar feriados`,
-        );
+      if (r) await this.alertas.avisarConflictos(o.id, r.resultado.conflictos);
     }
   }
 }

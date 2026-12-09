@@ -4,6 +4,10 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { COLA_CRONOGRAMA } from './eventos.js';
 import { ParametrosCronograma } from './parametros.js';
 import { CambiosCronograma } from './cambios/cambios.service.js';
+import {
+  AlertasCronograma,
+  TrabajosCronograma,
+} from './alertas/alertas.service.js';
 import { RecalculosExternos } from './cambios/recalculos.js';
 import { LectorCronograma } from './cambios/estado.js';
 import { CronogramaController } from './cronograma.controller.js';
@@ -42,6 +46,8 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
     RecalculosExternos,
     HitosService,
     VistasPorPerfil,
+    AlertasCronograma,
+    TrabajosCronograma,
     ...PUERTOS_CRONOGRAMA,
   ],
   exports: [CambiosCronograma],
