@@ -272,10 +272,17 @@ describe('Checklist de datos del cliente (RF-4)', () => {
       ],
     });
 
-    // El día de la fecha límite.
-    await recordatorios.recordar(new Date(ahora.getTime() + 3 * 86_400_000), {
-      obraIds: [obraId],
-    });
+    // Reejecutar el barrido el mismo día no repite el aviso (T033).
+    await recordatorios.recordar(ahora, { obraIds: [obraId] });
+    expect(
+      ctx.dobles.notificador.de(emailCliente, 'CHECKLIST_RECORDATORIO'),
+    ).toHaveLength(antes + 1);
+
+    // El día de la fecha límite (dos veces: un solo aviso).
+    for (let i = 0; i < 2; i++)
+      await recordatorios.recordar(new Date(ahora.getTime() + 3 * 86_400_000), {
+        obraIds: [obraId],
+      });
     const dia = ctx.dobles.notificador
       .de(emailCliente, 'CHECKLIST_RECORDATORIO')
       .slice(antes + 1);

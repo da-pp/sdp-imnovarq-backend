@@ -144,7 +144,14 @@ export class ChecklistService {
     await this.item(obraId, itemId);
     const i = await this.prisma.itemChecklist.update({
       where: { id: itemId },
-      data: { ...d, fechaLimite: aFecha(d.fechaLimite) },
+      data: {
+        ...d,
+        fechaLimite: aFecha(d.fechaLimite),
+        // Con otra fecha límite se vuelve a avisar.
+        ...(d.fechaLimite !== undefined
+          ? { recordatorioPrevioEn: null, recordatorioDiaEn: null }
+          : {}),
+      },
     });
     return vistaItem(i);
   }
@@ -240,6 +247,12 @@ export class ChecklistCompleto implements ChecklistCompletoPort {
 export type AmbitoObras = { obraIds?: string[] };
 type Cuando = 'PREVIO' | 'DIA';
 
+/** Columna que marca el aviso ya enviado de cada momento (T033). */
+const MARCA = {
+  PREVIO: 'recordatorioPrevioEn',
+  DIA: 'recordatorioDiaEn',
+} as const;
+
 /**
  * CA-4.3: barrido diario (8 de Argentina) que recuerda al cliente los ítems
  * pendientes que vencen en 3 días o hoy; un aviso por obra y momento.
@@ -281,6 +294,7 @@ export class RecordatoriosChecklist implements OnModuleInit {
         where: {
           estado: 'PENDIENTE',
           fechaLimite,
+          [MARCA[cuando]]: null,
           obra: {
             estado: { notIn: ['CANCELADA', 'CERRADA'] },
             ...(ambito.obraIds ? { id: { in: ambito.obraIds } } : {}),
@@ -306,10 +320,20 @@ export class RecordatoriosChecklist implements OnModuleInit {
       const porObra = new Map<string, typeof items>();
       for (const i of items)
         porObra.set(i.obraId, [...(porObra.get(i.obraId) ?? []), i]);
-      for (const lista of porObra.values()) {
-        const { obra } = lista[0];
+      for (const candidatos of porObra.values()) {
+        const { obra } = candidatos[0];
         const para = obra.cliente.usuario?.email ?? obra.cliente.email;
         if (!para) continue;
+        // Se reserva antes de enviar: dos barridos a la vez no avisan dos veces.
+        const lista = [];
+        for (const i of candidatos) {
+          const { count } = await this.prisma.itemChecklist.updateMany({
+            where: { id: i.id, [MARCA[cuando]]: null },
+            data: { [MARCA[cuando]]: ahora },
+          });
+          if (count === 1) lista.push(i);
+        }
+        if (!lista.length) continue;
         await this.notificador.enviar({
           tipo: 'CHECKLIST_RECORDATORIO',
           para,

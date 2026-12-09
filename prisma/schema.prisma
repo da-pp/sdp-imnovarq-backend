@@ -1151,19 +1151,22 @@ model HistorialFicha {
 
 /// Checklist de datos del cliente (RF-4): un ítem por artefacto y ambiente.
 model ItemChecklist {
-  id            String              @id @default(uuid(7)) @db.Uuid
-  obraId        String              @map("obra_id") @db.Uuid
-  ambiente      String
-  concepto      String
-  medidas       String?
-  modelo        String?
-  fotoArchivoId String?             @map("foto_archivo_id") @db.Uuid
-  fechaLimite   DateTime?           @map("fecha_limite") @db.Date
-  estado        EstadoItemChecklist @default(PENDIENTE)
-  completadoPor String?             @map("completado_por") @db.Uuid
-  completadoEn  DateTime?           @map("completado_en") @db.Timestamptz(3)
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  obraId               String              @map("obra_id") @db.Uuid
+  ambiente             String
+  concepto             String
+  medidas              String?
+  modelo               String?
+  fotoArchivoId        String?             @map("foto_archivo_id") @db.Uuid
+  fechaLimite          DateTime?           @map("fecha_limite") @db.Date
+  estado               EstadoItemChecklist @default(PENDIENTE)
+  completadoPor        String?             @map("completado_por") @db.Uuid
+  completadoEn         DateTime?           @map("completado_en") @db.Timestamptz(3)
+  /// Recordatorios ya enviados (CA-4.3): el barrido diario no los repite.
+  recordatorioPrevioEn DateTime?           @map("recordatorio_previo_en") @db.Timestamptz(3)
+  recordatorioDiaEn    DateTime?           @map("recordatorio_dia_en") @db.Timestamptz(3)
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
 
