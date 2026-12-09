@@ -102,14 +102,15 @@ describe('Envío y seguimiento (RF-12, RF-13)', () => {
     it('genera el PDF con la vista Cliente y lo archiva en la carpeta del cliente (CA-12.1, CA-12.4)', async () => {
       const p = await api.obraLista();
       await api.enviar(p.id);
-      const archivo = await esperarA(() =>
-        ctx.prisma.archivo.findFirst({
-          where: {
-            entidad: 'presupuesto',
-            entidadId: p.id,
-            mime: 'application/pdf',
-          },
-        }),
+      const archivo = await esperarA(
+        () =>
+          ctx.prisma.archivo.findFirst({
+            where: {
+              entidad: 'presupuesto',
+              entidadId: p.id,
+              mime: 'application/pdf',
+            },
+          }),
         // Chromium arranca en frío y compite con otros e2e de PDF (recibos, 004).
         { timeoutMs: 30_000 },
       );
