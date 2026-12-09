@@ -1,0 +1,31 @@
+// T037 (spec 003, RF-9, D-015): los controladores de presupuestos, del
+// catálogo y del link público nunca devuelven entidades de Prisma, ni
+// enteras ni anidadas, ni un Decimal sin convertir: solo serializadores.
+// La regla mira el tipo que devuelve cada handler con el compilador.
+import { resolve } from 'node:path';
+import { controladores, entidadesCrudas } from './serializadores.js';
+
+const raiz = resolve(import.meta.dirname, '../..');
+const FIXTURE = resolve(import.meta.dirname, 'fixtures/crudo.controller.ts');
+
+describe('Regla de serializadores (D-015)', () => {
+  it('detecta entidades crudas, anidadas y Decimal en el fixture', () => {
+    const hallazgos = entidadesCrudas(raiz, [FIXTURE]).map((h) => h.metodo);
+    expect(hallazgos.sort()).toEqual(['anidada', 'decimal', 'entidad']);
+  });
+
+  it('ningún controlador de presupuestos, catálogo o link público devuelve entidades', () => {
+    const archivos = controladores(raiz, [
+      'src/modules/presupuestos',
+      'src/modules/catalogo',
+      'src/modules/publico/presupuestos',
+    ]);
+    expect(archivos.length).toBeGreaterThanOrEqual(11);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(45);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
+}, 120_000);

@@ -1,4 +1,5 @@
 import type { INestApplication, Type } from '@nestjs/common';
+import { OutboxEvents } from '@nestjs/outbox';
 import { Test } from '@nestjs/testing';
 import { PrismaPg } from '@prisma/adapter-pg';
 import request from 'supertest';
@@ -13,6 +14,8 @@ export type Contexto = {
   http: () => ReturnType<typeof request>;
   prisma: PrismaClient;
   dobles: Dobles;
+  /** Mensajes del outbox ya entregados (la tabla los borra al entregarlos). */
+  publicados: { topic: string; payload: unknown }[];
   cerrar: () => Promise<void>;
 };
 
@@ -39,6 +42,11 @@ export async function crearAppDePrueba(
   const app = configurarApp(
     modulo.createNestApplication<INestApplication<App>>({ logger: false }),
   );
+  const publicados: Contexto['publicados'] = [];
+  app.get(OutboxEvents, { strict: false }).events$.subscribe((e) => {
+    if (e.type === 'published')
+      publicados.push({ topic: e.message.topic, payload: e.message.payload });
+  });
   await app.init();
 
   const prisma = new PrismaClient({
@@ -50,6 +58,7 @@ export async function crearAppDePrueba(
     http: () => request(app.getHttpServer()),
     prisma,
     dobles,
+    publicados,
     cerrar: async () => {
       await prisma.$disconnect();
       await app.close();

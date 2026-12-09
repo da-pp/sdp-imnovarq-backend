@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { hashContrasena } from '../modules/auth/contrasenas.js';
 import { filasDePermisos } from '../modules/permisos/matriz-base.js';
+import { CLAUSULAS_BASE, RUBROS_BASE } from './catalogo-base.js';
 
 export type DatosSis = {
   email: string;
@@ -13,6 +14,8 @@ export type ResumenSemilla = {
   permisosCreados: number;
   restriccionesRestablecidas: number;
   sis: 'creada' | 'existente' | 'omitida';
+  rubrosCreados: number;
+  clausulasCreadas: number;
 };
 
 /**
@@ -20,7 +23,9 @@ export type ResumenSemilla = {
  * Se puede correr cuantas veces se quiera:
  * - crea las filas que falten y no toca las que Sis editó;
  * - vuelve a imponer las restricciones duras (no editables);
- * - crea la cuenta de Sis solo si no existe, y nunca cambia su contraseña.
+ * - crea la cuenta de Sis solo si no existe, y nunca cambia su contraseña;
+ * - carga rubros y cláusulas base (spec 003) solo si su tabla está vacía, para
+ *   no pisar ni recrear lo que la Arquitecta editó o borró.
  */
 export async function sembrar(
   prisma: PrismaClient,
@@ -90,7 +95,26 @@ export async function sembrar(
       }
     }
 
+    let rubrosCreados = 0;
+    if ((await tx.rubro.count()) === 0) {
+      rubrosCreados = (
+        await tx.rubro.createMany({
+          data: RUBROS_BASE.map((r, i) => ({ ...r, orden: i + 1 })),
+        })
+      ).count;
+    }
+    let clausulasCreadas = 0;
+    if ((await tx.clausula.count()) === 0) {
+      clausulasCreadas = (
+        await tx.clausula.createMany({
+          data: CLAUSULAS_BASE.map((c, i) => ({ ...c, orden: i + 1 })),
+        })
+      ).count;
+    }
+
     return {
+      rubrosCreados,
+      clausulasCreadas,
       permisosCreados: faltantes.length,
       restriccionesRestablecidas,
       sis,

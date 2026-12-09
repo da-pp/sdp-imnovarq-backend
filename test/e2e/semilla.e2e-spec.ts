@@ -126,3 +126,74 @@ describe('Semilla (T008)', () => {
     ).rejects.toThrow(/10 caracteres/);
   });
 });
+
+// T003 (spec 003): rubros con etapa por defecto (CA-1.2) y las 9 cláusulas
+// iniciales del MVP §16.4 (CA-4.2). Se cargan solo con la tabla vacía, para
+// no pisar ni recrear lo que la Arquitecta editó o borró.
+describe('Semilla del catálogo (T003)', () => {
+  const vaciar = async () => {
+    // La base es compartida: los presupuestos de otros archivos usan rubros
+    // y cláusulas, y se van con ellos.
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE clausulas, rubros RESTART IDENTITY CASCADE',
+    );
+  };
+  beforeAll(vaciar);
+  afterAll(vaciar);
+
+  it('carga los rubros base, cada uno con su etapa por defecto', async () => {
+    const r = await sembrar(prisma, {});
+    expect(r.rubrosCreados).toBe(5);
+    const rubros = await prisma.rubro.findMany({ orderBy: { orden: 'asc' } });
+    expect(rubros.map((x) => x.nombre)).toEqual([
+      'Demolición',
+      'Albañilería',
+      'Electricidad',
+      'Plomería',
+      'Pintura',
+    ]);
+    expect(rubros.every((x) => x.etapaDefecto.length > 0)).toBe(true);
+    expect(rubros.find((x) => x.nombre === 'Electricidad')?.etapaDefecto).toBe(
+      'Instalaciones',
+    );
+  });
+
+  it('carga las 9 cláusulas iniciales en orden, con sus variables', async () => {
+    const clausulas = await prisma.clausula.findMany({
+      orderBy: { orden: 'asc' },
+    });
+    expect(clausulas).toHaveLength(9);
+    expect(clausulas.map((c) => c.orden)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const textos = clausulas.map((c) => c.texto);
+    expect(textos[0]).toContain('{N} días');
+    expect(textos[2]).toContain('{dias_entrega} días');
+    expect(textos[3]).toContain('{plan}');
+    expect(textos[5]).toContain('{meses_garantia} meses');
+    expect(textos[6]).toMatch(/cotizarse por separado/);
+  });
+
+  it('es idempotente y no pisa ni recrea lo que se editó o borró', async () => {
+    const primera = await prisma.clausula.findFirstOrThrow({
+      where: { orden: 1 },
+    });
+    await prisma.clausula.update({
+      where: { id: primera.id },
+      data: { texto: 'Validez: 15 días.' },
+    });
+    await prisma.clausula.deleteMany({ where: { orden: 9 } });
+    await prisma.rubro.updateMany({
+      where: { nombre: 'Pintura' },
+      data: { nombre: 'Pintura y empapelado' },
+    });
+
+    const r = await sembrar(prisma, {});
+    expect(r.rubrosCreados).toBe(0);
+    expect(r.clausulasCreadas).toBe(0);
+    expect(await prisma.clausula.count()).toBe(8);
+    expect(
+      (await prisma.clausula.findUniqueOrThrow({ where: { id: primera.id } }))
+        .texto,
+    ).toBe('Validez: 15 días.');
+    expect(await prisma.rubro.count({ where: { nombre: 'Pintura' } })).toBe(0);
+  });
+});

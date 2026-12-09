@@ -22,6 +22,18 @@ export const PUBLICO = 'publico';
 export const Publico = () =>
   applyDecorators(SetMetadata(PUBLICO, true), ApiExtension('x-publico', true));
 
+export const SESION_OPCIONAL = 'sesion-opcional';
+/**
+ * Ruta pública que usa la sesión si viene (el link del presupuesto, D-024):
+ * con una sesión válida `@Actual()` es el usuario; sin sesión, undefined.
+ */
+export const SesionOpcional = () =>
+  applyDecorators(
+    SetMetadata(PUBLICO, true),
+    SetMetadata(SESION_OPCIONAL, true),
+    ApiExtension('x-publico', true),
+  );
+
 export const Actual = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): UsuarioActual =>
     ctx.switchToHttp().getRequest().user,

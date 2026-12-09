@@ -6,8 +6,6 @@ import {
   FOTOS_EXTERNAS,
   LEGAJOS,
   OBRAS_DE_CLIENTE,
-  PRESUPUESTOS_DE_CLIENTE,
-  PRESUPUESTO_ACEPTADO,
   RELOJ,
   TAREAS_ABIERTAS,
   VERIFICADOR_GOOGLE,
@@ -15,7 +13,6 @@ import {
 import { tipar } from '../config/configuracion.module.js';
 import {
   LegajosNulos,
-  PresupuestosNulos,
   RelojSistema,
   SinHitosDeCliente,
   SinTareasAbiertas,
@@ -30,9 +27,7 @@ import { REDIS } from './redis.js';
 const puertos = [
   { provide: RELOJ, useClass: RelojSistema },
   { provide: VERIFICADOR_GOOGLE, useClass: VerificadorGoogle },
-  { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestosNulos },
   { provide: LEGAJOS, useClass: LegajosNulos },
-  { provide: PRESUPUESTOS_DE_CLIENTE, useClass: SinHitosDeCliente },
   { provide: OBRAS_DE_CLIENTE, useClass: SinHitosDeCliente },
   { provide: TAREAS_ABIERTAS, useClass: SinTareasAbiertas },
   {
@@ -45,7 +40,8 @@ const puertos = [
 
 /**
  * Prisma, Redis y las implementaciones por defecto de los puertos. ClientesPort
- * lo provee el módulo de clientes (spec 002).
+ * lo provee el módulo de clientes (spec 002); PresupuestosDeClientePort y
+ * PresupuestoAceptadoPort, el de presupuestos (spec 003).
  */
 @Global()
 @Module({

@@ -87,8 +87,16 @@ const esquema = z
     // Límite de requests por IP y por minuto (T037): toda la API y las rutas de acceso.
     THROTTLE_LIMITE_GENERAL: z.coerce.number().int().positive().default(300),
     THROTTLE_LIMITE_AUTH: z.coerce.number().int().positive().default(20),
+    THROTTLE_LIMITE_LINK: z.coerce.number().int().positive().default(60),
     // Proxies de confianza para leer la IP real (X-Forwarded-For): false, true, un número de saltos o IPs/subredes.
     TRUST_PROXY: texto.optional(),
+
+    // PDF de presupuestos (spec 003, D-025): cuántos genera Chromium a la vez y,
+    // si no se usa el que instala Playwright, la ruta del ejecutable.
+    PDF_CONCURRENCIA: z.coerce.number().int().positive().default(2),
+    CHROMIUM_RUTA: texto
+      .refine(isAbsolute, 'debe ser una ruta absoluta')
+      .optional(),
 
     // Archivos (firma, fotos) en disco hasta el módulo común de la spec 002. Ruta absoluta.
     // Spec 002 (D-011): con carpeta, los archivos van a Google Drive con una

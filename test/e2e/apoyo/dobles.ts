@@ -24,7 +24,15 @@ export type TipoMensaje =
   | 'ARQUITECTA_TRANSFERIDA' // datos.rol: ENTRANTE | SALIENTE, datos.nueva
   | 'CITA_CONFIRMACION' // spec 002: datos.citaId, datos.inicio, datos.lugar
   | 'CITA_RECORDATORIO' // spec 002: datos.citaId, datos.inicio, datos.lugar
-  | 'GOOGLE_CALENDAR_RECONECTAR'; // spec 002 (CA-4.8)
+  | 'GOOGLE_CALENDAR_RECONECTAR' // spec 002 (CA-4.8)
+  // Spec 003 (plan §6)
+  | 'PRESUPUESTO_ENVIADO' // al cliente: datos.link, datos.codigo, datos.venceEn
+  | 'PRESUPUESTO_RECORDATORIO' // al cliente, 2 días antes de vencer: datos.link
+  | 'PRESUPUESTO_NO_ABIERTO' // a la Arquitecta, 2 días antes: datos.presupuestoId
+  | 'PRESUPUESTO_ACEPTADO' // a la Arquitecta: datos.presupuestoId, datos.codigo
+  | 'PRESUPUESTO_CAMBIOS_SOLICITADOS' // a la Arquitecta: datos.comentario
+  | 'PRESUPUESTO_PEDIDO_ACTUALIZACION' // a la Arquitecta, desde un link vencido
+  | 'PRESUPUESTO_VENCIDO'; // a la Arquitecta: datos.presupuestoId
 
 export type Mensaje = {
   tipo: TipoMensaje;

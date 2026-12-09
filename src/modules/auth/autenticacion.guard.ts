@@ -6,7 +6,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
-import { PUBLICO } from './sesion-actual.js';
+import { PUBLICO, SESION_OPCIONAL } from './sesion-actual.js';
 
 /** Guard global: toda ruta exige sesión salvo las marcadas con @Publico(). */
 @Injectable()
@@ -15,12 +15,17 @@ export class AutenticacionGuard extends AuthGuard('jwt') {
     super();
   }
 
-  override canActivate(ctx: ExecutionContext) {
-    const publico = this.reflector.getAllAndOverride<boolean>(PUBLICO, [
-      ctx.getHandler(),
-      ctx.getClass(),
-    ]);
-    return publico ? true : super.canActivate(ctx);
+  override async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const marca = (clave: string) =>
+      this.reflector.getAllAndOverride<boolean>(clave, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ]);
+    if (!marca(PUBLICO)) return (await super.canActivate(ctx)) as boolean;
+    if (marca(SESION_OPCIONAL))
+      // Con sesión válida queda el usuario en la petición; si no, sigue anónima.
+      await (super.canActivate(ctx) as Promise<boolean>).catch(() => false);
+    return true;
   }
 
   override handleRequest<T>(err: unknown, user: T): T {

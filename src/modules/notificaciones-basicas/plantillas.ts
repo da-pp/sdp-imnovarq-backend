@@ -165,5 +165,51 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           url: `${webUrl}/soporte/${encodeURIComponent(txt(d.solicitudId))}`,
         },
       );
+    // Spec 003: al cliente, con el link del presupuesto.
+    case 'PRESUPUESTO_ENVIADO':
+      return email(
+        `Tu presupuesto ${txt(d.codigo)}`,
+        [
+          `Hola ${txt(d.nombre)}, te enviamos el presupuesto ${txt(d.codigo)}.`,
+          `Es válido hasta el ${fechaHora(d.venceEn)}. Desde el link lo podés ver, descargar, aceptar o pedir cambios.`,
+        ],
+        { texto: 'Ver el presupuesto', url: txt(d.link) },
+      );
+    case 'PRESUPUESTO_RECORDATORIO':
+      return email(
+        `Tu presupuesto ${txt(d.codigo)} vence pronto`,
+        [
+          `Hola ${txt(d.nombre)}, el presupuesto ${txt(d.codigo)} vence el ${fechaHora(d.venceEn)}.`,
+        ],
+        { texto: 'Ver el presupuesto', url: txt(d.link) },
+      );
+    // Spec 003: a la Arquitecta.
+    case 'PRESUPUESTO_NO_ABIERTO':
+    case 'PRESUPUESTO_ACEPTADO':
+    case 'PRESUPUESTO_CAMBIOS_SOLICITADOS':
+    case 'PRESUPUESTO_PEDIDO_ACTUALIZACION':
+    case 'PRESUPUESTO_VENCIDO': {
+      const que = {
+        PRESUPUESTO_NO_ABIERTO:
+          'todavía no fue abierto por el cliente y vence en 2 días',
+        PRESUPUESTO_ACEPTADO: 'fue aceptado',
+        PRESUPUESTO_CAMBIOS_SOLICITADOS:
+          'tiene un pedido de cambios del cliente',
+        PRESUPUESTO_PEDIDO_ACTUALIZACION:
+          'venció y el cliente pide una versión actualizada',
+        PRESUPUESTO_VENCIDO: 'venció sin respuesta',
+      }[m.tipo];
+      return email(
+        `Presupuesto ${txt(d.codigo)}: ${que}`,
+        [
+          `El presupuesto ${txt(d.codigo)} ${que}.`,
+          ...(txt(d.comentario) ? [`Comentario: ${txt(d.comentario)}`] : []),
+        ],
+        {
+          texto: 'Abrir el presupuesto',
+          url: `${webUrl}/presupuestos/${encodeURIComponent(txt(d.presupuestoId))}`,
+        },
+      );
+    }
   }
 }

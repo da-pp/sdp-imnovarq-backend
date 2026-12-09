@@ -106,6 +106,7 @@ async function main(): Promise<number> {
         // Todo llega desde la misma IP: el límite por IP no es lo que se mide.
         THROTTLE_LIMITE_GENERAL: '100000000',
         THROTTLE_LIMITE_AUTH: '100000000',
+        THROTTLE_LIMITE_LINK: '100000000',
       },
     });
     const base = `http://127.0.0.1:${PUERTO}/api/v1`;
