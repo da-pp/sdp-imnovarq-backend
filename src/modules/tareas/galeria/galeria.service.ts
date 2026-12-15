@@ -98,7 +98,7 @@ export class GaleriaObra {
   async fotoContratista(
     u: UsuarioActual,
     obraId: string,
-    usuarioId: string,
+    _usuarioId: string,
   ): Promise<never> {
     await this.obra(u, obraId);
     throw new ErrorNegocio(
