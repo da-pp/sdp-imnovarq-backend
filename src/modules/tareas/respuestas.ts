@@ -306,6 +306,12 @@ export const galeria = esquema(
   'Fotos publicadas de la obra (RF-10); sin tarea, monto ni ubicación',
 );
 
+export const etapasDeGaleria = esquema(
+  'EtapasDeGaleria',
+  z.array(z.strictObject({ id: z.uuid(), nombre: z.string() })),
+  'Etapas de la obra con fotos publicadas, en su orden (CA-10.1)',
+);
+
 export const aPagar = esquema(
   'TareasAPagar',
   z.array(

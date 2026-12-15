@@ -115,6 +115,10 @@ describe('Visibilidad de tareas y evidencias (RF-10)', () => {
       [`/obras/${o.obra.id}/galeria`, adm, 403],
       [`/obras/${o.obra.id}/galeria`, contratista, 403],
       [`/obras/${o.obra.id}/galeria`, sis, 403],
+      [`/obras/${o.obra.id}/galeria/etapas`, cliente, 200],
+      [`/obras/${o.obra.id}/galeria/etapas`, dis, 200],
+      [`/obras/${o.obra.id}/galeria/etapas`, adm, 403],
+      [`/obras/${o.obra.id}/galeria/etapas`, contratista, 403],
       // Mis tareas: solo contratistas.
       ['/mis-tareas', contratista, 200],
       ['/mis-tareas', cliente, 403],
@@ -269,6 +273,20 @@ describe('Visibilidad de tareas y evidencias (RF-10)', () => {
       expect(await ids('?limite=1')).toEqual([nueva]);
       expect(await ids(`?limite=1&antesDe=${nueva}`)).toEqual([vieja]);
       expect(await ids(`?limite=1&antesDe=${vieja}`)).toEqual([]);
+
+      // Etapas con fotos publicadas, para el filtro de la web; el filtro se
+      // aplica en el backend y pagina igual (CA-10.1, T047).
+      const { etapa } = await ctx.prisma.tarea.findFirstOrThrow({
+        where: { fotos: { some: { id: vieja } } },
+        select: { etapa: { select: { id: true, nombre: true } } },
+      });
+      const etapas = await api.get(`${ruta}/etapas`, o.cliente);
+      expect(etapas.status, JSON.stringify(etapas.body)).toBe(200);
+      expect(etapas.body).toEqual([etapa]);
+      expect(
+        await ids(`?etapaId=${etapa.id}&limite=1&antesDe=${nueva}`),
+      ).toEqual([vieja]);
+      expect(await ids(`?etapaId=${crypto.randomUUID()}`)).toEqual([]);
 
       // Misma fecha: desempata el id, de forma estable entre páginas.
       const misma = new Date('2026-03-03T10:00:00Z');

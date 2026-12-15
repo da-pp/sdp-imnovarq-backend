@@ -58,6 +58,18 @@ export class GaleriaController {
     return this.galeria.listar(u, obraId, { etapaId, limite: n, antesDe });
   }
 
+  @Get('etapas')
+  @Requiere('evidencias', 'LEER')
+  @Devuelve(r.etapasDeGaleria)
+  @Errores('NO_ENCONTRADO', 'SIN_PERMISO')
+  @ApiOperation({
+    summary:
+      'Etapas de la obra con fotos publicadas, para filtrar la galería (CA-10.1)',
+  })
+  etapas(@Param('id', id) obraId: string, @Actual() u: UsuarioActual) {
+    return this.galeria.etapas(u, obraId);
+  }
+
   @Get('contratistas/:usuarioId/foto')
   @Requiere('evidencias', 'LEER')
   @ApiOkResponse(imagen)
