@@ -53,13 +53,13 @@ describe('Avance ponderado por precio al cliente (CA-11.1)', () => {
     ).toBe('75.00');
   });
 
-  it('las canceladas no cuentan; sin peso → null', () => {
+  it('las canceladas siguen en el denominador; sin peso → null', () => {
     expect(
       avancePct([
         { estado: 'APROBADA', items: [item('1', '100')] },
         { estado: 'CANCELADA', items: [item('9', '100')] },
       ]),
-    ).toBe('100.00');
+    ).toBe('10.00');
     expect(avancePct([])).toBeNull();
     expect(avancePct([{ estado: 'APROBADA', items: [] }])).toBeNull();
   });

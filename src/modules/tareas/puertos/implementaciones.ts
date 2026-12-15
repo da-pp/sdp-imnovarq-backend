@@ -99,7 +99,8 @@ export class AvanceCertificadoReal implements AvanceCertificadoPort {
 
 /**
  * 005 CA-7.2 y CA-8.2: ejecutado según CA-11.4, en la base del total de
- * cuotas de esa moneda (la misma que el pagado). Comprometido y gastos
+ * cuotas de esa moneda (la misma que el pagado), sin la cuota «Saldo por
+ * cancelación» de la liquidación, que no es parte del total aceptado. Comprometido y gastos
  * siguen en cero hasta la 009 y la 014.
  */
 @Injectable()
@@ -111,9 +112,19 @@ export class ComprometidoReal implements ComprometidoPort {
       where: { id: obraId },
       select: { presupuestoId: true },
     });
+    const saldos = (
+      await this.prisma.liquidacionCancelacion.findMany({
+        where: { obraId, cuotaId: { not: null } },
+        select: { cuotaId: true },
+      })
+    ).map((l) => l.cuotaId as string);
     const cuotas = obra
       ? await this.prisma.cuota.findMany({
-          where: { presupuestoId: obra.presupuestoId, moneda },
+          where: {
+            presupuestoId: obra.presupuestoId,
+            moneda,
+            id: { notIn: saldos },
+          },
           select: { monto: true },
         })
       : [];

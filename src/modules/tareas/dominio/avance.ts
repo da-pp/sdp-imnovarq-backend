@@ -47,8 +47,9 @@ export function pesoDe(t: TareaParaAvance): Dec {
 function fraccion(tareas: readonly TareaParaAvance[]) {
   let total: Dec = CERO;
   let hecho: Dec = CERO;
+  // Las canceladas (solo al cancelar la obra) siguen en el denominador: el
+  // avance es sobre todas las tareas (CA-11.1) y no salta a 100 % al cancelar.
   for (const t of tareas) {
-    if (t.estado === 'CANCELADA') continue;
     const p = pesoDe(t);
     total = sumar(total, p);
     if (TERMINADAS.includes(t.estado)) hecho = sumar(hecho, p);

@@ -161,6 +161,93 @@ describe('Avance e integración (RF-11)', () => {
     expect(r.lista).toBe('75.00');
   });
 
+  it('obra cancelada: el avance y el ejecutado no cambian al cancelar ni al confirmar la liquidación (CA-11.1, CA-11.4)', async () => {
+    const o = await api.obraConTres();
+    const partida = (numero: number, titulo: string, precio: string) =>
+      ctx.prisma.partida.create({
+        data: {
+          presupuestoId: o.presupuesto.id,
+          numero,
+          titulo,
+          vinietas: [],
+          incluye: [],
+          noIncluye: [],
+          costo: '1',
+          precio,
+          estado: 'ACEPTADA',
+        },
+      });
+    const p1 = await partida(93, 'Estructura', '900');
+    const p2 = await partida(94, 'Pintura', '100');
+    const ids = [o.ids.a, o.ids.b, o.ids.c];
+    await ctx.prisma.tareaItem.deleteMany({ where: { tareaId: { in: ids } } });
+    await ctx.prisma.tarea.update({
+      where: { id: o.ids.a },
+      data: { partidaId: p1.id, estado: 'APROBADA' },
+    });
+    await ctx.prisma.tarea.update({
+      where: { id: o.ids.b },
+      data: { partidaId: p2.id },
+    });
+    await ctx.prisma.obra.update({
+      where: { id: o.obra.id },
+      data: { estado: 'EN_CURSO' },
+    });
+    // El cliente pagó solo 100 de la seña: al cancelar, debe el saldo.
+    await ctx.prisma.pago.updateMany({
+      where: { cuota: { presupuestoId: o.presupuesto.id } },
+      data: { monto: '100' },
+    });
+    const moneda = (await api.get(`/presupuestos/${o.presupuesto.id}`)).body
+      .moneda as 'ARS' | 'USD';
+    const comprometido = ctx.app.get<ComprometidoPort>(COMPROMETIDO);
+    const antes = await avances(o.obra.id, o.presupuesto.id);
+    expect(antes.carpeta).toBe('90.00');
+    const ejecutadoAntes = (await comprometido.montos(o.obra.id, moneda))
+      .ejecutado;
+
+    const obra = await ctx.prisma.obra.findUniqueOrThrow({
+      where: { id: o.obra.id },
+    });
+    const r = await api.post(`/obras/${o.obra.id}/cancelar`, {
+      version: obra.version,
+      motivo: 'Se cae la obra',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    await esperarA(async () =>
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: o.ids.b } }))
+        .estado === 'CANCELADA'
+        ? true
+        : null,
+    );
+    // Las canceladas siguen en el denominador: no pasa a 100 %.
+    expect(await avances(o.obra.id, o.presupuesto.id)).toEqual(antes);
+
+    // La liquidación usa el mismo ejecutado; el cliente debe el saldo.
+    const l = await api.get(`/obras/${o.obra.id}/liquidacion-cancelacion`, adm);
+    expect(l.status, JSON.stringify(l.body)).toBe(200);
+    expect(l.body[0]).toMatchObject({
+      ejecutado: ejecutadoAntes,
+      sentido: 'COBRAR',
+    });
+    const c = await api.post(
+      `/obras/${o.obra.id}/liquidacion-cancelacion/confirmar`,
+      { moneda },
+      adm,
+    );
+    expect(c.status, JSON.stringify(c.body)).toBe(200);
+    // Con la cuota «Saldo por cancelación» creada, la base no crece.
+    expect(
+      await ctx.prisma.liquidacionCancelacion.findFirst({
+        where: { obraId: o.obra.id, cuotaId: { not: null } },
+      }),
+    ).not.toBeNull();
+    expect((await comprometido.montos(o.obra.id, moneda)).ejecutado).toBe(
+      ejecutadoAntes,
+    );
+    expect(await avances(o.obra.id, o.presupuesto.id)).toEqual(antes);
+  });
+
   it('la obra solo puede iniciar con todas las tareas aceptadas (005 CA-5.1)', async () => {
     const puerto = ctx.app.get<TareasAsignadasPort>(TAREAS_ASIGNADAS);
     const o = await api.obraAsignada();
