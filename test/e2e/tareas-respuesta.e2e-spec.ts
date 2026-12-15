@@ -82,7 +82,7 @@ describe('Respuesta del contratista (RF-3)', () => {
     );
   });
 
-  it('aceptar sin pedidos ni "no necesito" → 422; versión vieja → TAREA_MODIFICADA (CA-3.2)', async () => {
+  it('aceptar sin pedidos ni "no necesito" → 400 VALIDACION; versión vieja → TAREA_MODIFICADA (CA-3.2)', async () => {
     const { tareaId, contratista } = await api.obraAsignada();
     const v = await api.version(tareaId);
     esProblema(
