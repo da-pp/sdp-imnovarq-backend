@@ -15,6 +15,8 @@ import { GaleriaObra } from './galeria.service.js';
 
 const id = new IdPipe();
 const filtroEtapa = z.uuid().optional();
+const limite = z.coerce.number().int().min(1).max(200).default(60);
+const cursor = z.uuid().optional();
 
 const imagen = {
   description: 'La foto publicada, sin EXIF (o su miniatura WebP)',
@@ -30,18 +32,30 @@ export class GaleriaController {
   @Requiere('evidencias', 'LEER')
   @Devuelve(r.galeria)
   @ApiQuery({ name: 'etapaId', required: false })
-  @Errores('NO_ENCONTRADO', 'SIN_PERMISO')
+  @ApiQuery({
+    name: 'limite',
+    required: false,
+    description: 'Fotos por página (1 a 200, 60 por defecto)',
+  })
+  @ApiQuery({
+    name: 'antesDe',
+    required: false,
+    description: 'Id de la última foto recibida: devuelve las siguientes',
+  })
+  @Errores('NO_ENCONTRADO', 'SIN_PERMISO', 'VALIDACION')
   @ApiOperation({
     summary:
-      'Galería de la obra: fotos publicadas, más recientes primero, filtrables por etapa; sin tarea, monto ni ubicación (RF-10)',
+      'Galería de la obra: fotos publicadas, más recientes primero, filtrables por etapa y paginadas; sin tarea, monto ni ubicación (RF-10)',
   })
   listar(
     @Param('id', id) obraId: string,
     @Query('etapaId', { schema: filtroEtapa })
     etapaId: z.infer<typeof filtroEtapa>,
+    @Query('limite', { schema: limite }) n: z.infer<typeof limite>,
+    @Query('antesDe', { schema: cursor }) antesDe: z.infer<typeof cursor>,
     @Actual() u: UsuarioActual,
   ) {
-    return this.galeria.listar(u, obraId, etapaId);
+    return this.galeria.listar(u, obraId, { etapaId, limite: n, antesDe });
   }
 
   @Get('contratistas/:usuarioId/foto')

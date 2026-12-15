@@ -244,4 +244,48 @@ describe('Visibilidad de tareas y evidencias (RF-10)', () => {
       (await api.get(`/obras/${crypto.randomUUID()}/tareas`, arq)).status,
     ).toBe(404);
   });
+
+  it('galería: más recientes primero por fecha de toma, desempate por id, y paginada con limite y antesDe (CA-10.1)', async () => {
+    const [vieja, nueva] = o.fotoIds;
+    const antes = await ctx.prisma.fotoTarea.findMany({
+      where: { id: { in: o.fotoIds } },
+    });
+    const ruta = `/obras/${o.obra.id}/galeria`;
+    const ids = async (q = '') => {
+      const r = await api.get(`${ruta}${q}`, o.cliente);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.map((x: { id: string }) => x.id);
+    };
+    try {
+      await ctx.prisma.fotoTarea.update({
+        where: { id: vieja },
+        data: { publicada: true, tomadaEn: new Date('2026-03-01T10:00:00Z') },
+      });
+      await ctx.prisma.fotoTarea.update({
+        where: { id: nueva },
+        data: { publicada: true, tomadaEn: new Date('2026-03-02T10:00:00Z') },
+      });
+      expect(await ids()).toEqual([nueva, vieja]);
+      expect(await ids('?limite=1')).toEqual([nueva]);
+      expect(await ids(`?limite=1&antesDe=${nueva}`)).toEqual([vieja]);
+      expect(await ids(`?limite=1&antesDe=${vieja}`)).toEqual([]);
+
+      // Misma fecha: desempata el id, de forma estable entre páginas.
+      const misma = new Date('2026-03-03T10:00:00Z');
+      await ctx.prisma.fotoTarea.updateMany({
+        where: { id: { in: o.fotoIds } },
+        data: { tomadaEn: misma },
+      });
+      const orden = [...o.fotoIds].sort();
+      expect(await ids()).toEqual(orden);
+      expect(await ids(`?limite=1&antesDe=${orden[0]}`)).toEqual([orden[1]]);
+      expect((await api.get(`${ruta}?limite=0`, o.cliente)).status).toBe(400);
+    } finally {
+      for (const f of antes)
+        await ctx.prisma.fotoTarea.update({
+          where: { id: f.id },
+          data: { publicada: f.publicada, tomadaEn: f.tomadaEn },
+        });
+    }
+  });
 });

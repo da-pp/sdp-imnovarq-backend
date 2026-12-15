@@ -26173,6 +26173,29 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "limite",
+            "required": false,
+            "in": "query",
+            "description": "Fotos por página (1 a 200, 60 por defecto)",
+            "schema": {
+              "default": 60,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "antesDe",
+            "required": false,
+            "in": "query",
+            "description": "Id de la última foto recibida: devuelve las siguientes",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         ],
         "responses": {
@@ -26247,7 +26270,7 @@
             }
           }
         },
-        "summary": "Galería de la obra: fotos publicadas, más recientes primero, filtrables por etapa; sin tarea, monto ni ubicación (RF-10)",
+        "summary": "Galería de la obra: fotos publicadas, más recientes primero, filtrables por etapa y paginadas; sin tarea, monto ni ubicación (RF-10)",
         "tags": [
           "tareas"
         ],

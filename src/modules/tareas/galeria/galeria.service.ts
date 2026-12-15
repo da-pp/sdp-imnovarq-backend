@@ -5,6 +5,11 @@ import { ArchivosService } from '../../archivos/archivos.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoObras } from '../../obras/acceso.js';
 
+const porFecha = (
+  a: { id: string; fecha: string },
+  b: { id: string; fecha: string },
+) => b.fecha.localeCompare(a.fecha) || a.id.localeCompare(b.id);
+
 /** Quienes ven la galería (RF-10): el cliente, su contacto, el Diseñador y la Arquitecta. */
 const PERFILES = ['ARQUITECTA', 'CLIENTE', 'CONTACTO', 'DISENADOR'];
 
@@ -26,13 +31,38 @@ export class GaleriaObra {
     return this.obras.obra(u, obraId);
   }
 
-  async listar(u: UsuarioActual, obraId: string, etapaId?: string) {
+  async listar(
+    u: UsuarioActual,
+    obraId: string,
+    pagina: { etapaId?: string; limite: number; antesDe?: string },
+  ) {
     await this.obra(u, obraId);
+    // Primero el orden (fecha de toma o de recepción, más recientes primero;
+    // desempata el id), después el detalle solo de la página pedida (plan §9).
+    const todas = (
+      await this.prisma.fotoTarea.findMany({
+        where: {
+          publicada: true,
+          tarea: { obraId, ...(pagina.etapaId && { etapaId: pagina.etapaId }) },
+        },
+        select: { id: true, tomadaEn: true, recibidaEn: true },
+      })
+    )
+      .map((f) => ({
+        id: f.id,
+        fecha: (f.tomadaEn ?? f.recibidaEn).toISOString(),
+      }))
+      .sort(porFecha);
+    const desde = pagina.antesDe
+      ? todas.findIndex((f) => f.id === pagina.antesDe) + 1
+      : 0;
+    // Un cursor que ya no está (foto despublicada) vuelve a empezar: no hay huecos ni errores.
+    const ids = todas
+      .slice(pagina.antesDe && desde === 0 ? 0 : desde)
+      .slice(0, pagina.limite)
+      .map((f) => f.id);
     const fotos = await this.prisma.fotoTarea.findMany({
-      where: {
-        publicada: true,
-        tarea: { obraId, ...(etapaId && { etapaId }) },
-      },
+      where: { id: { in: ids } },
       include: {
         archivo: { select: { miniaturaKey: true } },
         tarea: { select: { etapa: { select: { id: true, nombre: true } } } },
@@ -74,9 +104,7 @@ export class GaleriaObra {
             : null,
         miniatura: Boolean(f.archivo.miniaturaKey),
       }))
-      .sort(
-        (a, b) => b.fecha.localeCompare(a.fecha) || a.id.localeCompare(b.id),
-      );
+      .sort(porFecha);
   }
 
   async foto(
