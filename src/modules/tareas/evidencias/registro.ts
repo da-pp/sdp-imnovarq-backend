@@ -35,7 +35,7 @@ export class RegistroFotosTarea implements OnModuleInit {
   onModuleInit(): void {
     this.registro.registrar({
       entidad: ENTIDAD_FOTO,
-      requiere: { recurso: 'tareas', accion: 'EDITAR' },
+      requiere: { recurso: 'evidencias', accion: 'EDITAR' },
       tamanoMaximo: this.parametros.fotoMaxBytes,
       tipos: TIPOS_FOTO,
       autorizar: (u, tareaId, m) => this.autorizar(u, tareaId, m),

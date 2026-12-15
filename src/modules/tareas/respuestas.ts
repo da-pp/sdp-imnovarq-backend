@@ -284,3 +284,45 @@ export const aprobada = esquema(
   }),
   'Tarea aprobada (CA-6.2)',
 );
+
+export const galeria = esquema(
+  'GaleriaDeObra',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      fecha: z.iso.datetime(),
+      etapa: z.strictObject({ id: z.uuid(), nombre: z.string() }).nullable(),
+      contratista: z
+        .strictObject({
+          id: z.uuid(),
+          nombre: z.string(),
+          apellido: z.string(),
+          tieneFoto: z.boolean(),
+        })
+        .nullable(),
+      miniatura: z.boolean(),
+    }),
+  ),
+  'Fotos publicadas de la obra (RF-10); sin tarea, monto ni ubicación',
+);
+
+export const aPagar = esquema(
+  'TareasAPagar',
+  z.array(
+    z.strictObject({
+      tareaId: z.uuid(),
+      titulo: z.string(),
+      obra: z.strictObject({ id: z.uuid(), nombre: z.string() }),
+      contratista: z
+        .strictObject({
+          id: z.uuid(),
+          nombre: z.string(),
+          apellido: z.string(),
+        })
+        .nullable(),
+      monto: z.string(),
+      aprobadaEn: z.iso.datetime().nullable(),
+    }),
+  ),
+  'Tareas aprobadas a pagar (CA-6.2)',
+);

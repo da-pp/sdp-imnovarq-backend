@@ -38,7 +38,7 @@ export class AsignacionController {
   }
 
   @Get('tareas/:id/candidatos')
-  @Requiere('tareas', 'EDITAR')
+  @Requiere('calificacion-contratistas', 'LEER')
   @Devuelve(r.candidatos)
   @Errores('NO_ENCONTRADO')
   @ApiOperation({

@@ -106,6 +106,69 @@ describe('Revisión (RF-6, RF-7)', () => {
         where: { accion: 'TAREA_APROBADA', entidadId: tareaId },
       }),
     ).toBe(1);
+
+    // Aparece en "a pagar" de Administración, sin fotos (CA-6.2).
+    const lista = await api.get(
+      `/tareas/a-pagar?contratistaId=${contratista.usuarioId}`,
+      adm,
+    );
+    expect(lista.status, JSON.stringify(lista.body)).toBe(200);
+    expect(lista.body).toEqual([
+      expect.objectContaining({
+        tareaId,
+        monto: '600.00',
+        obra: { id: obra.id, nombre: obra.nombre },
+      }),
+    ]);
+    esProblema(
+      await api.get('/tareas/a-pagar', contratista),
+      403,
+      'SIN_PERMISO',
+    );
+
+    // Galería del cliente: solo la publicada, sin tarea, monto ni ubicación (RF-10).
+    const sesionCliente = o.cliente;
+    const g = await api.get(`/obras/${obra.id}/galeria`, sesionCliente);
+    expect(g.status, JSON.stringify(g.body)).toBe(200);
+    expect(g.body).toEqual([
+      expect.objectContaining({
+        id: fotoIds[0],
+        contratista: expect.objectContaining({ id: contratista.usuarioId }),
+      }),
+    ]);
+    expect(JSON.stringify(g.body)).not.toMatch(/tarea|monto|latitud|600/i);
+    const etapaId = g.body[0].etapa.id;
+    expect(
+      (
+        await api.get(
+          `/obras/${obra.id}/galeria?etapaId=${etapaId}`,
+          sesionCliente,
+        )
+      ).body,
+    ).toHaveLength(1);
+    expect(
+      (
+        await api.get(
+          `/obras/${obra.id}/galeria?etapaId=${crypto.randomUUID()}`,
+          sesionCliente,
+        )
+      ).body,
+    ).toEqual([]);
+    const img = await api.get(
+      `/obras/${obra.id}/galeria/${fotoIds[0]}`,
+      sesionCliente,
+    );
+    expect(img.status).toBe(200);
+    esProblema(
+      await api.get(`/obras/${obra.id}/galeria/${fotoIds[1]}`, sesionCliente),
+      404,
+      'NO_ENCONTRADO',
+    );
+    esProblema(
+      await api.get(`/obras/${obra.id}/galeria`, adm),
+      403,
+      'SIN_PERMISO',
+    );
   });
 
   it('calificación fuera de 1..5, foto de otra ronda o sin entrega → error', async () => {
@@ -132,14 +195,14 @@ describe('Revisión (RF-6, RF-7)', () => {
       400,
       'VALIDACION',
     );
-    // Solo la Arquitecta revisa.
+    // Solo la Arquitecta revisa (evidencias/APROBAR).
     const { contratista } = await api.obraEnRevision();
     esProblema(
       await api.accion(tareaId, 'pedir-correcciones', contratista, {
         comentario: 'Nada',
       }),
-      404,
-      'NO_ENCONTRADO',
+      403,
+      'SIN_PERMISO',
     );
   });
 

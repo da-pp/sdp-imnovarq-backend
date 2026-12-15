@@ -11,6 +11,10 @@ import { EjecucionTareas } from './ejecucion/ejecucion.service.js';
 import { EvidenciasController } from './evidencias/evidencias.controller.js';
 import { EvidenciasTarea } from './evidencias/evidencias.service.js';
 import { RegistroFotosTarea } from './evidencias/registro.js';
+import { GaleriaController } from './galeria/galeria.controller.js';
+import { GaleriaObra } from './galeria/galeria.service.js';
+import { PagosController } from './pagos/pagos.controller.js';
+import { PagosTareas } from './pagos/pagos.service.js';
 import { RevisionController } from './revision/revision.controller.js';
 import { RevisionTareas } from './revision/revision.service.js';
 import { AccesoTareas } from './acceso.js';
@@ -23,12 +27,15 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
 /** Spec 007: ciclo de ejecución de las tareas (plan §4). */
 @Module({
   imports: [TareasPuertosModule, ArchivosModule, ObrasModule, CronogramaModule],
+  // PagosController antes: tareas/a-pagar es más específica que tareas/:id.
   controllers: [
+    PagosController,
     PlanosController,
     AsignacionController,
     EjecucionController,
     EvidenciasController,
     RevisionController,
+    GaleriaController,
   ],
   providers: [
     ParametrosTareas,
@@ -41,8 +48,10 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     RegistroFotosTarea,
     EvidenciasTarea,
     RevisionTareas,
+    GaleriaObra,
+    PagosTareas,
     ...PUERTOS_TAREAS,
   ],
-  exports: [ParametrosTareas],
+  exports: [ParametrosTareas, PagosTareas],
 })
 export class TareasModule {}

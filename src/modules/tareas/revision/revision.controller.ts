@@ -22,7 +22,7 @@ export class RevisionController {
 
   @Post('aprobar')
   @HttpCode(200)
-  @Requiere('tareas', 'EDITAR')
+  @Requiere('evidencias', 'APROBAR')
   @Devuelve(r.aprobada)
   @Errores(
     'NO_ENCONTRADO',
@@ -45,7 +45,7 @@ export class RevisionController {
 
   @Post('pedir-correcciones')
   @HttpCode(200)
-  @Requiere('tareas', 'EDITAR')
+  @Requiere('evidencias', 'APROBAR')
   @Devuelve(r.transicion)
   @Errores(
     'NO_ENCONTRADO',

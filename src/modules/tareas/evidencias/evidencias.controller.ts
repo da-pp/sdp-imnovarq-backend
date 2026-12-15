@@ -35,7 +35,7 @@ export class EvidenciasController {
   constructor(private readonly evidencias: EvidenciasTarea) {}
 
   @Get('fotos')
-  @Requiere('tareas', 'LEER')
+  @Requiere('evidencias', 'LEER')
   @Devuelve(r.fotosDeTarea)
   @Errores('NO_ENCONTRADO')
   @ApiOperation({
@@ -47,7 +47,7 @@ export class EvidenciasController {
   }
 
   @Get('fotos/:fotoId')
-  @Requiere('tareas', 'LEER')
+  @Requiere('evidencias', 'LEER')
   @ApiOkResponse(imagen)
   @Errores('NO_ENCONTRADO')
   @ApiOperation({ summary: 'Una foto de la tarea' })
@@ -60,7 +60,7 @@ export class EvidenciasController {
   }
 
   @Get('fotos/:fotoId/miniatura')
-  @Requiere('tareas', 'LEER')
+  @Requiere('evidencias', 'LEER')
   @ApiOkResponse(imagen)
   @Errores('NO_ENCONTRADO')
   @ApiOperation({ summary: 'Miniatura de una foto de la tarea' })
@@ -93,7 +93,7 @@ export class EvidenciasController {
 
   @Delete('fotos/:fotoId')
   @HttpCode(204)
-  @Requiere('tareas', 'EDITAR')
+  @Requiere('evidencias', 'EDITAR')
   @ApiNoContentResponse({ description: 'Foto borrada' })
   @Errores('NO_ENCONTRADO', 'TRANSICION_INVALIDA')
   @ApiOperation({ summary: 'Borra una foto todavía sin entregar' })
@@ -107,7 +107,7 @@ export class EvidenciasController {
 
   @Post('entregas')
   @HttpCode(200)
-  @Requiere('tareas', 'EDITAR')
+  @Requiere('evidencias', 'EDITAR')
   @Devuelve(r.entregada)
   @Errores(
     'NO_ENCONTRADO',
