@@ -15,7 +15,6 @@ import {
   LegajosNulos,
   RelojSistema,
   SinHitosDeCliente,
-  SinTareasAbiertas,
   VerificadorGoogle,
 } from './implementaciones.js';
 import { almacenamiento } from './almacenamiento.js';
@@ -23,13 +22,15 @@ import { FotosGoogle } from './fotos-externas.js';
 import { LimiteRedis } from './limite-redis.js';
 import { PrismaService } from './prisma.service.js';
 import { REDIS } from './redis.js';
+import { TareasAbiertasReal } from '../modules/tareas/puertos/implementaciones.js';
 
 const puertos = [
   { provide: RELOJ, useClass: RelojSistema },
   { provide: VERIFICADOR_GOOGLE, useClass: VerificadorGoogle },
   { provide: LEGAJOS, useClass: LegajosNulos },
   { provide: OBRAS_DE_CLIENTE, useClass: SinHitosDeCliente },
-  { provide: TAREAS_ABIERTAS, useClass: SinTareasAbiertas },
+  // Spec 007: las tareas abiertas del contratista (impiden su baja).
+  { provide: TAREAS_ABIERTAS, useClass: TareasAbiertasReal },
   {
     provide: ALMACENAMIENTO,
     inject: [ConfigService],

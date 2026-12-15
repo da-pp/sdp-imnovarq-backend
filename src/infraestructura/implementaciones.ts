@@ -7,8 +7,6 @@ import type {
   ObrasDeClientePort,
   PerfilGoogle,
   RelojPort,
-  TareaAbierta,
-  TareasAbiertasPort,
   VerificadorGooglePort,
 } from '../common/puertos.js';
 import { tipar } from '../config/configuracion.module.js';
@@ -63,12 +61,4 @@ export class SinHitosDeCliente implements ObrasDeClientePort {
 @Injectable()
 export class LegajosNulos implements LegajosPort {
   async crearVacio(): Promise<void> {}
-}
-
-/** Hasta la spec 007 no hay tareas. */
-@Injectable()
-export class SinTareasAbiertas implements TareasAbiertasPort {
-  async deContratista(): Promise<TareaAbierta[]> {
-    return [];
-  }
 }

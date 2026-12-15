@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { EstadoTarea } from '../../tareas/dominio/estados.js';
 
 // Spec 006 (T002): lo que el cronograma necesita de specs posteriores. Cada
 // puerto tiene una implementación nula que no restringe nada (plan §6): sin
@@ -28,8 +29,8 @@ export interface DisponibilidadContratistaPort {
   disponible(usuarioId: string, fecha: Dia): Promise<boolean>;
 }
 
-export type EstadoEjecucion =
-  'PENDIENTE' | 'EN_CURSO' | 'TERMINADA' | 'APROBADA' | 'RECHAZADA';
+/** Desde la 007, el estado de la tarea. */
+export type EstadoEjecucion = EstadoTarea;
 
 /** Ejecución de las tareas (spec 007; CA-6.1, CA-6.4, CA-8.3, CA-11.1). */
 export interface EjecucionTareasPort {
@@ -80,12 +81,11 @@ export class EjecucionTareasNulo implements EjecucionTareasPort {
   }
 }
 
-/** Providers por defecto, para el módulo del cronograma. */
+/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule). */
 export const PUERTOS_CRONOGRAMA = [
   { provide: ENTREGAS_TAREA, useClass: EntregasTareaNulo },
   {
     provide: DISPONIBILIDAD_CONTRATISTA,
     useClass: DisponibilidadContratistaNulo,
   },
-  { provide: EJECUCION_TAREAS, useClass: EjecucionTareasNulo },
 ];

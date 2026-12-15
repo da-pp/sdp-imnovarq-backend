@@ -6,7 +6,13 @@ import {
   type TareasAsignadasPort,
 } from '../../obras/puertos/puertos.js';
 import { ConfigService } from '@nestjs/config';
-import { ACEPTADAS } from '../../tareas/dominio/estados.js';
+import { ACEPTADAS, CANCELABLES } from '../../tareas/dominio/estados.js';
+import {
+  aplicarTransicion,
+  validarTransicion,
+} from '../../tareas/transiciones.js';
+
+const MOTIVO_CANCELACION = 'Obra cancelada';
 import type { HitosPort } from '../../cobros/puertos/puertos.js';
 
 /**
@@ -38,10 +44,8 @@ export class CronogramaArmadoReal
 }
 
 /**
- * Hasta la 007: el equipo y los avisos de la obra incluyen a los
- * contratistas previstos del cronograma, pero no les abre la obra (plan S3:
- * solo ven la fecha y el nombre en su agenda). La aceptación de tareas
- * sigue pendiente de la 007.
+ * El equipo y los avisos de la obra incluyen a los contratistas previstos
+ * del cronograma; la obra se les abre al aceptar una tarea (007 CA-3.5).
  */
 @Injectable()
 export class TareasAsignadasCompuesto
@@ -55,12 +59,62 @@ export class TareasAsignadasCompuesto
     super(config);
   }
 
-  todasAsignadasYAceptadas(): Promise<boolean> {
-    return Promise.resolve(this.simular);
+  /** 005 CA-5.1 y 007: hay tareas y ninguna está sin aceptar (Planificada, Asignada o Rechazada). */
+  async todasAsignadasYAceptadas(obraId: string): Promise<boolean> {
+    if (this.simular) return true;
+    const [total, sinAceptar] = await Promise.all([
+      this.prisma.tarea.count({
+        where: { obraId, estado: { not: 'CANCELADA' } },
+      }),
+      this.prisma.tarea.count({
+        where: { obraId, estado: { notIn: [...ACEPTADAS, 'CANCELADA'] } },
+      }),
+    ]);
+    return total > 0 && sinAceptar === 0;
   }
 
-  cancelarAbiertas(): Promise<number> {
-    return Promise.resolve(0);
+  /**
+   * 005 RF-8 y 007 (estados.md): las tareas cancelables pasan a Cancelada,
+   * con su asignación cerrada y el bloqueo abierto terminado. Idempotente:
+   * una segunda llamada no encuentra nada.
+   */
+  async cancelarAbiertas(obraId: string): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const ids = (
+        await tx.tarea.findMany({
+          where: { obraId, estado: { in: [...CANCELABLES] } },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        })
+      ).map((t) => t.id);
+      const ahora = new Date();
+      for (const id of ids) {
+        const { tarea, destino } = await validarTransicion(tx, id, 'CANCELAR');
+        if (tarea.asignacionVigenteId) {
+          await tx.asignacionTarea.updateMany({
+            where: { id: tarea.asignacionVigenteId, respuesta: null },
+            data: { respuesta: 'CANCELADA', respondidaEn: ahora },
+          });
+          await tx.asignacionTarea.updateMany({
+            where: { id: tarea.asignacionVigenteId, cerradaEn: null },
+            data: { cerradaEn: ahora, motivoCierre: MOTIVO_CANCELACION },
+          });
+        }
+        await tx.bloqueoTarea.updateMany({
+          where: { tareaId: id, desbloqueadaEn: null },
+          data: {
+            desbloqueadaEn: ahora,
+            comentarioDesbloqueo: MOTIVO_CANCELACION,
+          },
+        });
+        await aplicarTransicion(tx, tarea, destino, {
+          usuarioId: null,
+          contratistaId: tarea.contratistaPrevistoId,
+          motivo: MOTIVO_CANCELACION,
+        });
+      }
+      return ids.length;
+    });
   }
 
   async contratistas(obraId: string): Promise<string[]> {

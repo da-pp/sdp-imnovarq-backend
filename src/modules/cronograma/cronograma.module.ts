@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ObrasModule } from '../obras/obras.module.js';
+import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
 import { COLA_CRONOGRAMA } from './eventos.js';
 import { ParametrosCronograma } from './parametros.js';
 import { CambiosCronograma } from './cambios/cambios.service.js';
@@ -29,7 +30,11 @@ import {
 
 /** Spec 006: cronograma, Gantt, líneas base, hitos, feriados y alertas. */
 @Module({
-  imports: [ObrasModule, BullModule.registerQueue({ name: COLA_CRONOGRAMA })],
+  imports: [
+    ObrasModule,
+    TareasPuertosModule,
+    BullModule.registerQueue({ name: COLA_CRONOGRAMA }),
+  ],
   controllers: [
     CronogramaController,
     LineaBaseController,

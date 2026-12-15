@@ -28,6 +28,7 @@ import type { Conflicto } from '../motor/programar.js';
 import { ParametrosCronograma } from '../parametros.js';
 import {
   EJECUCION_TAREAS,
+  type EstadoEjecucion,
   type EjecucionTareasPort,
 } from '../puertos/puertos.js';
 
@@ -40,6 +41,19 @@ const TURNO_TEXTO = {
 const nombreDe = (u: { nombre: string; apellido?: string | null }) =>
   `${u.nombre} ${u.apellido ?? ''}`.trim();
 
+/** 007: no empezadas (CA-6.4 de la 006: atrasada si su inicio ya pasó). */
+const SIN_INICIAR: readonly EstadoEjecucion[] = [
+  'PLANIFICADA',
+  'ASIGNADA',
+  'ACEPTADA',
+  'RECHAZADA',
+];
+/** 007: en ejecución, sin entregar (por vencer). En revisión ya entregó. */
+const EN_EJECUCION: readonly EstadoEjecucion[] = [
+  'EN_CURSO',
+  'BLOQUEADA',
+  'CON_CORRECCIONES',
+];
 /** Para acotar el barrido en los e2e (comparten la base). */
 export type AmbitoAlertas = { obraIds?: string[] };
 
@@ -193,7 +207,7 @@ export class AlertasCronograma implements OnModuleInit {
         tipo: 'TAREA_ATRASADA' | 'TAREA_POR_VENCER';
         fecha: Dia;
       }[] = [];
-      if (inicio && inicio < hoy && estado === 'PENDIENTE') {
+      if (inicio && inicio < hoy && SIN_INICIAR.includes(estado)) {
         const { count } = await this.prisma.tarea.updateMany({
           where: { id: t.id, avisoVencePara: null },
           data: { avisoVencePara: aFecha(inicio) },
@@ -202,7 +216,7 @@ export class AlertasCronograma implements OnModuleInit {
       } else if (
         fin &&
         fin <= limite &&
-        (estado === 'PENDIENTE' || estado === 'EN_CURSO')
+        (SIN_INICIAR.includes(estado) || EN_EJECUCION.includes(estado))
       ) {
         const { count } = await this.prisma.tarea.updateMany({
           where: { id: t.id, avisoVencePara: null },

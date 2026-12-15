@@ -1,5 +1,5 @@
 // Spec 006, T016: alertas del cronograma (RF-11, RF-4 CA-4.2).
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -9,11 +9,6 @@ import { apiCronograma, LUNES } from './apoyo/cronograma.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { AlertasCronograma } from '../../src/modules/cronograma/alertas/alertas.service.js';
 import { LineaBaseService } from '../../src/modules/cronograma/linea-base/linea-base.service.js';
-import {
-  EJECUCION_TAREAS,
-  type EjecucionTareasPort,
-  type EstadoEjecucion,
-} from '../../src/modules/cronograma/puertos/puertos.js';
 
 /** 10:00 en Argentina de ese día. */
 const a10 = (dia: string) => new Date(`${dia}T13:00:00Z`);
@@ -135,29 +130,28 @@ describe('Alertas del cronograma (RF-11)', () => {
     ).toHaveLength(0);
   });
 
-  it('a la Arquitecta: tarea sin iniciar y por vencer, con los estados de la 007 (CA-11.1)', async () => {
+  it('a la Arquitecta: tarea sin iniciar y por vencer, con los estados reales de la 007 (CA-11.1)', async () => {
     const { obra, ids } = await enCurso(false);
     const ambito = { obraIds: [obra.id] };
     const arqEmail = arq.email;
     const antes = ctx.dobles.notificador.de(arqEmail).length;
-    // Sin la 007 no hay estados: no avisa.
+    // Estados reales de la 007: a sin empezar (aceptada), b en curso y c ya
+    // entregada (en revisión: no avisa aunque su inicio haya pasado).
+    await ctx.prisma.tarea.update({
+      where: { id: ids.a },
+      data: { estado: 'ACEPTADA' },
+    });
+    await ctx.prisma.tarea.update({
+      where: { id: ids.b },
+      data: { estado: 'EN_CURSO' },
+    });
+    await ctx.prisma.tarea.update({
+      where: { id: ids.c },
+      data: { estado: 'EN_REVISION' },
+    });
     await alertas.barrer(a10('2027-03-02'), ambito);
-    expect(ctx.dobles.notificador.de(arqEmail).length).toBe(antes);
-    const estados = new Map<string, EstadoEjecucion>([
-      [ids.a, 'PENDIENTE'],
-      [ids.b, 'EN_CURSO'],
-    ]);
-    const espia = vi
-      .spyOn(ctx.app.get<EjecucionTareasPort>(EJECUCION_TAREAS), 'estados')
-      .mockImplementation(
-        async (t) => new Map([...estados].filter(([id]) => t.includes(id))),
-      );
-    try {
-      await alertas.barrer(a10('2027-03-02'), ambito);
-      await alertas.barrer(a10('2027-03-02'), ambito);
-    } finally {
-      espia.mockRestore();
-    }
+    // Una sola vez por tarea mientras no cambien sus fechas.
+    await alertas.barrer(a10('2027-03-02'), ambito);
     const nuevos = ctx.dobles.notificador.de(arqEmail).slice(antes);
     expect(nuevos.map((m) => [m.tipo, m.datos.tareaId])).toEqual(
       expect.arrayContaining([
