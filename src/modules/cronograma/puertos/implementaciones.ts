@@ -6,13 +6,8 @@ import {
   type TareasAsignadasPort,
 } from '../../obras/puertos/puertos.js';
 import { ConfigService } from '@nestjs/config';
-import { ACEPTADAS, CANCELABLES } from '../../tareas/dominio/estados.js';
-import {
-  aplicarTransicion,
-  validarTransicion,
-} from '../../tareas/transiciones.js';
-
-const MOTIVO_CANCELACION = 'Obra cancelada';
+import { ACEPTADAS } from '../../tareas/dominio/estados.js';
+import { cancelarTareasDeObra } from '../../tareas/cancelacion.js';
 import type { HitosPort } from '../../cobros/puertos/puertos.js';
 
 /**
@@ -73,48 +68,9 @@ export class TareasAsignadasCompuesto
     return total > 0 && sinAceptar === 0;
   }
 
-  /**
-   * 005 RF-8 y 007 (estados.md): las tareas cancelables pasan a Cancelada,
-   * con su asignación cerrada y el bloqueo abierto terminado. Idempotente:
-   * una segunda llamada no encuentra nada.
-   */
-  async cancelarAbiertas(obraId: string): Promise<number> {
-    return this.prisma.$transaction(async (tx) => {
-      const ids = (
-        await tx.tarea.findMany({
-          where: { obraId, estado: { in: [...CANCELABLES] } },
-          select: { id: true },
-          orderBy: { id: 'asc' },
-        })
-      ).map((t) => t.id);
-      const ahora = new Date();
-      for (const id of ids) {
-        const { tarea, destino } = await validarTransicion(tx, id, 'CANCELAR');
-        if (tarea.asignacionVigenteId) {
-          await tx.asignacionTarea.updateMany({
-            where: { id: tarea.asignacionVigenteId, respuesta: null },
-            data: { respuesta: 'CANCELADA', respondidaEn: ahora },
-          });
-          await tx.asignacionTarea.updateMany({
-            where: { id: tarea.asignacionVigenteId, cerradaEn: null },
-            data: { cerradaEn: ahora, motivoCierre: MOTIVO_CANCELACION },
-          });
-        }
-        await tx.bloqueoTarea.updateMany({
-          where: { tareaId: id, desbloqueadaEn: null },
-          data: {
-            desbloqueadaEn: ahora,
-            comentarioDesbloqueo: MOTIVO_CANCELACION,
-          },
-        });
-        await aplicarTransicion(tx, tarea, destino, {
-          usuarioId: null,
-          contratistaId: tarea.contratistaPrevistoId,
-          motivo: MOTIVO_CANCELACION,
-        });
-      }
-      return ids.length;
-    });
+  /** 005 RF-8: idempotente (007, estados.md). */
+  cancelarAbiertas(obraId: string): Promise<number> {
+    return cancelarTareasDeObra(this.prisma, obraId);
   }
 
   async contratistas(obraId: string): Promise<string[]> {

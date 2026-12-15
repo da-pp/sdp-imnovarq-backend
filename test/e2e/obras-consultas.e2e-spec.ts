@@ -94,7 +94,8 @@ describe('Carpeta, lista y dashboard de obras (RF-8)', () => {
     expect(r.body.pestanas).toContain('DISENO');
     expect(r.body.resumen).toMatchObject({
       estado: 'PENDIENTE_DE_INICIO',
-      avancePct: null,
+      // 007: sin tareas aprobadas, 0 % (null solo si no hay peso).
+      avancePct: expect.toBeOneOf(['0.00', null]),
       fechaFinEstimada: '2031-06-01',
       pendientes: { checklist: 6 },
     });

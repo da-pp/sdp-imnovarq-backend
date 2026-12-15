@@ -1,15 +1,17 @@
 // T010 (spec 005, RF-7): la Arquitecta cancela con motivo; se cierran las
 // tareas abiertas, se avisa a todos y se propone el saldo con el cliente por
 // moneda, que Administración revisa y confirma.
-import { type Contexto, crearAppDePrueba } from './apoyo/app-de-prueba.js';
+import {
+  type Contexto,
+  crearAppDePrueba,
+  esperarA,
+} from './apoyo/app-de-prueba.js';
 import { apiObras } from './apoyo/obras.js';
 import { eventosOutbox } from './apoyo/presupuestos.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import {
   COMPROMETIDO,
   type ComprometidoPort,
-  TAREAS_ASIGNADAS,
-  type TareasAsignadasPort,
 } from '../../src/modules/obras/puertos/puertos.js';
 
 const API = '/api/v1';
@@ -122,12 +124,10 @@ describe('Cancelar la obra (RF-7)', () => {
       where: { id: obra.id },
       data: { estado: 'EN_CURSO' },
     });
-    const tareas = vi
-      .spyOn(
-        ctx.app.get<TareasAsignadasPort>(TAREAS_ASIGNADAS),
-        'cancelarAbiertas',
-      )
-      .mockResolvedValue(3);
+    // Una tarea abierta: la 007 la cierra consumiendo obra.cancelada.
+    const abierta = await esperarA(() =>
+      ctx.prisma.tarea.findFirst({ where: { obraId: obra.id } }),
+    );
     const montos = vi
       .spyOn(ctx.app.get<ComprometidoPort>(COMPROMETIDO), 'montos')
       .mockResolvedValue({
@@ -142,9 +142,7 @@ describe('Cancelar la obra (RF-7)', () => {
       });
       expect(r.status, JSON.stringify(r.body)).toBe(200);
       expect(r.body.estado).toBe('CANCELADA');
-      expect(tareas).toHaveBeenCalledWith(obra.id);
     } finally {
-      tareas.mockRestore();
       montos.mockRestore();
     }
     expect(
@@ -161,6 +159,13 @@ describe('Cancelar la obra (RF-7)', () => {
         (e) => e.obraId === obra.id,
       ),
     ).toHaveLength(1);
+
+    await esperarA(async () =>
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: abierta.id } }))
+        .estado === 'CANCELADA'
+        ? true
+        : null,
+    );
 
     const cobrado = await cobradoDe(presupuesto.id);
     const l = await liquidacion(adm, obra.id);

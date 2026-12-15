@@ -6,6 +6,7 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { AsignacionController } from './asignacion/asignacion.controller.js';
 import { AsignacionTareas } from './asignacion/asignacion.service.js';
 import { AvisosTareas } from './avisos/avisos.service.js';
+import { CancelacionTareas } from './cancelacion.js';
 import { BarridoTareas, TrabajosTareas } from './avisos/trabajos.js';
 import { COLA_TAREAS } from './eventos.js';
 import { ConsultasTareas } from './consultas/consultas.service.js';
@@ -52,6 +53,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     PlanosTarea,
     AsignacionTareas,
     AvisosTareas,
+    CancelacionTareas,
     BarridoTareas,
     TrabajosTareas,
     EjecucionTareas,
