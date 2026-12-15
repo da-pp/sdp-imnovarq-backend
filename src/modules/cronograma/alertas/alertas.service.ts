@@ -133,6 +133,8 @@ export class AlertasCronograma implements OnModuleInit {
       where: {
         inicio: aFecha(dia),
         avisoInicioPara: null,
+        // 007 CA-2.0: solo las ya enviadas y sin empezar.
+        estado: { in: ['ASIGNADA', 'ACEPTADA'] },
         contratistaPrevistoId: { not: null },
         ...enObras,
       },

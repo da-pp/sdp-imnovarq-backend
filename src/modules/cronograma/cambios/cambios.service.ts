@@ -282,9 +282,22 @@ export class CambiosCronograma {
         inicio: true,
         fin: true,
         contratistaPrevistoId: true,
+        estado: true,
       },
     });
     const antes = new Map(previas.map((t) => [t.id, t]));
+    // 007 CA-2.5: también los cambios de turno con las mismas fechas.
+    const turnosAntes = new Map<string, Set<string>>();
+    for (const o of await tx.ocupacionTarea.findMany({
+      where: { obraId },
+      select: { tareaId: true, fecha: true, turno: true },
+    }))
+      turnosAntes.set(
+        o.tareaId,
+        (turnosAntes.get(o.tareaId) ?? new Set()).add(
+          `${aDia(o.fecha)}|${o.turno}`,
+        ),
+      );
     const obra = await tx.obra.findUniqueOrThrow({
       where: { id: obraId },
       select: { fechaFinEstimada: true },
@@ -329,16 +342,34 @@ export class CambiosCronograma {
       data: { version: { increment: 1 }, recalculadoEn: new Date() },
     });
 
-    // Los avisos, solo con la obra planificada en firme (plan S8).
-    if (!(await tx.lineaBase.count({ where: { obraId } }))) return;
+    // Avisos al contratista solo de tareas ya enviadas (007 CA-2.0: el
+    // previsto es un borrador). Sin línea base, solo Asignada y Aceptada
+    // (CA-2.5); con la obra planificada en firme, todas las abiertas (006 S8).
+    const conBase = (await tx.lineaBase.count({ where: { obraId } })) > 0;
+    const avisables: readonly string[] = conBase
+      ? ['ASIGNADA', 'ACEPTADA', 'EN_CURSO', 'BLOQUEADA', 'CON_CORRECCIONES']
+      : ['ASIGNADA', 'ACEPTADA'];
+    const mismosTurnos = (
+      id: string,
+      turnos: { fecha: string; turno: string }[],
+    ) => {
+      const previos = turnosAntes.get(id) ?? new Set<string>();
+      return (
+        previos.size === turnos.length &&
+        turnos.every((x) => previos.has(`${x.fecha}|${x.turno}`))
+      );
+    };
     const movidas = resultado.tareas.flatMap((p) => {
       const a = antes.get(p.id);
       const c = contratista.get(p.id);
       return c &&
         a &&
+        avisables.includes(a.estado) &&
         p.inicio &&
         p.fin &&
-        (aDiaONull(a.inicio) !== p.inicio || aDiaONull(a.fin) !== p.fin)
+        (aDiaONull(a.inicio) !== p.inicio ||
+          aDiaONull(a.fin) !== p.fin ||
+          !mismosTurnos(p.id, p.turnos))
         ? [
             {
               tareaId: p.id,
@@ -356,6 +387,7 @@ export class CambiosCronograma {
         key: `cronograma-${obraId}`,
         payload: { obraId, tareas: movidas } satisfies TareasMovidas,
       });
+    if (!conBase) return;
     if (resultado.fin && finAnterior && resultado.fin !== finAnterior)
       await this.outbox.add(tx, {
         topic: EVENTOS_CRONOGRAMA.finCambiado,

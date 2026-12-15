@@ -40,6 +40,11 @@ describe('Alertas del cronograma (RF-11)', () => {
       where: { id: o.obra.id },
       data: { estado: 'EN_CURSO', fechaInicio: new Date(`${LUNES}T12:00:00Z`) },
     });
+    // 007: solo se avisa al contratista de tareas enviadas; acá, ya aceptadas.
+    await ctx.prisma.tarea.updateMany({
+      where: { id: { in: [o.ids.a, o.ids.b] } },
+      data: { estado: 'ACEPTADA' },
+    });
     if (conLineaBase)
       await ctx.app
         .get(LineaBaseService)
@@ -116,18 +121,58 @@ describe('Alertas del cronograma (RF-11)', () => {
     });
   });
 
-  it('sin línea base (planificando) no avisa a nadie (plan S8)', async () => {
+  it('sin línea base: al cliente no; al contratista, solo de tareas enviadas (plan S8, 007 CA-2.0 y CA-2.5)', async () => {
     const { obra, contratista, ids, usuario } = await enCurso(false);
+    // b sigue siendo un borrador (Planificada): su previsto no se entera.
+    await ctx.prisma.tarea.update({
+      where: { id: ids.b },
+      data: { estado: 'PLANIFICADA' },
+    });
+    // a (aceptada) dura el doble: a y b se mueven.
     await api.aplicar(obra.id, [
       { tipo: 'duracion', tareaId: ids.a, horas: '16' },
     ]);
-    await new Promise((ok) => setTimeout(ok, 1500));
+    const m = await esperarA(async () =>
+      ctx.dobles.notificador
+        .de(contratista.email, 'TAREAS_REPROGRAMADAS')
+        .at(-1),
+    );
     expect(
-      ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS'),
-    ).toHaveLength(0);
+      (m.datos.tareas as { titulo: string }[]).map((t) => t.titulo),
+    ).toEqual(['Tarea a']);
+    await new Promise((ok) => setTimeout(ok, 1000));
     expect(
       ctx.dobles.notificador.de(usuario.email, 'FIN_ESTIMADO_CAMBIADO'),
     ).toHaveLength(0);
+  });
+
+  it('un cambio de turno con las mismas fechas también avisa (007 CA-2.5)', async () => {
+    const { obra, contratista, ids } = await enCurso(false);
+    const antes = ctx.dobles.notificador.de(
+      contratista.email,
+      'TAREAS_REPROGRAMADAS',
+    ).length;
+    await api.aplicar(obra.id, [
+      { tipo: 'duracion', tareaId: ids.a, horas: '4' },
+      { tipo: 'modalidad', tareaId: ids.a, modalidad: 'TURNO_MANANA' },
+    ]);
+    await esperarA(
+      async () =>
+        ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS')
+          .length > antes,
+    );
+    const despues = ctx.dobles.notificador.de(
+      contratista.email,
+      'TAREAS_REPROGRAMADAS',
+    ).length;
+    await api.aplicar(obra.id, [
+      { tipo: 'modalidad', tareaId: ids.a, modalidad: 'TURNO_TARDE' },
+    ]);
+    await esperarA(
+      async () =>
+        ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS')
+          .length > despues,
+    );
   });
 
   it('a la Arquitecta: tarea sin iniciar y por vencer, con los estados reales de la 007 (CA-11.1)', async () => {
