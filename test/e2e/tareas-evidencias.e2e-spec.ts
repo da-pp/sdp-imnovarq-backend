@@ -1,4 +1,5 @@
 // Spec 007, T012: fotos por tus y entregas (RF-4, RF-5, RF-7).
+import { Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -81,6 +82,68 @@ describe('Fotos de evidencia por tus (RF-5)', () => {
     const meta = await sharp(guardado).metadata();
     expect(meta.format).toBe('jpeg');
     expect(meta.exif).toBeUndefined();
+  });
+
+  it('la ubicación no llega a ningún log durante la subida y la miniatura (RNF, constitución)', async () => {
+    const { tareaId, contratista } = await enCurso();
+    const capturado: string[] = [];
+    const guardar = (...xs: unknown[]) => {
+      capturado.push(
+        xs
+          .map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))
+          .join(' '),
+      );
+    };
+    const espias = [
+      ...(
+        ['log', 'warn', 'error', 'debug', 'verbose', 'fatal'] as const
+      ).flatMap((m) => [
+        vi.spyOn(Logger.prototype, m).mockImplementation(guardar),
+        vi.spyOn(Logger, m).mockImplementation(guardar),
+      ]),
+      ...(['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+        vi.spyOn(console, m).mockImplementation(guardar),
+      ),
+      vi
+        .spyOn(process.stdout, 'write')
+        .mockImplementation((x) => (guardar(String(x)), true)),
+      vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation((x) => (guardar(String(x)), true)),
+    ];
+    try {
+      const fotoId = await api.subirFoto(
+        tareaId,
+        contratista,
+        await conExif(),
+        {
+          tomadaEn: new Date(
+            ctx.dobles.reloj.ahora().getTime() - 60_000,
+          ).toISOString(),
+          origenFecha: 'EXIF',
+          latitud: '-34.987654',
+          longitud: '-58.123456',
+          precisionM: '5',
+          origenUbicacion: 'DISPOSITIVO',
+        },
+      );
+      await esperarA(async () => {
+        const x = await ctx.prisma.fotoTarea.findUniqueOrThrow({
+          where: { id: fotoId },
+          include: { archivo: true },
+        });
+        return x.archivo.miniaturaKey ? x : null;
+      });
+    } finally {
+      for (const e of espias) e.mockRestore();
+    }
+    const todo = capturado.join('\n');
+    for (const dato of [
+      '34.987654',
+      '58.123456',
+      Buffer.from('-34.987654').toString('base64'),
+    ])
+      expect(todo).not.toContain(dato);
   });
 
   it('se retoma una subida cortada (CA-5.1)', async () => {

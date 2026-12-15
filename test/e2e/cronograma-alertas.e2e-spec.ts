@@ -140,10 +140,65 @@ describe('Alertas del cronograma (RF-11)', () => {
     expect(
       (m.datos.tareas as { titulo: string }[]).map((t) => t.titulo),
     ).toEqual(['Tarea a']);
+    // CA-2.5: el aviso no cambia el estado de la tarea.
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: ids.a } }))
+        .estado,
+    ).toBe('ACEPTADA');
     await new Promise((ok) => setTimeout(ok, 1000));
     expect(
       ctx.dobles.notificador.de(usuario.email, 'FIN_ESTIMADO_CAMBIADO'),
     ).toHaveLength(0);
+  });
+
+  it('la reanudación después de una suspensión avisa a los contratistas y no cambia el estado (007 CA-2.5)', async () => {
+    const { obra, contratista, ids } = await enCurso(true);
+    await ctx.prisma.cambioEstadoObra.createMany({
+      data: [
+        {
+          obraId: obra.id,
+          de: 'EN_CURSO',
+          a: 'SUSPENDIDA',
+          motivo: 'Lluvia',
+          fecha: new Date('2027-03-02T11:00:00Z'),
+        },
+        {
+          obraId: obra.id,
+          de: 'SUSPENDIDA',
+          a: 'EN_CURSO',
+          motivo: 'Paró',
+          fecha: new Date('2027-03-04T11:00:00Z'),
+        },
+      ],
+    });
+    const antes = ctx.dobles.notificador.de(
+      contratista.email,
+      'TAREAS_REPROGRAMADAS',
+    ).length;
+    await ctx.app
+      .get(LineaBaseService)
+      .alReanudar({
+        obraId: obra.id,
+        presupuestoId: '',
+        clienteId: '',
+        motivo: 'Paró',
+      });
+    const m = await esperarA(async () =>
+      ctx.dobles.notificador
+        .de(contratista.email, 'TAREAS_REPROGRAMADAS')
+        .slice(antes)
+        .at(-1),
+    );
+    expect(m.datos.tareas).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ titulo: 'Tarea b', inicio: '2027-03-04' }),
+      ]),
+    );
+    const estados = await ctx.prisma.tarea.findMany({
+      where: { id: { in: [ids.a, ids.b] } },
+      select: { estado: true },
+    });
+    expect(estados.map((t) => t.estado)).toEqual(['ACEPTADA', 'ACEPTADA']);
   });
 
   it('un cambio de turno con las mismas fechas también avisa (007 CA-2.5)', async () => {

@@ -9,6 +9,8 @@ import {
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { apiTareas } from './apoyo/tareas.js';
 import {
+  COMPROMETIDO,
+  type ComprometidoPort,
   TAREAS_ASIGNADAS,
   type TareasAsignadasPort,
 } from '../../src/modules/obras/puertos/puertos.js';
@@ -69,10 +71,35 @@ describe('Avance e integración (RF-11)', () => {
     });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
 
-    const despues = await avances(o.obra.id, o.presupuesto.id);
-    expect(despues.lista).not.toBe('0.00');
-    expect(despues.carpeta).toBe(despues.lista);
-    expect(despues.ejecutado).toBe(despues.lista);
+    // Una sola tarea con el único ítem: aprobada, la obra está al 100 % (CA-11.1).
+    expect(await avances(o.obra.id, o.presupuesto.id)).toEqual({
+      lista: '100.00',
+      carpeta: '100.00',
+      ejecutado: '100.00',
+    });
+    // La línea de tiempo de la 006 usa el mismo valor, sin dobles.
+    const linea = await api.get(
+      `/obras/${o.obra.id}/cronograma/linea-de-tiempo`,
+    );
+    expect(linea.status, JSON.stringify(linea.body)).toBe(200);
+    expect(
+      linea.body.etapas.map((e: { avance: string | null }) => e.avance),
+    ).toContain('100.00');
+
+    // CA-11.4, real (sin dobles): el ejecutado es la parte del total aceptado
+    // con imprevistos e IVA; acá, todo. Las cuotas suman ese mismo total.
+    const p = await api.get(`/presupuestos/${o.presupuesto.id}`);
+    expect(p.status).toBe(200);
+    const montos = await ctx.app
+      .get<ComprometidoPort>(COMPROMETIDO)
+      .montos(o.obra.id, p.body.moneda);
+    expect(montos.ejecutado).toBe(p.body.totales.total);
+    const cuotas = await ctx.prisma.cuota.findMany({
+      where: { presupuestoId: o.presupuesto.id, moneda: p.body.moneda },
+    });
+    expect(
+      cuotas.reduce((t, c) => t + Math.round(Number(c.monto) * 100), 0) / 100,
+    ).toBe(Number(p.body.totales.total));
 
     const g = await api.ver(o.obra.id);
     const t = (
@@ -88,6 +115,50 @@ describe('Avance e integración (RF-11)', () => {
     expect(t?.inicioReal).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(t?.aprobadaEn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(typeof t?.desvioRealDias, JSON.stringify(t)).toBe('number');
+  });
+
+  it('encargo: cada tarea pesa por el precio de su partida (CA-11.3)', async () => {
+    const o = await api.obraConTres();
+    const p1 = await ctx.prisma.partida.create({
+      data: {
+        presupuestoId: o.presupuesto.id,
+        numero: 91,
+        titulo: 'Cocina',
+        vinietas: [],
+        incluye: [],
+        noIncluye: [],
+        costo: '200',
+        precio: '300',
+        estado: 'ACEPTADA',
+      },
+    });
+    const p2 = await ctx.prisma.partida.create({
+      data: {
+        presupuestoId: o.presupuesto.id,
+        numero: 92,
+        titulo: 'Baño',
+        vinietas: [],
+        incluye: [],
+        noIncluye: [],
+        costo: '50',
+        precio: '100',
+        estado: 'ACEPTADA',
+      },
+    });
+    const ids = [o.ids.a, o.ids.b, o.ids.c];
+    await ctx.prisma.tareaItem.deleteMany({ where: { tareaId: { in: ids } } });
+    await ctx.prisma.tarea.update({
+      where: { id: o.ids.a },
+      data: { partidaId: p1.id, estado: 'APROBADA' },
+    });
+    await ctx.prisma.tarea.update({
+      where: { id: o.ids.b },
+      data: { partidaId: p2.id },
+    });
+    // c, sin ítems ni partida, no pesa.
+    const r = await avances(o.obra.id, o.presupuesto.id);
+    expect(r.carpeta).toBe('75.00');
+    expect(r.lista).toBe('75.00');
   });
 
   it('la obra solo puede iniciar con todas las tareas aceptadas (005 CA-5.1)', async () => {

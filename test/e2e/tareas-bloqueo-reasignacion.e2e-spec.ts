@@ -61,6 +61,12 @@ describe('Bloqueo (RF-8)', () => {
         ?.toISOString()
         .slice(0, 10);
     expect(await inicioB()).toBe('2027-03-02');
+    // b, sucesora, ya aceptada por otro contratista (CA-2.5).
+    const deB = await sesionComo(ctx, 'CONTRATISTA');
+    await ctx.prisma.tarea.update({
+      where: { id: o.ids.b },
+      data: { contratistaPrevistoId: deB.usuarioId, estado: 'ACEPTADA' },
+    });
 
     const b = await api.accion(a, 'bloquear', contratista, {
       motivo: 'Llueve adentro',
@@ -88,6 +94,17 @@ describe('Bloqueo (RF-8)', () => {
       });
       expect(bloqueo.horasPerdidas.toString()).toBe('8');
       expect(await inicioB()).toBe('2027-03-03');
+      // CA-2.5: el recálculo por bloqueo avisa al de b con la fecha nueva y b sigue Aceptada.
+      const aviso = await esperarA(async () =>
+        ctx.dobles.notificador.de(deB.email, 'TAREAS_REPROGRAMADAS').at(-1),
+      );
+      expect(aviso.datos.tareas).toEqual([
+        expect.objectContaining({ inicio: '2027-03-03' }),
+      ]);
+      expect(
+        (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: o.ids.b } }))
+          .estado,
+      ).toBe('ACEPTADA');
       // Correrlo otra vez no cuenta dos veces.
       await barrido.bloqueos();
       expect(
