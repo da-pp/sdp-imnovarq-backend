@@ -457,10 +457,11 @@ export class CambiosCronograma {
       }
       case 'asignarItems': {
         await this.tarea(tx, obraId, c.tareaId);
-        const n = await tx.itemPresupuesto.count({
+        const items = await tx.itemPresupuesto.findMany({
           where: { id: { in: c.itemIds }, ambiente: { presupuestoId } },
+          select: { id: true, cantidad: true },
         });
-        if (n !== new Set(c.itemIds).size)
+        if (items.length !== new Set(c.itemIds).size)
           throw new ErrorNegocio(
             'VALIDACION',
             'Los ítems tienen que ser del presupuesto de la obra',
@@ -469,9 +470,10 @@ export class CambiosCronograma {
           where: { itemPresupuestoId: { in: c.itemIds } },
         });
         await tx.tareaItem.createMany({
-          data: [...new Set(c.itemIds)].map((itemPresupuestoId) => ({
+          data: items.map((i) => ({
             tareaId: c.tareaId,
-            itemPresupuestoId,
+            itemPresupuestoId: i.id,
+            cantidad: i.cantidad,
           })),
         });
         return;

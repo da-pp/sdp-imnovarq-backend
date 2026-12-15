@@ -37,6 +37,8 @@ export type TareaPropuesta = {
   /** Horas con dos decimales; null = sin duración (se carga a mano). */
   horas: string | null;
   itemIds: string[];
+  /** Encargos: la partida de la tarea (spec 007, CA-11.3). */
+  partidaId?: string;
 };
 
 export type Propuesta = {
@@ -78,6 +80,7 @@ export function proponer(p: {
           orden: i + 1,
           horas: null,
           itemIds: [],
+          partidaId: x.id,
         })),
       dependencias: [],
     };
