@@ -11,6 +11,8 @@ import { EjecucionTareas } from './ejecucion/ejecucion.service.js';
 import { EvidenciasController } from './evidencias/evidencias.controller.js';
 import { EvidenciasTarea } from './evidencias/evidencias.service.js';
 import { RegistroFotosTarea } from './evidencias/registro.js';
+import { RevisionController } from './revision/revision.controller.js';
+import { RevisionTareas } from './revision/revision.service.js';
 import { AccesoTareas } from './acceso.js';
 import { ParametrosTareas } from './parametros.js';
 import { PlanosController } from './planos/planos.controller.js';
@@ -26,6 +28,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     AsignacionController,
     EjecucionController,
     EvidenciasController,
+    RevisionController,
   ],
   providers: [
     ParametrosTareas,
@@ -37,6 +40,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     ConsultasTareas,
     RegistroFotosTarea,
     EvidenciasTarea,
+    RevisionTareas,
     ...PUERTOS_TAREAS,
   ],
   exports: [ParametrosTareas],

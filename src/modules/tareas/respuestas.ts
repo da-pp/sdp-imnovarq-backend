@@ -269,3 +269,18 @@ export const entregada = esquema(
   }),
   'Ronda entregada; la tarea queda En revisión',
 );
+
+export const aprobada = esquema(
+  'TareaAprobada',
+  z.strictObject({
+    tareaId: z.uuid(),
+    estado: estadoTarea,
+    version: z.number().int(),
+    atrasoDias: z
+      .number()
+      .int()
+      .describe('Días de obra entre el fin planificado y hoy (CA-7.2)'),
+    hitoAprobado: z.boolean(),
+  }),
+  'Tarea aprobada (CA-6.2)',
+);

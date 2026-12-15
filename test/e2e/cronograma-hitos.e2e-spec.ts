@@ -123,6 +123,13 @@ describe('Hitos y cuotas (RF-9)', () => {
         cuotaId: cuota.id,
       },
     ]);
+    // 007 S12: el hito de una tarea se aprueba al aprobar la tarea; a mano,
+    // solo si la tarea ya está aprobada (las aprobadas antes de la 007).
+    esProblema(await aprobar(obra.id, hitoId), 409, 'TRANSICION_INVALIDA');
+    await ctx.prisma.tarea.update({
+      where: { id: ids.b },
+      data: { estado: 'APROBADA' },
+    });
     const r = await aprobar(obra.id, hitoId);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body.aprobadoEn).toBeTruthy();
@@ -143,10 +150,11 @@ describe('Hitos y cuotas (RF-9)', () => {
       409,
       'HITO_YA_APROBADO',
     );
+    // 007: una tarea aprobada no se elimina (estados.md), antes que por su hito.
     esProblema(
       await api.lote(obra.id, [{ tipo: 'eliminar', tareaId: ids.b }]),
       409,
-      'HITO_YA_APROBADO',
+      'TRANSICION_INVALIDA',
     );
     expect(await ctx.prisma.hito.count({ where: { id: hitoId } })).toBe(1);
   });

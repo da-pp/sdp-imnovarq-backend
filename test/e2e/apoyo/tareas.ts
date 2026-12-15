@@ -1,4 +1,5 @@
 // Apoyo de los e2e de la spec 007: obra con tareas enviadas y acciones del ciclo.
+import sharp from 'sharp';
 import type { Contexto } from './app-de-prueba.js';
 import { apiCronograma } from './cronograma.js';
 import { type Sesion, sesionComo } from './sesion.js';
@@ -129,8 +130,61 @@ export function apiTareas(ctx: Contexto, arq: Sesion, adm: Sesion) {
     return fotoId;
   }
 
+  /** Foto JPEG chica, válida para sharp. */
+  const jpeg = () =>
+    sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#808080' },
+    })
+      .jpeg()
+      .toBuffer();
+
+  /** Aceptada, con la obra en curso e iniciada. */
+  async function obraEnCurso() {
+    const o = await obraAceptada();
+    await ctx.prisma.obra.update({
+      where: { id: o.obra.id },
+      data: { estado: 'EN_CURSO' },
+    });
+    const r = await accion(o.tareaId, 'iniciar', o.contratista);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return o;
+  }
+
+  /** Entrega una ronda con `n` fotos nuevas; devuelve sus ids. */
+  async function entregar(
+    tareaId: string,
+    s: Sesion,
+    n = 2,
+    comentario = 'Terminado',
+  ) {
+    const fotoIds: string[] = [];
+    for (let i = 0; i < n; i++)
+      fotoIds.push(await subirFoto(tareaId, s, await jpeg()));
+    const r = await accion(tareaId, 'entregas', s, {
+      id: crypto.randomUUID(),
+      comentario,
+      fotoIds,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return fotoIds;
+  }
+
+  /** En revisión con una ronda de dos fotos. */
+  async function obraEnRevision() {
+    const o = await obraEnCurso();
+    const fotoIds = await entregar(o.tareaId, o.contratista);
+    return { ...o, fotoIds };
+  }
+
+  const calificacion = { calidad: 5, puntualidad: 4, limpieza: 3 };
+
   return {
     ...cron,
+    jpeg,
+    obraEnCurso,
+    entregar,
+    obraEnRevision,
+    calificacion,
     iniciarFoto,
     enviarTrozo,
     subirFoto,
