@@ -25,6 +25,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
 import { CobrosModule } from './modules/cobros/cobros.module.js';
 import { ObrasModule } from './modules/obras/obras.module.js';
 import { CronogramaModule } from './modules/cronograma/cronograma.module.js';
+import { TareasModule } from './modules/tareas/tareas.module.js';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { CronogramaModule } from './modules/cronograma/cronograma.module.js';
     CobrosModule,
     ObrasModule,
     CronogramaModule,
+    TareasModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

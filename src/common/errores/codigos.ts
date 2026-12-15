@@ -223,6 +223,28 @@ export const CATALOGO_ERRORES = {
   },
   HITO_YA_APROBADO: { status: 409, titulo: 'El hito ya está aprobado' },
   FERIADO_DUPLICADO: { status: 409, titulo: 'Ya hay un feriado en esa fecha' },
+  // Spec 007
+  CONTRATISTA_NO_HABILITADO: {
+    status: 422,
+    titulo: 'El contratista no está habilitado (ART o seguro vencidos)',
+  },
+  REASIGNACION_REQUERIDA: {
+    status: 409,
+    titulo: 'La tarea ya fue enviada: para cambiar el contratista, reasignala',
+  },
+  TAREA_MODIFICADA: {
+    status: 409,
+    titulo: 'La tarea cambió mientras la mirabas; recargala',
+  },
+  FOTO_REQUERIDA: { status: 422, titulo: 'Subí al menos una foto' },
+  MATERIALES_NO_ENTREGADOS: {
+    status: 409,
+    titulo: 'Los materiales de la tarea todavía no se entregaron',
+  },
+  CANTIDADES_NO_CUADRAN: {
+    status: 422,
+    titulo: 'Las cantidades repartidas no suman lo que tenía la tarea',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

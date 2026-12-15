@@ -116,6 +116,26 @@ const esquema = z
       .max(30)
       .default(2),
     CRONOGRAMA_HORA_ALERTAS: z.coerce.number().int().min(0).max(23).default(7),
+    // Spec 007: horas sin respuesta antes del recordatorio (CA-3.4) y límites de
+    // las fotos de una entrega (spec §6). Pasan a parámetros del estudio con la 020.
+    TAREAS_HORAS_RECORDATORIO: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(168)
+      .default(24),
+    TAREAS_FOTOS_POR_ENTREGA: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(20),
+    TAREAS_FOTO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(50 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')
