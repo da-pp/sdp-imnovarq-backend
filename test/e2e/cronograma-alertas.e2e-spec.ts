@@ -175,14 +175,12 @@ describe('Alertas del cronograma (RF-11)', () => {
       contratista.email,
       'TAREAS_REPROGRAMADAS',
     ).length;
-    await ctx.app
-      .get(LineaBaseService)
-      .alReanudar({
-        obraId: obra.id,
-        presupuestoId: '',
-        clienteId: '',
-        motivo: 'Paró',
-      });
+    await ctx.app.get(LineaBaseService).alReanudar({
+      obraId: obra.id,
+      presupuestoId: '',
+      clienteId: '',
+      motivo: 'Paró',
+    });
     const m = await esperarA(async () =>
       ctx.dobles.notificador
         .de(contratista.email, 'TAREAS_REPROGRAMADAS')
