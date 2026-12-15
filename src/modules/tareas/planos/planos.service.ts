@@ -5,7 +5,7 @@ import { ArchivosService } from '../../archivos/archivos.service.js';
 import { tipoReal } from '../../archivos/tipos.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoTareas } from '../acceso.js';
-import { editableAlcance } from '../dominio/estados.js';
+import { editablePlanos } from '../dominio/estados.js';
 
 /** Como los adjuntos de la ficha (005): imagen o PDF, hasta 10 MB. */
 export const TAMANO_MAXIMO_PLANO = 10 * 1024 * 1024;
@@ -51,7 +51,7 @@ export class PlanosTarea {
     archivo: ArchivoSubido | undefined,
   ) {
     const t = await this.acceso.deArquitecta(u, tareaId);
-    if (!editableAlcance(t.estado))
+    if (!editablePlanos(t.estado))
       throw new ErrorNegocio(
         'TRANSICION_INVALIDA',
         'La tarea ya está aprobada',
@@ -83,7 +83,7 @@ export class PlanosTarea {
 
   async borrar(u: UsuarioActual, tareaId: string, archivoId: string) {
     const t = await this.acceso.deArquitecta(u, tareaId);
-    if (!editableAlcance(t.estado))
+    if (!editablePlanos(t.estado))
       throw new ErrorNegocio(
         'TRANSICION_INVALIDA',
         'La tarea ya está aprobada',

@@ -96,7 +96,7 @@ export async function asignarItems(
   if (!editableAlcance(t.estado))
     throw new ErrorNegocio(
       'TRANSICION_INVALIDA',
-      'La tarea ya está aprobada: su alcance no cambia',
+      'La tarea ya fue enviada a un contratista: su alcance no cambia',
     );
   const ids = [...new Set(pedido.map((p) => p.itemId))];
   const items = await tx.itemPresupuesto.findMany({
@@ -127,7 +127,7 @@ export async function asignarItems(
       if (otras.some((o) => !editableAlcance(o.tarea.estado)))
         throw new ErrorNegocio(
           'VALIDACION',
-          'Parte de ese ítem ya está en una tarea aprobada: asigná una cantidad',
+          'Parte de ese ítem ya está en una tarea enviada: asigná una cantidad',
         );
       for (const o of otras) afectadas.add(o.tareaId);
       await tx.tareaItem.deleteMany({
@@ -195,7 +195,7 @@ export async function fijarMonto(
   if (!editableAlcance(t.estado))
     throw new ErrorNegocio(
       'TRANSICION_INVALIDA',
-      'La tarea ya está aprobada: su monto no cambia',
+      'La tarea ya fue enviada a un contratista: su monto no cambia',
     );
   const antes = t.montoContratista?.toFixed(2) ?? null;
   await tx.tarea.update({

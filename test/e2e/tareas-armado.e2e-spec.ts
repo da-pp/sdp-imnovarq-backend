@@ -246,6 +246,40 @@ describe('Armado de tareas (RF-1)', () => {
     await api.aplicar(obra.id, [{ tipo: 'duracion', tareaId, horas: '12' }]);
   });
 
+  it('monto e ítems solo cambian mientras nadie aceptó la tarea: Planificada o Rechazada (CA-1.2, CA-3.1)', async () => {
+    const { obra, tareaId, itemId } = await obraConUna();
+    for (const estado of ['ASIGNADA', 'ACEPTADA', 'EN_CURSO'] as const) {
+      await ctx.prisma.tarea.update({
+        where: { id: tareaId },
+        data: { estado },
+      });
+      esProblema(
+        await api.lote(obra.id, [{ tipo: 'monto', tareaId, monto: '700.00' }]),
+        409,
+        'TRANSICION_INVALIDA',
+      );
+      esProblema(
+        await api.lote(obra.id, [
+          { tipo: 'asignarItems', tareaId, items: [{ itemId, cantidad: '5' }] },
+        ]),
+        409,
+        'TRANSICION_INVALIDA',
+      );
+    }
+    expect((await tareaDb(tareaId)).montoContratista?.toFixed(2)).toBe(
+      '600.00',
+    );
+    // Rechazada: antes de reasignar, la Arquitecta puede ajustar el monto.
+    await ctx.prisma.tarea.update({
+      where: { id: tareaId },
+      data: { estado: 'RECHAZADA' },
+    });
+    await api.aplicar(obra.id, [{ tipo: 'monto', tareaId, monto: '700.00' }]);
+    expect((await tareaDb(tareaId)).montoContratista?.toFixed(2)).toBe(
+      '700.00',
+    );
+  });
+
   it('planos: la Arquitecta los sube y borra; los ve el contratista de la tarea y nadie más (CA-1.2, CA-3.1)', async () => {
     const { tareaId } = await obraConUna();
     const subir = (cuerpo: Buffer, s: Sesion = arq) =>

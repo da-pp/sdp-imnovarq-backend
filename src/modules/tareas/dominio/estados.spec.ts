@@ -6,6 +6,7 @@ import {
   type AccionTarea,
   type EstadoTarea,
   editableAlcance,
+  editablePlanos,
   editablePlan,
   eliminable,
   obraPermite,
@@ -120,7 +121,10 @@ describe('Máquina de estados de la tarea', () => {
     expect(eliminable('ASIGNADA', 0)).toBe(false);
     expect(editablePlan('PLANIFICADA')).toBe(true);
     expect(editablePlan('ASIGNADA')).toBe(false);
-    expect(editableAlcance('EN_CURSO')).toBe(true);
-    expect(editableAlcance('APROBADA')).toBe(false);
+    expect(editableAlcance('RECHAZADA')).toBe(true);
+    expect(editableAlcance('ACEPTADA')).toBe(false);
+    expect(editableAlcance('EN_CURSO')).toBe(false);
+    expect(editablePlanos('EN_CURSO')).toBe(true);
+    expect(editablePlanos('APROBADA')).toBe(false);
   });
 });

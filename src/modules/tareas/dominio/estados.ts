@@ -133,6 +133,13 @@ export const eliminable = (estado: EstadoTarea, asignaciones: number) =>
 /** Solo en Planificada se edita el plan de la tarea (unir, dividir, previsto). */
 export const editablePlan = (estado: EstadoTarea) => estado === 'PLANIFICADA';
 
-/** Ítems y monto se editan mientras no esté aprobada ni cancelada. */
+/**
+ * Ítems y monto se editan mientras ningún contratista los aceptó: en
+ * Planificada, o en Rechazada antes de reasignar (N-027, T040).
+ */
 export const editableAlcance = (estado: EstadoTarea) =>
+  estado === 'PLANIFICADA' || estado === 'RECHAZADA';
+
+/** Los planos se agregan o quitan hasta que la tarea se aprueba. */
+export const editablePlanos = (estado: EstadoTarea) =>
   !['APROBADA', 'PAGADA', 'CANCELADA'].includes(estado);
