@@ -17,6 +17,7 @@ import { EvidenciasTarea } from './evidencias/evidencias.service.js';
 import { RegistroFotosTarea } from './evidencias/registro.js';
 import { GaleriaController } from './galeria/galeria.controller.js';
 import { GaleriaObra } from './galeria/galeria.service.js';
+import { ListaTareas, ListaTareasController } from './consultas/lista.js';
 import { PagosController } from './pagos/pagos.controller.js';
 import { PagosTareas } from './pagos/pagos.service.js';
 import { RevisionController } from './revision/revision.controller.js';
@@ -39,6 +40,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
   ],
   // PagosController antes: tareas/a-pagar es más específica que tareas/:id.
   controllers: [
+    ListaTareasController,
     PagosController,
     PlanosController,
     AsignacionController,
@@ -58,6 +60,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     TrabajosTareas,
     EjecucionTareas,
     ConsultasTareas,
+    ListaTareas,
     RegistroFotosTarea,
     EvidenciasTarea,
     RevisionTareas,

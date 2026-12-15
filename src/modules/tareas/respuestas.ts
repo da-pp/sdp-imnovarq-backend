@@ -326,3 +326,29 @@ export const aPagar = esquema(
   ),
   'Tareas aprobadas a pagar (CA-6.2)',
 );
+
+export const tareasDeObra = esquema(
+  'TareasDeObra',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      titulo: z.string(),
+      estado: estadoTarea,
+      etapaId: z.uuid(),
+      contratista: z
+        .strictObject({
+          id: z.uuid(),
+          nombre: z.string(),
+          apellido: z.string(),
+        })
+        .nullable(),
+      monto: z.string().nullable(),
+      inicio: z.iso.date().nullable(),
+      fin: z.iso.date().nullable(),
+      inicioReal: z.iso.datetime().nullable(),
+      aprobadaEn: z.iso.datetime().nullable(),
+      ronda: z.number().int(),
+    }),
+  ),
+  'Tareas de la obra por estado (plan §6); Administración, solo aprobadas o pagadas',
+);

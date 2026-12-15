@@ -207,4 +207,41 @@ describe('Visibilidad de tareas y evidencias (RF-10)', () => {
     expect(cand.status, JSON.stringify(cand.body)).toBe(200);
     expect(JSON.stringify(cand.body)).toMatch(/calidad|promedio|calificacion/i);
   });
+
+  it('GET /obras/{id}/tareas: la Arquitecta ve todas con ronda y monto; Administración solo aprobadas o pagadas, sin calificación; el resto 403 (plan §6)', async () => {
+    const ruta = `/obras/${o.obra.id}/tareas`;
+    const deArq = await api.get(ruta, arq);
+    expect(deArq.status, JSON.stringify(deArq.body)).toBe(200);
+    const t = deArq.body.find((x: { id: string }) => x.id === o.tareaId);
+    expect(t).toMatchObject({
+      estado: 'APROBADA',
+      ronda: 1,
+      contratista: { id: o.contratista.usuarioId },
+    });
+    expect(t.monto).toMatch(/^\d+\.\d{2}$/);
+    expect(t.aprobadaEn).not.toBeNull();
+
+    const filtrada = await api.get(`${ruta}?estado=PLANIFICADA`, arq);
+    expect(filtrada.status).toBe(200);
+    expect(
+      filtrada.body.every(
+        (x: { estado: string }) => x.estado === 'PLANIFICADA',
+      ),
+    ).toBe(true);
+
+    const deAdm = await api.get(ruta, adm);
+    expect(deAdm.status).toBe(200);
+    expect(deAdm.body.map((x: { estado: string }) => x.estado)).toEqual([
+      'APROBADA',
+    ]);
+    expect(JSON.stringify(deAdm.body)).not.toMatch(
+      /calificacion|fotos|ubicacion/i,
+    );
+
+    for (const s of [o.contratista, o.cliente, dis, contacto])
+      expect((await api.get(ruta, s)).status).toBe(403);
+    expect(
+      (await api.get(`/obras/${crypto.randomUUID()}/tareas`, arq)).status,
+    ).toBe(404);
+  });
 });
