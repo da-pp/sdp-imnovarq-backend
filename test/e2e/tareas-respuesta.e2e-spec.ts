@@ -8,6 +8,7 @@ import {
 } from './apoyo/app-de-prueba.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { apiTareas } from './apoyo/tareas.js';
+import { BarridoTareas } from '../../src/modules/tareas/avisos/trabajos.js';
 
 describe('Respuesta del contratista (RF-3)', () => {
   let ctx: Contexto;
@@ -239,5 +240,44 @@ describe('Respuesta del contratista (RF-3)', () => {
     expect(d.body.montoContratista).toBe('600.00');
     expect(d.body.alcance).toBeUndefined();
     expect(d.body.direccion).toBeUndefined();
+  });
+
+  it('recordatorio a las 24 h, una sola vez; la reasignación vuelve a contar (CA-3.4)', async () => {
+    const { tareaId, contratista } = await api.obraAsignada();
+    const barrido = ctx.app.get(BarridoTareas, { strict: false });
+    const recordatorios = (email: string) =>
+      ctx.dobles.notificador.de(email, 'TAREA_RECORDATORIO').length;
+    let corrido = 0;
+    const avanzar = (ms: number) => {
+      ctx.dobles.reloj.avanzar(ms);
+      corrido += ms;
+    };
+    try {
+      avanzar(24 * 3_600_000 - 60_000);
+      await barrido.recordatorios();
+      expect(recordatorios(contratista.email)).toBe(0);
+      avanzar(120_000);
+      await barrido.recordatorios();
+      expect(recordatorios(contratista.email)).toBe(1);
+      expect(
+        ctx.dobles.notificador.de(arq.email, 'TAREA_SIN_RESPUESTA').length,
+      ).toBeGreaterThan(0);
+      await barrido.recordatorios();
+      expect(recordatorios(contratista.email)).toBe(1);
+
+      const nuevo = await sesionComo(ctx, 'CONTRATISTA');
+      const r = await api.accion(tareaId, 'reasignar', arq, {
+        contratistaId: nuevo.usuarioId,
+        motivo: 'No respondió',
+      });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      await barrido.recordatorios();
+      expect(recordatorios(nuevo.email)).toBe(0);
+      avanzar(24 * 3_600_000 + 60_000);
+      await barrido.recordatorios();
+      expect(recordatorios(nuevo.email)).toBe(1);
+    } finally {
+      ctx.dobles.reloj.avanzar(-corrido);
+    }
   });
 });

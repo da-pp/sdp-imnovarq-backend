@@ -46,6 +46,8 @@ export const MOTIVOS_CLIENTE = {
   SUSPENSION: 'Reprogramación por suspensión de la obra.',
   ADICIONAL: 'Adicional aprobado.',
   EXTERNO: 'Reprogramación por cambios de fechas de la obra.',
+  // 007: sin decir qué tarea ni por qué (el cliente no ve tareas).
+  BLOQUEO: 'Reprogramación por un imprevisto en la obra.',
 } as const;
 
 export type Calculo = { estado: EstadoCronograma; resultado: Resultado };

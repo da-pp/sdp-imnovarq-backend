@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { CronogramaModule } from '../cronograma/cronograma.module.js';
@@ -5,6 +6,8 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { AsignacionController } from './asignacion/asignacion.controller.js';
 import { AsignacionTareas } from './asignacion/asignacion.service.js';
 import { AvisosTareas } from './avisos/avisos.service.js';
+import { BarridoTareas, TrabajosTareas } from './avisos/trabajos.js';
+import { COLA_TAREAS } from './eventos.js';
 import { ConsultasTareas } from './consultas/consultas.service.js';
 import { EjecucionController } from './ejecucion/ejecucion.controller.js';
 import { EjecucionTareas } from './ejecucion/ejecucion.service.js';
@@ -26,7 +29,13 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
 
 /** Spec 007: ciclo de ejecución de las tareas (plan §4). */
 @Module({
-  imports: [TareasPuertosModule, ArchivosModule, ObrasModule, CronogramaModule],
+  imports: [
+    TareasPuertosModule,
+    ArchivosModule,
+    ObrasModule,
+    CronogramaModule,
+    BullModule.registerQueue({ name: COLA_TAREAS }),
+  ],
   // PagosController antes: tareas/a-pagar es más específica que tareas/:id.
   controllers: [
     PagosController,
@@ -43,6 +52,8 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     PlanosTarea,
     AsignacionTareas,
     AvisosTareas,
+    BarridoTareas,
+    TrabajosTareas,
     EjecucionTareas,
     ConsultasTareas,
     RegistroFotosTarea,

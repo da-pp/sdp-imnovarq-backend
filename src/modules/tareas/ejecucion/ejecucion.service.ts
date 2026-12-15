@@ -185,7 +185,12 @@ export class EjecucionTareas {
       async (tx, t) => {
         if (u.perfil === 'CONTRATISTA') await this.vigente(tx, t, u);
         await tx.bloqueoTarea.create({
-          data: { tareaId, motivo: pedido.motivo, bloqueadaPor: u.id },
+          data: {
+            tareaId,
+            motivo: pedido.motivo,
+            bloqueadaPor: u.id,
+            bloqueadaEn: this.reloj.ahora(),
+          },
         });
         await this.auditoria.registrar(
           {

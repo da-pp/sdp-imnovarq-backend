@@ -175,7 +175,12 @@ export class AsignacionTareas {
             'ENVIAR',
           );
           const a = await tx.asignacionTarea.create({
-            data: { tareaId: t.id, contratistaId: c.id, enviadaPor: u.id },
+            data: {
+              tareaId: t.id,
+              contratistaId: c.id,
+              enviadaPor: u.id,
+              enviadaEn: this.reloj.ahora(),
+            },
           });
           await aplicarTransicion(tx, tarea, destino, {
             usuarioId: u.id,
@@ -289,6 +294,7 @@ export class AsignacionTareas {
             tareaId,
             contratistaId: pedido.contratistaId,
             enviadaPor: u.id,
+            enviadaEn: ahora,
           },
         });
         await aplicarTransicion(tx, tarea, destino, {

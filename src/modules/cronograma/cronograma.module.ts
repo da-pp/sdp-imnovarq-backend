@@ -54,6 +54,11 @@ import {
     ...PUERTOS_CRONOGRAMA,
   ],
   // Spec 007: tareas recalcula y detecta conflictos con el mismo lector y motor.
-  exports: [CambiosCronograma, LectorCronograma, DISPONIBILIDAD_CONTRATISTA],
+  exports: [
+    CambiosCronograma,
+    LectorCronograma,
+    RecalculosExternos,
+    DISPONIBILIDAD_CONTRATISTA,
+  ],
 })
 export class CronogramaModule {}
