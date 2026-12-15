@@ -6,6 +6,7 @@ import {
   type TareasAsignadasPort,
 } from '../../obras/puertos/puertos.js';
 import { ConfigService } from '@nestjs/config';
+import { ACEPTADAS } from '../../tareas/dominio/estados.js';
 import type { HitosPort } from '../../cobros/puertos/puertos.js';
 
 /**
@@ -71,8 +72,18 @@ export class TareasAsignadasCompuesto
     return filas.map((f) => f.contratistaPrevistoId as string);
   }
 
-  obrasDeContratista(): Promise<string[]> {
-    return Promise.resolve([]);
+  /** 007 CA-3.5: obras donde tiene una tarea aceptada o posterior (su asignación vigente). */
+  async obrasDeContratista(contratistaId: string): Promise<string[]> {
+    const filas = await this.prisma.tarea.findMany({
+      where: {
+        contratistaPrevistoId: contratistaId,
+        estado: { in: [...ACEPTADAS] },
+        asignacionVigente: { contratistaId },
+      },
+      select: { obraId: true },
+      distinct: ['obraId'],
+    });
+    return filas.map((f) => f.obraId);
   }
 }
 
