@@ -8,6 +8,8 @@ import { AvisosTareas } from './avisos/avisos.service.js';
 import { ConsultasTareas } from './consultas/consultas.service.js';
 import { EjecucionController } from './ejecucion/ejecucion.controller.js';
 import { EjecucionTareas } from './ejecucion/ejecucion.service.js';
+import { EvidenciasController } from './evidencias/evidencias.controller.js';
+import { EvidenciasTarea } from './evidencias/evidencias.service.js';
 import { RegistroFotosTarea } from './evidencias/registro.js';
 import { AccesoTareas } from './acceso.js';
 import { ParametrosTareas } from './parametros.js';
@@ -19,7 +21,12 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
 /** Spec 007: ciclo de ejecución de las tareas (plan §4). */
 @Module({
   imports: [TareasPuertosModule, ArchivosModule, ObrasModule, CronogramaModule],
-  controllers: [PlanosController, AsignacionController, EjecucionController],
+  controllers: [
+    PlanosController,
+    AsignacionController,
+    EjecucionController,
+    EvidenciasController,
+  ],
   providers: [
     ParametrosTareas,
     AccesoTareas,
@@ -29,6 +36,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     EjecucionTareas,
     ConsultasTareas,
     RegistroFotosTarea,
+    EvidenciasTarea,
     ...PUERTOS_TAREAS,
   ],
   exports: [ParametrosTareas],

@@ -212,3 +212,60 @@ export const detalle = esquema(
   }),
   'Detalle de una tarea proyectado por perfil (Constitución II)',
 );
+
+const foto = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+  mime: z.string(),
+  bytes: z.number().int(),
+  miniatura: z.boolean(),
+  tomadaEn: z.iso.datetime(),
+  origenFecha: z.enum(['EXIF', 'DISPOSITIVO', 'SERVIDOR']),
+  publicada: z.boolean(),
+  ubicacion: z
+    .strictObject({
+      latitud: z.string(),
+      longitud: z.string(),
+      precisionM: z.number().int().nullable(),
+      origen: z.string().nullable(),
+    })
+    .nullable()
+    .optional()
+    .describe('Solo para la Arquitecta (CA-6.6)'),
+});
+
+export const fotosDeTarea = esquema(
+  'FotosDeTarea',
+  z.strictObject({
+    rondas: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        ronda: z.number().int(),
+        tipo: z.enum(['ENTREGA', 'CORRECCION']),
+        comentario: z.string(),
+        entregadaEn: z.iso.datetime(),
+        revision: z
+          .strictObject({
+            resultado: z.enum(['APROBADA', 'CON_CORRECCIONES']),
+            comentario: z.string().nullable(),
+            fecha: z.iso.datetime(),
+          })
+          .nullable(),
+        fotos: z.array(foto),
+      }),
+    ),
+    sinEntregar: z.array(foto),
+  }),
+  'Fotos de la tarea por ronda (RF-5, CA-7.1)',
+);
+
+export const entregada = esquema(
+  'EntregaDeTarea',
+  z.strictObject({
+    tareaId: z.uuid(),
+    estado: estadoTarea,
+    version: z.number().int(),
+    ronda: z.number().int(),
+  }),
+  'Ronda entregada; la tarea queda En revisión',
+);

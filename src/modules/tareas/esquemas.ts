@@ -67,7 +67,8 @@ export const entrega = z.strictObject({
   id,
   version,
   comentario: z.string().trim().min(1).max(2000),
-  fotoIds: z.array(id).min(1).max(100),
+  /** Vacío → 422 FOTO_REQUERIDA (CA-5.1), no un error de forma. */
+  fotoIds: z.array(id).max(100),
 });
 export type Entrega = z.infer<typeof entrega>;
 
