@@ -199,7 +199,7 @@ describe('Alertas del cronograma (RF-11)', () => {
     expect(estados.map((t) => t.estado)).toEqual(['ACEPTADA', 'ACEPTADA']);
   });
 
-  it('un cambio de turno con las mismas fechas también avisa (007 CA-2.5)', async () => {
+  it('un cambio de turno con las mismas fechas también avisa y no cambia el estado (007 CA-2.5)', async () => {
     const { obra, contratista, ids } = await enCurso(false);
     const antes = ctx.dobles.notificador.de(
       contratista.email,
@@ -226,6 +226,11 @@ describe('Alertas del cronograma (RF-11)', () => {
         ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS')
           .length > despues,
     );
+    // CA-2.5: el aviso no cambia el estado de la tarea.
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: ids.a } }))
+        .estado,
+    ).toBe('ACEPTADA');
   });
 
   it('a la Arquitecta: tarea sin iniciar y por vencer, con los estados reales de la 007 (CA-11.1)', async () => {

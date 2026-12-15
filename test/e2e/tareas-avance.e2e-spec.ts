@@ -117,7 +117,7 @@ describe('Avance e integración (RF-11)', () => {
     expect(typeof t?.desvioRealDias, JSON.stringify(t)).toBe('number');
   });
 
-  it('encargo: cada tarea pesa por el precio de su partida (CA-11.3)', async () => {
+  it('encargo: cada tarea pesa por el precio de su partida; el ejecutado es esa parte del total (CA-11.3, CA-11.4)', async () => {
     const o = await api.obraConTres();
     const p1 = await ctx.prisma.partida.create({
       data: {
@@ -159,6 +159,17 @@ describe('Avance e integración (RF-11)', () => {
     const r = await avances(o.obra.id, o.presupuesto.id);
     expect(r.carpeta).toBe('75.00');
     expect(r.lista).toBe('75.00');
+    // CA-11.4, real y con una fracción parcial: el 75 % del total aceptado,
+    // al centavo (el redondeo no se aleja más de medio centavo).
+    const p = await api.get(`/presupuestos/${o.presupuesto.id}`);
+    const { ejecutado } = await ctx.app
+      .get<ComprometidoPort>(COMPROMETIDO)
+      .montos(o.obra.id, p.body.moneda);
+    const total = Math.round(Number(p.body.totales.total) * 100);
+    expect(ejecutado).toMatch(/^\d+\.\d{2}$/);
+    expect(
+      Math.abs(Math.round(Number(ejecutado) * 100) - (total * 3) / 4),
+    ).toBeLessThanOrEqual(0.5);
   });
 
   it('obra cancelada: el avance y el ejecutado no cambian al cancelar ni al confirmar la liquidación (CA-11.1, CA-11.4)', async () => {
