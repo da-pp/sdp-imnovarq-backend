@@ -81,8 +81,9 @@ export class ArchivosController {
 
 /**
  * Protocolo tus 1.0 (POST crea, HEAD consulta el offset, PATCH envía trozos,
- * DELETE cancela). Metadatos: entidad (ambiente | relevamiento), entidadId,
- * nombre y tipo. Fuera de OpenAPI: lo habla el cliente tus de la web.
+ * DELETE cancela). Metadatos: entidad, entidadId, nombre y tipo, más los de
+ * cada entidad. El permiso depende de la entidad: lo aplica SubidasTus con su
+ * RegistroEntidadesArchivo (007). Fuera de OpenAPI: lo habla el cliente tus.
  */
 @ApiExcludeController()
 @Controller('archivos/subidas')
@@ -90,7 +91,6 @@ export class SubidasController {
   constructor(private readonly subidas: SubidasTus) {}
 
   @Post()
-  @Requiere('clientes-citas-relevamiento', 'EDITAR')
   crear(@Req() req: Request, @Res() res: Response) {
     return this.subidas.handle(req, res);
   }
@@ -106,7 +106,6 @@ export class SubidasController {
   }
 
   @Head(':id')
-  @Requiere('clientes-citas-relevamiento', 'EDITAR')
   consultar(
     @Param('id') subidaId: string,
     @Actual() u: UsuarioActual,
@@ -117,7 +116,6 @@ export class SubidasController {
   }
 
   @Patch(':id')
-  @Requiere('clientes-citas-relevamiento', 'EDITAR')
   enviarTrozo(
     @Param('id') subidaId: string,
     @Actual() u: UsuarioActual,
@@ -128,7 +126,6 @@ export class SubidasController {
   }
 
   @Delete(':id')
-  @Requiere('clientes-citas-relevamiento', 'EDITAR')
   cancelar(
     @Param('id') subidaId: string,
     @Actual() u: UsuarioActual,

@@ -8,6 +8,7 @@ import { AvisosTareas } from './avisos/avisos.service.js';
 import { ConsultasTareas } from './consultas/consultas.service.js';
 import { EjecucionController } from './ejecucion/ejecucion.controller.js';
 import { EjecucionTareas } from './ejecucion/ejecucion.service.js';
+import { RegistroFotosTarea } from './evidencias/registro.js';
 import { AccesoTareas } from './acceso.js';
 import { ParametrosTareas } from './parametros.js';
 import { PlanosController } from './planos/planos.controller.js';
@@ -27,6 +28,7 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
     AvisosTareas,
     EjecucionTareas,
     ConsultasTareas,
+    RegistroFotosTarea,
     ...PUERTOS_TAREAS,
   ],
   exports: [ParametrosTareas],

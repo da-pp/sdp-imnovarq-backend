@@ -33,7 +33,8 @@ export class PermisosGuard implements CanActivate {
     return true;
   }
 
-  private async permite(
+  /** También para quien decide el permiso en tiempo de ejecución (tus, por entidad). */
+  async permite(
     usuario: UsuarioActual,
     { recurso, accion }: Requisito,
   ): Promise<boolean> {

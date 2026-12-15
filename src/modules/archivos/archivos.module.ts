@@ -7,6 +7,7 @@ import {
 } from './archivos.controller.js';
 import { ArchivosService, COLA_ARCHIVOS } from './archivos.service.js';
 import { ArchivosProcesador } from './miniaturas.processor.js';
+import { RegistroEntidadesArchivo } from './registro.js';
 import { SubidasTus } from './subidas.js';
 
 /** Spec 002 (plan §5): tabla común de archivos, subida reanudable y miniaturas. */
@@ -14,8 +15,13 @@ import { SubidasTus } from './subidas.js';
   imports: [BullModule.registerQueue({ name: COLA_ARCHIVOS })],
   // Subidas antes: su ruta es más específica que archivos/:id.
   controllers: [SubidasController, ArchivosController],
-  providers: [ArchivosService, SubidasTus, ArchivosProcesador],
-  exports: [ArchivosService],
+  providers: [
+    ArchivosService,
+    RegistroEntidadesArchivo,
+    SubidasTus,
+    ArchivosProcesador,
+  ],
+  exports: [ArchivosService, RegistroEntidadesArchivo],
 })
 export class ArchivosModule implements OnModuleInit {
   constructor(@InjectQueue(COLA_ARCHIVOS) private readonly cola: Queue) {}
