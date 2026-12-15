@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
+import { CronogramaModule } from '../cronograma/cronograma.module.js';
+import { ObrasModule } from '../obras/obras.module.js';
+import { AsignacionController } from './asignacion/asignacion.controller.js';
+import { AsignacionTareas } from './asignacion/asignacion.service.js';
+import { AvisosTareas } from './avisos/avisos.service.js';
 import { AccesoTareas } from './acceso.js';
 import { ParametrosTareas } from './parametros.js';
 import { PlanosController } from './planos/planos.controller.js';
@@ -9,9 +14,16 @@ import { TareasPuertosModule } from './tareas-puertos.module.js';
 
 /** Spec 007: ciclo de ejecución de las tareas (plan §4). */
 @Module({
-  imports: [TareasPuertosModule, ArchivosModule],
-  controllers: [PlanosController],
-  providers: [ParametrosTareas, AccesoTareas, PlanosTarea, ...PUERTOS_TAREAS],
+  imports: [TareasPuertosModule, ArchivosModule, ObrasModule, CronogramaModule],
+  controllers: [PlanosController, AsignacionController],
+  providers: [
+    ParametrosTareas,
+    AccesoTareas,
+    PlanosTarea,
+    AsignacionTareas,
+    AvisosTareas,
+    ...PUERTOS_TAREAS,
+  ],
   exports: [ParametrosTareas],
 })
 export class TareasModule {}

@@ -35,7 +35,11 @@ export type EventoTarea = {
 };
 
 /** CA-6.2: avisos al cliente, a Administración y al contratista. */
-export type TareaAprobada = EventoTarea & { fotosPublicadas: number };
+export type TareaAprobada = EventoTarea & {
+  fotosPublicadas: number;
+  /** % de avance de la obra después de aprobar (CA-11.1). */
+  avance: string | null;
+};
 
 /** CA-9.1: el nuevo y el anterior reciben aviso. */
 export type TareaReasignada = EventoTarea & {
