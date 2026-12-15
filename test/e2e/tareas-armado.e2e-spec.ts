@@ -7,6 +7,7 @@ import {
   crearAppDePrueba,
   esProblema,
 } from './apoyo/app-de-prueba.js';
+import { PNG } from './apoyo/cobros.js';
 import { apiCronograma, type Gantt } from './apoyo/cronograma.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 
@@ -243,5 +244,63 @@ describe('Armado de tareas (RF-1)', () => {
     );
     // Lo que es fecha y duración sigue editable (la planificación es de la 006).
     await api.aplicar(obra.id, [{ tipo: 'duracion', tareaId, horas: '12' }]);
+  });
+
+  it('planos: la Arquitecta los sube y borra; los ve el contratista de la tarea y nadie más (CA-1.2, CA-3.1)', async () => {
+    const { tareaId } = await obraConUna();
+    const subir = (cuerpo: Buffer, s: Sesion = arq) =>
+      ctx
+        .http()
+        .post(`/api/v1/tareas/${tareaId}/planos`)
+        .set(s.auth)
+        .attach('archivo', cuerpo, {
+          filename: 'plano.png',
+          contentType: 'image/png',
+        });
+    const r = await subir(PNG);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body).toMatchObject({ nombre: 'plano.png', mime: 'image/png' });
+    esProblema(
+      await subir(Buffer.from('no es una imagen')),
+      400,
+      'ARCHIVO_INVALIDO',
+    );
+    const grande = Buffer.concat([PNG, Buffer.alloc(11 * 1024 * 1024)]);
+    esProblema(await subir(grande), 413, 'SOLICITUD_INVALIDA');
+
+    const contratista = await sesionComo(ctx, 'CONTRATISTA');
+    const otro = await sesionComo(ctx, 'CONTRATISTA');
+    const ver = (s: Sesion) =>
+      ctx
+        .http()
+        .get(`/api/v1/tareas/${tareaId}/planos/${r.body.id}`)
+        .set(s.auth);
+    // Sin enviar, el previsto todavía no la ve (CA-2.0).
+    await ctx.prisma.tarea.update({
+      where: { id: tareaId },
+      data: { contratistaPrevistoId: contratista.usuarioId },
+    });
+    esProblema(await ver(contratista), 404, 'NO_ENCONTRADO');
+    await ctx.prisma.tarea.update({
+      where: { id: tareaId },
+      data: { estado: 'ASIGNADA' },
+    });
+    const d = await ver(contratista);
+    expect(d.status).toBe(200);
+    expect(d.headers['content-type']).toContain('image/png');
+    esProblema(await ver(otro), 404, 'NO_ENCONTRADO');
+    esProblema(await ver(adm), 404, 'NO_ENCONTRADO');
+    esProblema(await subir(PNG, contratista), 403, 'SIN_PERMISO');
+
+    const b = await ctx
+      .http()
+      .delete(`/api/v1/tareas/${tareaId}/planos/${r.body.id}`)
+      .set(arq.auth);
+    expect(b.status).toBe(204);
+    const l = await ctx
+      .http()
+      .get(`/api/v1/tareas/${tareaId}/planos`)
+      .set(arq.auth);
+    expect(l.body).toEqual([]);
   });
 });

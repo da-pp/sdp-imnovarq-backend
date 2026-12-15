@@ -103,6 +103,14 @@ export class ArchivosService {
       });
       if (o) return o.clienteId;
     }
+    // Spec 007: planos y fotos de una tarea, en la carpeta del cliente de la obra.
+    if (uuid && (entidad === 'tarea' || entidad === 'tarea-plano')) {
+      const t = await this.prisma.tarea.findUnique({
+        where: { id: entidadId },
+        select: { obra: { select: { clienteId: true } } },
+      });
+      if (t) return t.obra.clienteId;
+    }
     throw new ErrorNegocio('NO_ENCONTRADO');
   }
 
@@ -176,6 +184,14 @@ export class ArchivosService {
       contenido,
       mime: miniatura ? 'image/webp' : archivo.mime,
     };
+  }
+
+  /** Borra registro, original y miniatura; el módulo dueño ya validó el permiso (007, planos). */
+  async borrar(id: string) {
+    const archivo = await this.prisma.archivo.delete({ where: { id } });
+    await this.almacenamiento.borrar(archivo.storageKey);
+    if (archivo.miniaturaKey)
+      await this.almacenamiento.borrar(archivo.miniaturaKey);
   }
 
   /** Sin control de permiso: el módulo dueño de la entidad ya lo validó (004, comprobantes). */
