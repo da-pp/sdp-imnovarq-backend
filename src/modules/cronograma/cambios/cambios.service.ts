@@ -21,7 +21,6 @@ import {
   asignarItems,
   dividir,
   fijarMonto,
-  recalcularMontos,
   unir,
 } from '../../tareas/armado/armado.js';
 import { editablePlan, eliminable } from '../../tareas/dominio/estados.js';
