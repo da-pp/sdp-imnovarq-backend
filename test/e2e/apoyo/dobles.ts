@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 // Dobles de los puertos de la spec 001 (plan §6.1). El token de inyección de
 // cada puerto es su nombre; la implementación real se registra con ese token.
 
@@ -72,6 +74,18 @@ export type TipoMensaje =
   | 'TAREA_DESBLOQUEADA' // al contratista: datos.tareaId, tarea, obra
   | 'TAREA_REASIGNADA' // al nuevo contratista: datos.tareaId, tarea, obra
   | 'TAREA_RETIRADA' // al anterior: datos.tarea, obra, motivo
+  // Spec 008: datos.obra, obraId, ambiente, numero (y marcador o comentario)
+  | 'DISENO_POR_LIBERAR' // a la Arquitecta
+  | 'DISENO_DEVUELTO' // al Diseñador, con comentario
+  | 'DISENO_PUBLICADO' // al cliente
+  | 'DISENO_LISTO_PARA_APROBAR' // al cliente
+  | 'DISENO_OBSERVACION' // al Diseñador, con marcador
+  | 'DISENO_OBSERVACION_DEVUELTA' // al Diseñador, con marcador y comentario
+  | 'DISENO_AMBIENTE_APROBADO' // a Arq y Dis
+  | 'DISENO_REABIERTO' // al Diseñador y al cliente (paraCliente)
+  | 'DISENO_CERRADO' // a Arq y Dis
+  | 'DISENO_RECORDATORIO' // al cliente
+  | 'DISENO_SIN_RESPUESTA' // a la Arquitecta
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
@@ -243,6 +257,23 @@ export class AlmacenamientoEnMemoria {
     this.contenidos.set(destino, contenido);
     for (const g of this.guardados) if (g.key === key) g.key = destino;
     return { key: destino };
+  }
+
+  /** 008: como guardar, leyendo el archivo del disco. */
+  async guardarDesdeRuta(archivo: {
+    nombre: string;
+    tipo: string;
+    ruta: string;
+  }): Promise<{ key: string }> {
+    return this.guardar({
+      ...archivo,
+      contenido: await readFile(archivo.ruta),
+    });
+  }
+
+  /** 008: lectura en stream. */
+  async abrir(key: string): Promise<NodeJS.ReadableStream> {
+    return Readable.from([await this.descargar(key)]);
   }
 
   async guardar(archivo: {
