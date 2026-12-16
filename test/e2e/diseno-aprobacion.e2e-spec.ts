@@ -1,5 +1,21 @@
 // Spec 008, T008: aprobación, cierre del diseño y reapertura por adicional (RF-6, RF-7, RF-8).
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
+import {
+  CHAT_DISENO,
+  type ChatDisenoPort,
+} from '../../src/modules/diseno/puertos/puertos.js';
+import {
+  DOCUMENTOS,
+  type DocumentosPort,
+} from '../../src/modules/obras/puertos/puertos.js';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -23,6 +39,9 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
     api = apiDiseno(ctx, arq, adm);
   });
   afterAll(() => ctx?.cerrar());
+
+  const chat = () => ctx.app.get<ChatDisenoPort>(CHAT_DISENO);
+  const documentos = () => ctx.app.get<DocumentosPort>(DOCUMENTOS);
 
   const condicionDiseno = async (obraId: string) =>
     (
@@ -53,8 +72,14 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
     });
 
   it('solo se aprueba lo que el Diseñador marcó listo; queda la constancia y avisa (CA-6.1, CA-6.2, CA-6.4)', async () => {
+    const archivar = vi.spyOn(documentos(), 'alAprobarDiseno');
+    const cerrarChat = vi.spyOn(chat(), 'alCerrar');
+    onTestFinished(() => {
+      archivar.mockRestore();
+      cerrarChat.mockRestore();
+    });
     const o = await api.obraConDiseno(['Cocina', 'Baño']);
-    const { vid } = await api.v1Publicada(o, 'Cocina');
+    const { vid, archivoId } = await api.v1Publicada(o, 'Cocina');
     esProblema(
       await api.accion(vid, 'aprobar', o.cliente, { confirmo: true }),
       409,
@@ -130,16 +155,16 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
         ? true
         : null,
     );
-    // CA-6.4: el evento para Documentos (017) salió con la versión.
-    await esperarA(async () =>
-      ctx.publicados.some(
-        (p) =>
-          p.topic === 'diseno.ambiente-aprobado' &&
-          (p.payload as { versionId: string }).versionId === vid,
-      )
-        ? true
-        : null,
-    );
+    // CA-6.4: Documentos (017) recibe la versión aprobada con sus archivos.
+    await esperarA(async () => (archivar.mock.calls.length ? true : null));
+    expect(archivar).toHaveBeenCalledWith({
+      obraId: o.obra.id,
+      ambienteId: expect.any(String),
+      versionId: vid,
+      archivoIds: [archivoId],
+    });
+    // CA-7.1: un ambiente que no cierra el diseño no cierra el chat.
+    expect(cerrarChat).not.toHaveBeenCalledWith(o.obra.id);
     const detalle = await api.get(`/diseno/versiones/${vid}`, o.cliente);
     expect(detalle.body.aprobacion).toMatchObject({ por: expect.any(String) });
     expect(detalle.body.estado).toBe('APROBADA');
@@ -171,6 +196,8 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
   });
 
   it('el último ambiente cierra el diseño: cumple la condición de inicio, avisa y cierra el chat (CA-6.3, CA-7.1)', async () => {
+    const cerrarChat = vi.spyOn(chat(), 'alCerrar');
+    onTestFinished(() => cerrarChat.mockRestore());
     const o = await api.obraConDiseno(['Cocina', 'Baño', 'Lavadero']);
     expect(await condicionDiseno(o.obra.id)).toMatchObject({ cumplida: false });
     await api.aprobarAmbiente(o, 'Cocina');
@@ -228,11 +255,17 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
       );
     await esperarA(async () => (cerrados().length ? true : null));
     expect(cerrados()).toHaveLength(1);
+    // CA-7.1: el chat de diseño se cierra una sola vez.
+    expect(
+      cerrarChat.mock.calls.filter(([id]) => id === o.obra.id),
+    ).toHaveLength(1);
     const resumen = await api.get(`/obras/${o.obra.id}/diseno`, arq);
     expect(resumen.body.cerrado).toBe(true);
   });
 
   it('se reabre solo con un adicional aceptado; la aprobación anterior queda (RF-8, CA-8.1, CA-8.2)', async () => {
+    const reabrirChat = vi.spyOn(chat(), 'alReabrir');
+    onTestFinished(() => reabrirChat.mockRestore());
     const o = await api.obraConDiseno(['Cocina']);
     const { vid } = await api.aprobarAmbiente(o, 'Cocina');
     expect(
@@ -296,6 +329,11 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
         : null,
     );
 
+    // CA-7.2: el chat de diseño se reabre.
+    await esperarA(async () =>
+      reabrirChat.mock.calls.some(([id]) => id === o.obra.id) ? true : null,
+    );
+
     // La v2 va directo al cliente y el ambiente se vuelve a aprobar.
     const v2 = await api.siguiente(o, 'Cocina');
     expect(v2.respuesta.body).toMatchObject({ estado: 'PUBLICADA', numero: 2 });
@@ -311,7 +349,57 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
     ).toBe(2);
   });
 
-  it('quitar el diseñador de una obra con versiones no se permite; cambiarlo, sí (H7)', async () => {
+  it('dos aprobaciones a la vez de los últimos ambientes cierran el diseño una sola vez (CA-6.3, R5)', async () => {
+    const o = await api.obraConDiseno(['Cocina', 'Baño']);
+    const listas = [];
+    for (const ambiente of ['Cocina', 'Baño']) {
+      const { vid } = await api.v1Publicada(o, ambiente);
+      await api.accion(vid, 'lista-para-aprobar', o.dis);
+      listas.push(vid);
+    }
+    const versiones = await Promise.all(
+      listas.map(
+        async (vid) =>
+          (
+            await ctx.prisma.versionDiseno.findUniqueOrThrow({
+              where: { id: vid },
+            })
+          ).version,
+      ),
+    );
+    const respuestas = await Promise.all(
+      listas.map((vid, i) =>
+        ctx
+          .http()
+          .post(`${API}/diseno/versiones/${vid}/aprobar`)
+          .set(o.cliente.auth)
+          .send({ version: versiones[i], confirmo: true }),
+      ),
+    );
+    expect(respuestas.map((r) => r.status)).toEqual([200, 200]);
+    // Solo la que aprobó último ve el diseño cerrado.
+    expect(
+      respuestas.filter((r) => r.body.disenoCerrado === true),
+    ).toHaveLength(1);
+    await esperarA(async () =>
+      ctx.publicados.some(
+        (p) =>
+          p.topic === 'diseno.cerrado' &&
+          (p.payload as { obraId: string }).obraId === o.obra.id,
+      )
+        ? true
+        : null,
+    );
+    expect(
+      ctx.publicados.filter(
+        (p) =>
+          p.topic === 'diseno.cerrado' &&
+          (p.payload as { obraId: string }).obraId === o.obra.id,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('quitar el diseñador de una obra con versiones no se permite; cambiarlo, sí (H6)', async () => {
     const o = await api.obraConDiseno(['Cocina']);
     await api.v1PorLiberar(o);
     const quitar = await ctx
