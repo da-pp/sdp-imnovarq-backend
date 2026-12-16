@@ -210,7 +210,7 @@ describe('Reasignación desde cada estado (RF-9)', () => {
     );
   });
 
-  it('el nuevo no ve las rondas del anterior; desde Aprobada o con la obra cancelada → 409 (CA-9.2)', async () => {
+  it('el nuevo no ve las rondas del anterior; la Arquitecta ve todo el historial (CA-9.2)', async () => {
     const o = await api.obraEnRevision();
     const c = await api.accion(o.tareaId, 'pedir-correcciones', arq, {
       comentario: 'Rehacer',
@@ -227,7 +227,9 @@ describe('Reasignación desde cada estado (RF-9)', () => {
     expect(todas.body.rondas).toHaveLength(1);
     const d = await api.get(`/tareas/${o.tareaId}`);
     expect(d.body.historialAsignaciones).toHaveLength(2);
+  });
 
+  it('desde Aprobada → 409 (CA-9.2)', async () => {
     const aprobada = await api.obraAsignada();
     await ctx.prisma.tarea.update({
       where: { id: aprobada.tareaId },
@@ -238,6 +240,9 @@ describe('Reasignación desde cada estado (RF-9)', () => {
       409,
       'TRANSICION_INVALIDA',
     );
+  });
+
+  it('con la obra cancelada → 409 (CA-9.2)', async () => {
     const cancelada = await api.obraAsignada();
     await ctx.prisma.obra.update({
       where: { id: cancelada.obra.id },
