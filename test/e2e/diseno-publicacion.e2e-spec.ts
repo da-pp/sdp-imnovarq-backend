@@ -7,7 +7,7 @@ import {
   esperarA,
   esProblema,
 } from './apoyo/app-de-prueba.js';
-import { apiDiseno, dwg, jpegConExif, pdf, png } from './apoyo/diseno.js';
+import { apiDiseno, dwg, jpegConExif, pdf } from './apoyo/diseno.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 
 describe('Publicación de versiones (RF-1)', () => {
