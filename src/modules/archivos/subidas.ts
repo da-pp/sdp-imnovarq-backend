@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { open, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,8 +11,13 @@ import { PREFIJO_API } from '../../configurar-app.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
 import { PermisosGuard } from '../permisos/permisos.guard.js';
 import { ArchivosService, ENTIDADES } from './archivos.service.js';
-import { RegistroEntidadesArchivo } from './registro.js';
-import { TAMANO_MAXIMO, TIPOS_PERMITIDOS, tipoReal } from './tipos.js';
+import { limiteDe, RegistroEntidadesArchivo } from './registro.js';
+import {
+  TAMANO_MAXIMO,
+  TIPOS_PERMITIDOS,
+  tipoDeModelo,
+  tipoReal,
+} from './tipos.js';
 
 type PedidoTus = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[0];
 type Upload = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[1];
@@ -28,6 +33,18 @@ const usuarioDe = (req: PedidoTus) =>
     req.runtime?.node?.req as
       (IncomingMessage & { user?: UsuarioActual }) | undefined
   )?.user;
+
+/** Lo que alcanza para reconocer el tipo, sin leer el archivo entero. */
+async function primerosBytes(ruta: string): Promise<Buffer> {
+  const h = await open(ruta, 'r');
+  try {
+    const b = Buffer.alloc(4096);
+    const { bytesRead } = await h.read(b, 0, b.length, 0);
+    return b.subarray(0, bytesRead);
+  } finally {
+    await h.close();
+  }
+}
 
 /** Traduce un error de negocio al rechazo de tus. */
 function comoRechazo(e: unknown): never {
@@ -73,7 +90,8 @@ export class SubidasTus {
     this.server = new Server({
       path: `/${PREFIJO_API}/archivos/subidas`,
       datastore: this.store,
-      maxSize: TAMANO_MAXIMO,
+      // El límite de cada entidad y tipo se valida al crear y al terminar.
+      maxSize: () => Math.max(TAMANO_MAXIMO, this.registro.mayorTamano()),
       relativeLocation: true,
       allowedOrigins: c.get('ORIGENES_WEB', { infer: true }),
       allowedCredentials: true,
@@ -110,7 +128,7 @@ export class SubidasTus {
       throw rechazo(400, 'Falta el nombre del archivo');
     if (!m.tipo || !d.tipos.includes(m.tipo))
       throw rechazo(415, `Tipos admitidos: ${d.tipos.join(', ')}`);
-    if (upload.size !== undefined && upload.size > d.tamanoMaximo)
+    if (upload.size !== undefined && upload.size > limiteDe(d, m.tipo))
       throw rechazo(413, 'El archivo supera el tamaño máximo');
     try {
       await d.autorizar(u, m.entidadId ?? '', m);
@@ -125,27 +143,41 @@ export class SubidasTus {
     const d = this.registro.de(m.entidad);
     try {
       if (!d) throw rechazo(400, 'Entidad desconocida');
-      let contenido: Buffer = await readFile(
-        join(this.store.directory, upload.id),
-      );
-      if (contenido.length > d.tamanoMaximo)
-        throw rechazo(413, 'El archivo supera el tamaño máximo');
-      if (tipoReal(contenido) !== m.tipo)
-        throw rechazo(415, 'El contenido no coincide con el tipo declarado');
-      if (d.normalizar) contenido = await d.normalizar(contenido, m.tipo!);
-      const archivo = await this.archivos
-        .registrar({
-          entidad: m.entidad!,
-          entidadId: m.entidadId!,
-          nombre: m.nombre!.trim(),
-          mime: m.tipo!,
-          contenido,
-          subidoPorId: m.usuarioId!,
-        })
-        .catch(comoRechazo);
+      const ruta = join(this.store.directory, upload.id);
+      const datos = {
+        entidad: m.entidad!,
+        entidadId: m.entidadId!,
+        nombre: m.nombre!.trim(),
+        mime: m.tipo!,
+        subidoPorId: m.usuarioId!,
+      };
+      const verificar = (inicio: Buffer, bytes: number) => {
+        if (bytes > limiteDe(d, m.tipo!))
+          throw rechazo(413, 'El archivo supera el tamaño máximo');
+        const real = tipoReal(inicio) ?? tipoDeModelo(inicio, datos.nombre);
+        if (real !== m.tipo)
+          throw rechazo(415, 'El contenido no coincide con el tipo declarado');
+      };
+      let archivo;
+      if (d.porStreaming?.(m.tipo!)) {
+        // 008: modelos grandes, sin pasar por memoria.
+        const { size } = await stat(ruta);
+        verificar(await primerosBytes(ruta), size);
+        archivo = await this.archivos
+          .registrarDesdeRuta({ ...datos, ruta, bytes: size })
+          .catch(comoRechazo);
+      } else {
+        let contenido: Buffer = await readFile(ruta);
+        verificar(contenido, contenido.length);
+        if (d.normalizar) contenido = await d.normalizar(contenido, m.tipo!);
+        archivo = await this.archivos
+          .registrar({ ...datos, contenido })
+          .catch(comoRechazo);
+      }
+      const creado = archivo;
       if (d.alTerminar)
-        await d.alTerminar(archivo, m).catch(async (e: unknown) => {
-          await this.archivos.borrar(archivo.id).catch(() => undefined);
+        await d.alTerminar(creado, m).catch(async (e: unknown) => {
+          await this.archivos.borrar(creado.id).catch(() => undefined);
           comoRechazo(e);
         });
     } finally {

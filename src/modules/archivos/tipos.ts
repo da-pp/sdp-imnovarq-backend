@@ -36,3 +36,20 @@ export function tipoReal(b: Buffer): TipoPermitido | null {
   if (b.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
   return null;
 }
+
+/**
+ * 008 CA-1.1b: modelos de AutoCAD y SketchUp por sus primeros bytes. El SKP
+ * nuevo es un ZIP: ahí manda la extensión.
+ */
+export function tipoDeModelo(b: Buffer, nombre = ''): string | null {
+  const inicio = b.subarray(0, 64).toString('latin1');
+  if (/^AC10\d\d/.test(inicio)) return 'image/vnd.dwg';
+  if (inicio.startsWith('AutoCAD Binary DXF')) return 'image/vnd.dxf';
+  if (/^\s*(999\r?\n[^\n]*\n\s*)?0\s*\r?\n\s*SECTION\b/.test(inicio))
+    return 'image/vnd.dxf';
+  if ([0xff, 0xfe, 0xff, 0x0e].every((x, i) => b[i] === x))
+    return 'application/vnd.sketchup.skp';
+  if (inicio.startsWith('PK\x03\x04') && /\.skp$/i.test(nombre))
+    return 'application/vnd.sketchup.skp';
+  return null;
+}

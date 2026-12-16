@@ -198,6 +198,15 @@ export interface AlmacenamientoPort {
     carpeta?: string;
   }): Promise<{ key: string }>;
   descargar(key: string): Promise<Buffer>;
+  /** 008: guarda un archivo del disco sin cargarlo en memoria (modelos de 200 MB). */
+  guardarDesdeRuta(archivo: {
+    nombre: string;
+    tipo: string;
+    ruta: string;
+    carpeta?: string;
+  }): Promise<{ key: string }>;
+  /** 008: lectura en stream para las descargas grandes. */
+  abrir(key: string): Promise<NodeJS.ReadableStream>;
   /** No falla si ya no existe. */
   borrar(key: string): Promise<void>;
   /** Pasa el archivo a otra carpeta; la key puede cambiar. */

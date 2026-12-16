@@ -10,11 +10,18 @@ export type MetadatosSubida = Record<string, string | null | undefined>;
  * Lo que una entidad define para recibir archivos por tus (plan 007 §4): quién
  * sube, cuánto y de qué tipo, cómo se normaliza y qué pasa al terminar.
  */
+export const limiteDe = (d: DefinicionEntidadArchivo, mime: string) =>
+  d.tamanoMaximoPara?.(mime) ?? d.tamanoMaximo;
+
 export type DefinicionEntidadArchivo = {
   entidad: string;
   /** Permiso de la matriz para empezar la subida. */
   requiere: Requisito;
   tamanoMaximo: number;
+  /** 008 CA-1.1b: límite según el tipo (si no, `tamanoMaximo`). */
+  tamanoMaximoPara?(mime: string): number;
+  /** Se guarda sin cargarlo en memoria (modelos de hasta 200 MB); sin `normalizar`. */
+  porStreaming?(mime: string): boolean;
   tipos: readonly string[];
   /** Lanza ErrorNegocio si `u` no puede subir a esa entidad. */
   autorizar(
@@ -43,5 +50,13 @@ export class RegistroEntidadesArchivo {
 
   nombres(): string[] {
     return [...this.definiciones.keys()];
+  }
+
+  /** El mayor límite registrado: el que tus aplica antes de saber la entidad. */
+  mayorTamano(): number {
+    return Math.max(
+      0,
+      ...[...this.definiciones.values()].map((d) => d.tamanoMaximo),
+    );
   }
 }
