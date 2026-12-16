@@ -128,6 +128,12 @@ describe('Visibilidad del diseño (RF-5, RF-9)', () => {
     expect((await api.get(`/diseno/versiones/${vid}`, lector)).status).toBe(
       200,
     );
+    // La web oculta las acciones a quien no puede escribir.
+    const resumenDe = async (s: typeof lector) =>
+      (await api.get(`/obras/${o.obra.id}/diseno`, s)).body.puedeEscribir;
+    expect(await resumenDe(lector)).toBe(false);
+    expect(await resumenDe(completo)).toBe(true);
+    expect(await resumenDe(o.cliente)).toBe(true);
     esProblema(await api.marcar(vid, archivoId, lector), 403, 'SIN_PERMISO');
     const m = await api.marcar(vid, archivoId, completo);
     expect(m.status, JSON.stringify(m.body)).toBe(201);

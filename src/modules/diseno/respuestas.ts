@@ -86,6 +86,8 @@ export const resumen = esquema(
   z.strictObject({
     cerrado: z.boolean(),
     cerradoEn: fecha.nullable(),
+    /** Si quien pide puede escribir (el contacto Solo lectura, no). */
+    puedeEscribir: z.boolean(),
     ambientes: z.array(ambienteResumen),
   }),
   'Estado del diseño de la obra por ambiente',

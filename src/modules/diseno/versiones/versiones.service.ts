@@ -110,6 +110,7 @@ export class VersionesDiseno {
     return {
       cerrado: obra.disenoCerradoEn !== null,
       cerradoEn: obra.disenoCerradoEn?.toISOString() ?? null,
+      puedeEscribir: await this.acceso.puedeEscribir(u, rol, obra),
       ambientes,
     };
   }

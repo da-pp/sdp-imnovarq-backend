@@ -48,9 +48,26 @@ export class AccesoDiseno {
    * Para los endpoints que comparten perfiles (hilos, observaciones, adjuntos).
    */
   async exigirEscribir(u: UsuarioActual, rol: RolDiseno): Promise<void> {
-    const accion = rol === 'DIS' ? 'EDITAR' : 'APROBAR';
-    if (!(await this.permisos.permite(u, { recurso: 'diseno', accion })))
+    if (!(await this.permiteEscribir(u, rol)))
       throw new ErrorNegocio('SIN_PERMISO');
+  }
+
+  /** El contacto Solo lectura mira pero no escribe (001 RF-8). */
+  permiteEscribir(u: UsuarioActual, rol: RolDiseno): Promise<boolean> {
+    const accion = rol === 'DIS' ? 'EDITAR' : 'APROBAR';
+    return this.permisos.permite(u, { recurso: 'diseno', accion });
+  }
+
+  /** Para la web: si mostrar las acciones (permiso y obra que admite cambios). */
+  async puedeEscribir(
+    u: UsuarioActual,
+    rol: RolDiseno,
+    obra: Pick<Obra, 'estado'>,
+  ): Promise<boolean> {
+    return (
+      (ESTADOS_CON_ESCRITURA as readonly string[]).includes(obra.estado) &&
+      (await this.permiteEscribir(u, rol))
+    );
   }
 
   async obra(u: UsuarioActual, obraId: string) {
