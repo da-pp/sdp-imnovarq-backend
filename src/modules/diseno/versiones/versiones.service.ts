@@ -407,12 +407,6 @@ export class VersionesDiseno {
   ) {
     const { version, rol } = await this.paraEscribir(u, versionId);
     this.acceso.exigirRol(rol, 'ARQ');
-    const faltantes = await this.checklist.pendientes(
-      version.obraId,
-      version.ambiente.nombre,
-    );
-    if (faltantes.length)
-      throw new ErrorNegocio('CHECKLIST_INCOMPLETO', undefined, { faltantes });
     const ahora = this.reloj.ahora();
     await this.prisma.$transaction(async (tx) => {
       const a = await bloquearAmbiente(tx, version.ambienteId);
@@ -422,6 +416,15 @@ export class VersionesDiseno {
         transicionVersion('LIBERAR', v.estado, rol),
         'liberar la versión',
       );
+      // Con el ambiente y la versión bloqueados: lo último que se mira antes de publicar.
+      const faltantes = await this.checklist.pendientes(
+        version.obraId,
+        version.ambiente.nombre,
+      );
+      if (faltantes.length)
+        throw new ErrorNegocio('CHECKLIST_INCOMPLETO', undefined, {
+          faltantes,
+        });
       await cambiarVersion(tx, v, destino, {
         usuarioId: u.id,
         extra: { publicadaEn: ahora, liberadaPor: u.id, liberadaEn: ahora },
