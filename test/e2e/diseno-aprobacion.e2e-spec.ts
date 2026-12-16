@@ -219,13 +219,15 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
         ? true
         : null,
     );
-    expect(
+    // El evento figura publicado cuando terminaron todos sus consumidores.
+    const cerrados = () =>
       ctx.publicados.filter(
         (p) =>
           p.topic === 'diseno.cerrado' &&
           (p.payload as { obraId: string }).obraId === o.obra.id,
-      ),
-    ).toHaveLength(1);
+      );
+    await esperarA(async () => (cerrados().length ? true : null));
+    expect(cerrados()).toHaveLength(1);
     const resumen = await api.get(`/obras/${o.obra.id}/diseno`, arq);
     expect(resumen.body.cerrado).toBe(true);
   });
@@ -284,8 +286,14 @@ describe('Aprobación y cierre del diseño (RF-6 a RF-8)', () => {
         ctx.dobles.notificador.de(o.usuario.email, 'DISENO_REABIERTO'),
       ),
     ).not.toContain('mesada');
-    expect(ctx.publicados.some((p) => p.topic === 'diseno.reabierto')).toBe(
-      true,
+    await esperarA(async () =>
+      ctx.publicados.some(
+        (p) =>
+          p.topic === 'diseno.reabierto' &&
+          (p.payload as { obraId: string }).obraId === o.obra.id,
+      )
+        ? true
+        : null,
     );
 
     // La v2 va directo al cliente y el ambiente se vuelve a aprobar.
