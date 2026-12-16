@@ -74,6 +74,7 @@ export class RegistroArchivosDiseno implements OnModuleInit {
     });
     this.registro.registrar({
       entidad: ENTIDAD_ADJUNTO,
+      idDelCliente: true,
       // Comparten Dis (E), Arq y el cliente (A): `autorizar` pide la de cada uno.
       requiere: { recurso: 'diseno', accion: 'LEER' },
       tamanoMaximo: this.parametros.imagenMaxBytes,

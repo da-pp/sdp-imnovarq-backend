@@ -124,6 +124,13 @@ export class SubidasTus {
       );
     if (!(await this.permisos.permite(u, d.requiere)))
       throw rechazo(403, 'Sin permiso');
+    if (
+      d.idDelCliente &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        m.archivoId ?? '',
+      )
+    )
+      throw rechazo(400, 'Falta archivoId (uuid)');
     if (!m.nombre?.trim() || m.nombre.length > 255)
       throw rechazo(400, 'Falta el nombre del archivo');
     if (!m.tipo || !d.tipos.includes(m.tipo))
@@ -145,6 +152,7 @@ export class SubidasTus {
       if (!d) throw rechazo(400, 'Entidad desconocida');
       const ruta = join(this.store.directory, upload.id);
       const datos = {
+        ...(d.idDelCliente && m.archivoId ? { id: m.archivoId } : {}),
         entidad: m.entidad!,
         entidadId: m.entidadId!,
         nombre: m.nombre!.trim(),

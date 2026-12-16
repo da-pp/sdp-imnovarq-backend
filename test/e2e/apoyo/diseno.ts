@@ -143,7 +143,7 @@ export function apiDiseno(ctx: Contexto, arq: Sesion, adm: Sesion) {
     entidadId: string,
     s: Sesion,
     largo: number,
-    meta: { nombre: string; tipo: string },
+    meta: { nombre: string; tipo: string; archivoId?: string },
   ) {
     const m = { entidad, entidadId, ...meta };
     return ctx
@@ -176,7 +176,7 @@ export function apiDiseno(ctx: Contexto, arq: Sesion, adm: Sesion) {
     entidadId: string,
     s: Sesion,
     contenido: Buffer,
-    meta: { nombre: string; tipo: string },
+    meta: { nombre: string; tipo: string; archivoId?: string },
   ) {
     const ini = await iniciar(entidad, entidadId, s, contenido.length, meta);
     if (ini.status !== 201) return ini;

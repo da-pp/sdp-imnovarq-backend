@@ -133,6 +133,7 @@ export class ArchivosService {
 
   /** Pasa el archivo completo al almacenamiento y lo registra; las imágenes van a miniatura. */
   async registrar(datos: {
+    id?: string;
     entidad: string;
     entidadId: string;
     nombre: string;
@@ -150,6 +151,7 @@ export class ArchivosService {
     try {
       const archivo = await this.prisma.archivo.create({
         data: {
+          ...(datos.id ? { id: datos.id } : {}),
           entidad: datos.entidad,
           entidadId: datos.entidadId,
           storageKey: key,
@@ -180,6 +182,7 @@ export class ArchivosService {
 
   /** 008: como `registrar`, desde un archivo del disco y sin cargarlo en memoria. */
   async registrarDesdeRuta(datos: {
+    id?: string;
     entidad: string;
     entidadId: string;
     nombre: string;
@@ -198,6 +201,7 @@ export class ArchivosService {
     try {
       return await this.prisma.archivo.create({
         data: {
+          ...(datos.id ? { id: datos.id } : {}),
           entidad: datos.entidad,
           entidadId: datos.entidadId,
           storageKey: key,

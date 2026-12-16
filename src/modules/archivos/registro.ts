@@ -20,6 +20,11 @@ export type DefinicionEntidadArchivo = {
   tamanoMaximo: number;
   /** 008 CA-1.1b: límite según el tipo (si no, `tamanoMaximo`). */
   tamanoMaximoPara?(mime: string): number;
+  /**
+   * El id del archivo viene del cliente en `archivoId` (Const. VI): así sabe
+   * con qué id referirlo después (008, foto de referencia de un hilo).
+   */
+  idDelCliente?: boolean;
   /** Se guarda sin cargarlo en memoria (modelos de hasta 200 MB); sin `normalizar`. */
   porStreaming?(mime: string): boolean;
   tipos: readonly string[];

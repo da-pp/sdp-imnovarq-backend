@@ -123,19 +123,23 @@ describe('Observaciones (RF-3, RF-4)', () => {
   it('el hilo: respuestas y foto de referencia sin EXIF (CA-3.2, CA-4.2)', async () => {
     const o = await api.obraConDiseno(['Cocina']);
     const { vid, archivoId } = await api.v1Publicada(o);
+    // Sin id del cliente, no (Const. VI).
+    const sinId = await api.iniciar('diseno-adjunto', vid, o.cliente, 100, {
+      nombre: 'referencia.jpg',
+      tipo: 'image/jpeg',
+    });
+    expect(sinId.status).toBe(400);
+    const adjuntoNuevo = crypto.randomUUID();
     const sub = await api.subir(
       'diseno-adjunto',
       vid,
       o.cliente,
       await jpegConExif(),
-      {
-        nombre: 'referencia.jpg',
-        tipo: 'image/jpeg',
-      },
+      { nombre: 'referencia.jpg', tipo: 'image/jpeg', archivoId: adjuntoNuevo },
     );
     expect(sub.status, sub.text).toBe(204);
-    const adjunto = await ctx.prisma.archivo.findFirstOrThrow({
-      where: { entidad: 'diseno-adjunto', entidadId: vid },
+    const adjunto = await ctx.prisma.archivo.findUniqueOrThrow({
+      where: { id: adjuntoNuevo },
     });
     const m = await api.marcar(vid, archivoId, o.cliente, {
       adjuntoId: adjunto.id,
