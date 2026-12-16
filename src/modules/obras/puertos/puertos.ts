@@ -104,16 +104,6 @@ export class CronogramaArmadoNulo
 }
 
 @Injectable()
-export class DisenoCerradoNulo
-  extends CondicionesSimulables
-  implements DisenoCerradoPort
-{
-  aprobado(): Promise<boolean> {
-    return Promise.resolve(this.simular);
-  }
-}
-
-@Injectable()
 export class TareasAsignadasNulo
   extends CondicionesSimulables
   implements TareasAsignadasPort
@@ -146,11 +136,11 @@ export class ComprometidoNulo implements ComprometidoPort {
 }
 
 /**
- * Providers por defecto, para el módulo de obras. CRONOGRAMA_ARMADO y
+ * Providers por defecto, para el módulo de obras. DISENO_CERRADO lo da la 008
+ * (DisenoPuertosModule); CRONOGRAMA_ARMADO y
  * TAREAS_ASIGNADAS los da la 006 (CronogramaPuertosModule); COMPROMETIDO, la
  * 007 (TareasPuertosModule).
  */
 export const PUERTOS_OBRAS = [
   { provide: DOCUMENTOS, useClass: DocumentosNulo },
-  { provide: DISENO_CERRADO, useClass: DisenoCerradoNulo },
 ];

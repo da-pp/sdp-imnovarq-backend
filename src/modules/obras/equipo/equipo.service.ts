@@ -50,6 +50,16 @@ export class EquipoService {
           ],
         });
     }
+    // 008 (H7): sin diseñador la obra queda "sin diseño"; con versiones, no.
+    if (
+      datos.disenadorId === null &&
+      antes.disenadorId &&
+      (await this.prisma.versionDiseno.count({ where: { obraId } }))
+    )
+      throw new ErrorNegocio(
+        'TRANSICION_INVALIDA',
+        'La obra ya tiene diseño en curso: cambiá de diseñador en lugar de quitarlo',
+      );
     const obra = await this.prisma.obra.update({
       where: { id: obraId },
       data: {
