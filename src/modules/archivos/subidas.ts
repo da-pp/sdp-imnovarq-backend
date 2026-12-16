@@ -124,13 +124,6 @@ export class SubidasTus {
       );
     if (!(await this.permisos.permite(u, d.requiere)))
       throw rechazo(403, 'Sin permiso');
-    if (
-      d.idDelCliente &&
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        m.archivoId ?? '',
-      )
-    )
-      throw rechazo(400, 'Falta archivoId (uuid)');
     if (!m.nombre?.trim() || m.nombre.length > 255)
       throw rechazo(400, 'Falta el nombre del archivo');
     if (!m.tipo || !d.tipos.includes(m.tipo))
@@ -142,6 +135,14 @@ export class SubidasTus {
     } catch (e) {
       comoRechazo(e);
     }
+    // Después del permiso: a quien no puede subir se le dice 403, no 400.
+    if (
+      d.idDelCliente &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        m.archivoId ?? '',
+      )
+    )
+      throw rechazo(400, 'Falta archivoId (uuid)');
     return { metadata: { ...m, usuarioId: u.id } };
   }
 
