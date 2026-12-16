@@ -32,7 +32,7 @@ import { EquipoController } from './equipo/equipo.controller.js';
 import { EquipoService } from './equipo/equipo.service.js';
 import { CreacionObras } from './creacion/creacion.service.js';
 import { ParametrosObras } from './parametros.js';
-import { PUERTOS_OBRAS } from './puertos/puertos.js';
+import { DOCUMENTOS, PUERTOS_OBRAS } from './puertos/puertos.js';
 import { CronogramaPuertosModule } from '../cronograma/cronograma-puertos.module.js';
 import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
 
@@ -74,6 +74,6 @@ import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
     CreacionObras,
     ...PUERTOS_OBRAS,
   ],
-  exports: [CambiosDeEstado, CHECKLIST_COMPLETO, AccesoObras],
+  exports: [CambiosDeEstado, CHECKLIST_COMPLETO, AccesoObras, DOCUMENTOS],
 })
 export class ObrasModule {}

@@ -22,6 +22,13 @@ export interface DocumentosPort {
     presupuestoId: string;
     cuotaSenaId: string;
   }): Promise<void>;
+  /** 008 CA-6.4: archiva los planos y renders de un ambiente aprobado. */
+  alAprobarDiseno(datos: {
+    obraId: string;
+    ambienteId: string;
+    versionId: string;
+    archivoIds: string[];
+  }): Promise<void>;
 }
 
 /** Cronograma armado (spec 006; CA-5.1). */
@@ -64,6 +71,9 @@ export interface ComprometidoPort {
 @Injectable()
 export class DocumentosNulo implements DocumentosPort {
   alCrearObra(): Promise<void> {
+    return Promise.resolve();
+  }
+  alAprobarDiseno(): Promise<void> {
     return Promise.resolve();
   }
 }
