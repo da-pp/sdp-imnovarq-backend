@@ -147,6 +147,17 @@ describe('validarEntorno', () => {
     ).toThrow(/TAREAS_HORAS_RECORDATORIO/);
   });
 
+  it('parámetros del diseño con valores por defecto y rango (008)', () => {
+    const e = validarEntorno(base);
+    expect(e.DISENO_IMAGEN_MAX_BYTES).toBe(25 * 1024 * 1024);
+    expect(e.DISENO_MODELO_MAX_BYTES).toBe(200 * 1024 * 1024);
+    expect(e.DISENO_ARCHIVOS_POR_VERSION).toBe(30);
+    expect(e.DISENO_DIAS_RECORDATORIO).toBe(3);
+    expect(() =>
+      validarEntorno({ ...base, DISENO_DIAS_RECORDATORIO: 0 }),
+    ).toThrow(/DISENO_DIAS_RECORDATORIO/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

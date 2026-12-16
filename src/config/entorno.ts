@@ -136,6 +136,27 @@ const esquema = z
       .min(100_000)
       .max(50 * 1024 * 1024)
       .default(10 * 1024 * 1024),
+    // Spec 008: límites de los archivos del diseño (CA-1.1b) y días corridos
+    // sin respuesta antes del recordatorio (CA-6.5). Pasan a la 020.
+    DISENO_IMAGEN_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(25 * 1024 * 1024),
+    DISENO_MODELO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(1024 * 1024 * 1024)
+      .default(200 * 1024 * 1024),
+    DISENO_ARCHIVOS_POR_VERSION: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .default(30),
+    DISENO_DIAS_RECORDATORIO: z.coerce.number().int().min(1).max(30).default(3),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

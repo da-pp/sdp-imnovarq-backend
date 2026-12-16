@@ -174,3 +174,47 @@ describe('plantillas del cronograma (006, RF-11)', () => {
     expect(c).toContain('10/12/2026, mañana: «T» choca con la obra «Otra».');
   });
 });
+
+describe('plantillas del diseño (008)', () => {
+  const datos = {
+    destinatario: 'Ana',
+    obra: 'Casa Belgrano',
+    obraId: 'o-1',
+    ambiente: 'Cocina',
+    numero: 2,
+    marcador: 3,
+    comentario: 'Más luz',
+  };
+  const de = (tipo: Parameters<typeof plantilla>[0]['tipo'], extra = {}) =>
+    plantilla(
+      { tipo, para: 'x@innovarq.test', datos: { ...datos, ...extra } },
+      WEB,
+    );
+
+  it.each([
+    ['DISENO_PUBLICADO', '/mi-obra/diseno'],
+    ['DISENO_LISTO_PARA_APROBAR', '/mi-obra/diseno'],
+    ['DISENO_RECORDATORIO', '/mi-obra/diseno'],
+    ['DISENO_POR_LIBERAR', '/obras/o-1?pestana=DISENO'],
+    ['DISENO_DEVUELTO', '/obras/o-1?pestana=DISENO'],
+    ['DISENO_OBSERVACION', '/obras/o-1?pestana=DISENO'],
+    ['DISENO_OBSERVACION_DEVUELTA', '/obras/o-1?pestana=DISENO'],
+    ['DISENO_AMBIENTE_APROBADO', '/obras/o-1?pestana=DISENO'],
+    ['DISENO_CERRADO', '/obras/o-1?pestana=DISENO'],
+    ['DISENO_SIN_RESPUESTA', '/obras/o-1?pestana=DISENO'],
+  ] as const)(
+    '%s lleva al lugar correcto y nombra el ambiente',
+    (tipo, url) => {
+      const e = de(tipo);
+      expect(e.texto).toContain(`${WEB}${url}`);
+      expect(e.asunto + e.texto).toMatch(/Cocina|Casa Belgrano/);
+    },
+  );
+
+  it('la reapertura lleva al cliente a Mi obra y al Diseñador a la carpeta', () => {
+    expect(de('DISENO_REABIERTO', { paraCliente: true }).texto).toContain(
+      `${WEB}/mi-obra/diseno`,
+    );
+    expect(de('DISENO_REABIERTO').texto).toContain('?pestana=DISENO');
+  });
+});
