@@ -306,4 +306,64 @@ describe('Visibilidad de tareas y evidencias (RF-10)', () => {
         });
     }
   });
+
+  it('galería con dos etapas: el filtro deja solo las fotos de la elegida y las etapas salen en su orden (CA-10.1)', async () => {
+    const [primera, segunda] = o.fotoIds;
+    const antes = await ctx.prisma.fotoTarea.findMany({
+      where: { id: { in: o.fotoIds } },
+    });
+    const tarea = await ctx.prisma.tarea.findUniqueOrThrow({
+      where: { id: o.tareaId },
+      select: { etapa: { select: { id: true, nombre: true, orden: true } } },
+    });
+    // Otra etapa, antes en el orden de la obra, con una tarea propia.
+    const otra = await ctx.prisma.etapa.create({
+      data: {
+        obraId: o.obra.id,
+        nombre: 'Demolición',
+        orden: tarea.etapa.orden - 1,
+      },
+    });
+    const suya = await ctx.prisma.tarea.create({
+      data: {
+        obraId: o.obra.id,
+        titulo: 'Demoler tabique',
+        etapaId: otra.id,
+        orden: 99,
+      },
+    });
+    const ruta = `/obras/${o.obra.id}/galeria`;
+    const ids = async (q = '') => {
+      const r = await api.get(`${ruta}${q}`, o.cliente);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.map((x: { id: string }) => x.id);
+    };
+    try {
+      await ctx.prisma.fotoTarea.updateMany({
+        where: { id: { in: o.fotoIds } },
+        data: { publicada: true },
+      });
+      await ctx.prisma.fotoTarea.update({
+        where: { id: segunda },
+        data: { tareaId: suya.id },
+      });
+      const etapas = await api.get(`${ruta}/etapas`, o.cliente);
+      expect(etapas.status, JSON.stringify(etapas.body)).toBe(200);
+      expect(etapas.body).toEqual([
+        { id: otra.id, nombre: 'Demolición' },
+        { id: tarea.etapa.id, nombre: tarea.etapa.nombre },
+      ]);
+      expect(await ids(`?etapaId=${otra.id}`)).toEqual([segunda]);
+      expect(await ids(`?etapaId=${tarea.etapa.id}`)).toEqual([primera]);
+      expect((await ids()).sort()).toEqual([primera, segunda].sort());
+    } finally {
+      for (const f of antes)
+        await ctx.prisma.fotoTarea.update({
+          where: { id: f.id },
+          data: { publicada: f.publicada, tareaId: f.tareaId },
+        });
+      await ctx.prisma.tarea.delete({ where: { id: suya.id } });
+      await ctx.prisma.etapa.delete({ where: { id: otra.id } });
+    }
+  });
 });

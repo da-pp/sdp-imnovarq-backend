@@ -34,6 +34,13 @@ describe('Avance e integración (RF-11)', () => {
   });
   afterAll(() => ctx?.cerrar());
 
+  /** num/den de un monto "1234.56", al centavo y mitad hacia arriba (como decimal.ts). */
+  const parte = (monto: string, num: bigint, den: bigint) => {
+    const c = BigInt(monto.replace('.', ''));
+    const r = (c * num * 2n + den) / (den * 2n);
+    return `${r / 100n}.${String(r % 100n).padStart(2, '0')}`;
+  };
+
   /** El % de avance como lo ve cada spec: 005 (lista y carpeta) y 004 (ejecutado). */
   async function avances(obraId: string, presupuestoId: string) {
     const lista = await api.get('/obras');
@@ -165,11 +172,7 @@ describe('Avance e integración (RF-11)', () => {
     const { ejecutado } = await ctx.app
       .get<ComprometidoPort>(COMPROMETIDO)
       .montos(o.obra.id, p.body.moneda);
-    const total = Math.round(Number(p.body.totales.total) * 100);
-    expect(ejecutado).toMatch(/^\d+\.\d{2}$/);
-    expect(
-      Math.abs(Math.round(Number(ejecutado) * 100) - (total * 3) / 4),
-    ).toBeLessThanOrEqual(0.5);
+    expect(ejecutado).toBe(parte(p.body.totales.total, 3n, 4n));
   });
 
   it('obra cancelada: el avance y el ejecutado no cambian al cancelar ni al confirmar la liquidación (CA-11.1, CA-11.4)', async () => {
@@ -216,6 +219,9 @@ describe('Avance e integración (RF-11)', () => {
     expect(antes.carpeta).toBe('90.00');
     const ejecutadoAntes = (await comprometido.montos(o.obra.id, moneda))
       .ejecutado;
+    // 90 % del total aceptado, al centavo.
+    const p = await api.get(`/presupuestos/${o.presupuesto.id}`);
+    expect(ejecutadoAntes).toBe(parte(p.body.totales.total, 9n, 10n));
 
     const obra = await ctx.prisma.obra.findUniqueOrThrow({
       where: { id: o.obra.id },
