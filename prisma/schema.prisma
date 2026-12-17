@@ -499,7 +499,9 @@ model Archivo {
   subidoPorId  String   @map("subido_por") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  fotoTarea FotoTarea?
+  fotoTarea            FotoTarea?
+  archivoVersionDiseno ArchivoVersionDiseno?
+  mensajeMarcador      MensajeMarcador?
 
   @@index([entidad, entidadId])
   @@map("archivos")
@@ -695,22 +697,23 @@ model Presupuesto {
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  cliente      Cliente               @relation(fields: [clienteId], references: [id])
-  relevamiento Relevamiento?         @relation(fields: [relevamientoId], references: [id], onDelete: Restrict)
-  anterior     Presupuesto?          @relation("versiones", fields: [versionAnteriorId], references: [id])
-  siguiente    Presupuesto?          @relation("versiones")
-  ambientes    AmbientePresupuesto[]
-  partidas     Partida[]
-  cuotas       CuotaPlan[]
-  clausulas    ClausulaPresupuesto[]
-  aperturas    Apertura[]
-  aceptaciones Aceptacion[]
-  solicitudes  SolicitudCambios[]
+  cliente           Cliente               @relation(fields: [clienteId], references: [id])
+  relevamiento      Relevamiento?         @relation(fields: [relevamientoId], references: [id], onDelete: Restrict)
+  anterior          Presupuesto?          @relation("versiones", fields: [versionAnteriorId], references: [id])
+  siguiente         Presupuesto?          @relation("versiones")
+  ambientes         AmbientePresupuesto[]
+  partidas          Partida[]
+  cuotas            CuotaPlan[]
+  clausulas         ClausulaPresupuesto[]
+  aperturas         Apertura[]
+  aceptaciones      Aceptacion[]
+  solicitudes       SolicitudCambios[]
   /// Spec 004: cuotas a cobrar, materializadas al aceptar.
-  cuotasCobro  Cuota[]
-  cambiosPlan  CambioPlan[]
+  cuotasCobro       Cuota[]
+  cambiosPlan       CambioPlan[]
   /// Spec 005: la obra que nació de este presupuesto al validarse la seña.
-  obraCreada   Obra?
+  obraCreada        Obra?
+  reaperturasDiseno ReaperturaDiseno[]
 
   @@unique([numero, version])
   @@index([clienteId])
@@ -1093,6 +1096,8 @@ model Obra {
   /// CA-3.1: sin diseñador, la obra es "sin diseño" y no exige diseño aprobado.
   tieneDiseno      Boolean    @default(false) @map("tiene_diseno")
   disenadorId      String?    @map("disenador_id") @db.Uuid
+  /// 008 CA-6.3: todos los ambientes de diseño aprobados (o excluidos). Null = abierto.
+  disenoCerradoEn  DateTime?  @map("diseno_cerrado_en") @db.Timestamptz(3)
   mesesGarantia    Int        @map("meses_garantia")
   fechaInicio      DateTime?  @map("fecha_inicio") @db.Timestamptz(3)
   fechaFinEstimada DateTime?  @map("fecha_fin_estimada") @db.Date
@@ -1102,19 +1107,22 @@ model Obra {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  cliente       Cliente                  @relation(fields: [clienteId], references: [id])
-  presupuesto   Presupuesto              @relation(fields: [presupuestoId], references: [id])
-  disenador     Usuario?                 @relation("obra_disenador", fields: [disenadorId], references: [id])
-  ficha         FichaTecnica?
-  historial     HistorialFicha[]
-  checklist     ItemChecklist[]
-  cambiosEstado CambioEstadoObra[]
-  liquidaciones LiquidacionCancelacion[]
-  cronograma    Cronograma?
-  etapas        Etapa[]
-  tareas        Tarea[]
-  hitos         Hito[]
-  lineasBase    LineaBase[]
+  cliente            Cliente                  @relation(fields: [clienteId], references: [id])
+  presupuesto        Presupuesto              @relation(fields: [presupuestoId], references: [id])
+  disenador          Usuario?                 @relation("obra_disenador", fields: [disenadorId], references: [id])
+  ficha              FichaTecnica?
+  historial          HistorialFicha[]
+  checklist          ItemChecklist[]
+  cambiosEstado      CambioEstadoObra[]
+  liquidaciones      LiquidacionCancelacion[]
+  cronograma         Cronograma?
+  etapas             Etapa[]
+  tareas             Tarea[]
+  hitos              Hito[]
+  lineasBase         LineaBase[]
+  ambientesDiseno    AmbienteDiseno[]
+  versionesDiseno    VersionDiseno[]
+  aprobacionesDiseno AprobacionDiseno[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -1712,4 +1720,232 @@ model CambioEstadoTarea {
 
   @@index([tareaId, fecha])
   @@map("cambios_estado_tarea")
+}
+
+// ─── Spec 008: diseño colaborativo ───────────────────────────────────────────
+
+enum EstadoVersionDiseno {
+  BORRADOR
+  POR_LIBERAR
+  PUBLICADA
+  APROBADA
+  REEMPLAZADA
+
+  @@map("estado_version_diseno")
+}
+
+enum EstadoAmbienteDiseno {
+  ABIERTO
+  APROBADO
+  EXCLUIDO
+
+  @@map("estado_ambiente_diseno")
+}
+
+enum EstadoObservacion {
+  PENDIENTE
+  EN_REVISION
+  CORREGIDO
+  APROBADO
+
+  @@map("estado_observacion")
+}
+
+enum TipoArchivoDiseno {
+  IMAGEN
+  PDF
+  MODELO
+
+  @@map("tipo_archivo_diseno")
+}
+
+/// 008: ambiente de diseño de la obra; el nombre es el texto exacto de ItemChecklist.ambiente (CA-1.1).
+model AmbienteDiseno {
+  id                String               @id @default(uuid(7)) @db.Uuid
+  obraId            String               @map("obra_id") @db.Uuid
+  nombre            String               @db.VarChar(100)
+  estado            EstadoAmbienteDiseno @default(ABIERTO)
+  versionAprobadaId String?              @map("version_aprobada_id") @db.Uuid
+  aprobadoEn        DateTime?            @map("aprobado_en") @db.Timestamptz(3)
+  motivoExclusion   String?              @map("motivo_exclusion") @db.VarChar(500)
+  version           Int                  @default(0)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra         Obra               @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  versiones    VersionDiseno[]
+  marcadores   MarcadorDiseno[]
+  aprobaciones AprobacionDiseno[]
+  reaperturas  ReaperturaDiseno[]
+
+  @@unique([obraId, nombre])
+  @@map("ambientes_diseno")
+}
+
+/// 008 RF-1: versión de diseño de un ambiente. El número se asigna al publicar por primera vez.
+model VersionDiseno {
+  id                    String              @id @default(uuid(7)) @db.Uuid
+  obraId                String              @map("obra_id") @db.Uuid
+  ambienteId            String              @map("ambiente_id") @db.Uuid
+  numero                Int?
+  titulo                String              @db.VarChar(150)
+  notas                 String?
+  estado                EstadoVersionDiseno @default(BORRADOR)
+  creadaPor             String              @map("creada_por") @db.Uuid
+  /// Llegó al cliente (v1 liberada o v ≥ 2 publicada).
+  publicadaEn           DateTime?           @map("publicada_en") @db.Timestamptz(3)
+  liberadaPor           String?             @map("liberada_por") @db.Uuid
+  liberadaEn            DateTime?           @map("liberada_en") @db.Timestamptz(3)
+  listaParaAprobarEn    DateTime?           @map("lista_para_aprobar_en") @db.Timestamptz(3)
+  /// Última respuesta del cliente (CA-6.5).
+  respuestaClienteEn    DateTime?           @map("respuesta_cliente_en") @db.Timestamptz(3)
+  recordatorioEnviadoEn DateTime?           @map("recordatorio_enviado_en") @db.Timestamptz(3)
+  version               Int                 @default(0)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra       Obra                        @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  ambiente   AmbienteDiseno              @relation(fields: [ambienteId], references: [id], onDelete: Restrict)
+  archivos   ArchivoVersionDiseno[]
+  marcadores MarcadorDiseno[]            @relation("marcadores_de_version")
+  resueltos  MarcadorDiseno[]            @relation("resuelto_en_version")
+  cambios    CambioEstadoVersionDiseno[]
+  aprobacion AprobacionDiseno?
+
+  @@unique([ambienteId, numero])
+  @@index([obraId])
+  @@index([estado, recordatorioEnviadoEn])
+  @@map("versiones_diseno")
+}
+
+model ArchivoVersionDiseno {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  versionId String            @map("version_id") @db.Uuid
+  archivoId String            @unique @map("archivo_id") @db.Uuid
+  tipo      TipoArchivoDiseno
+  /// Solo PDF.
+  paginas   Int?
+  orden     Int
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  version    VersionDiseno    @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  archivo    Archivo          @relation(fields: [archivoId], references: [id], onDelete: Restrict)
+  marcadores MarcadorDiseno[]
+
+  @@index([versionId, orden])
+  @@map("archivos_version_diseno")
+}
+
+/// 008 RF-3 y RF-4: marcador = observación, con coordenadas relativas (0 a 1) y página en PDF.
+model MarcadorDiseno {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  versionId           String            @map("version_id") @db.Uuid
+  ambienteId          String            @map("ambiente_id") @db.Uuid
+  archivoVersionId    String            @map("archivo_version_id") @db.Uuid
+  pagina              Int?
+  x                   Decimal           @db.Decimal(7, 6)
+  y                   Decimal           @db.Decimal(7, 6)
+  numero              Int
+  /// De la Arquitecta: solo Arquitecta y Diseñador (CA-2.1).
+  interno             Boolean           @default(false)
+  autorId             String            @map("autor_id") @db.Uuid
+  estado              EstadoObservacion @default(PENDIENTE)
+  resueltoEnVersionId String?           @map("resuelto_en_version_id") @db.Uuid
+  version             Int               @default(0)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  versionDiseno  VersionDiseno             @relation("marcadores_de_version", fields: [versionId], references: [id], onDelete: Restrict)
+  ambiente       AmbienteDiseno            @relation(fields: [ambienteId], references: [id], onDelete: Restrict)
+  archivoVersion ArchivoVersionDiseno      @relation(fields: [archivoVersionId], references: [id], onDelete: Restrict)
+  resueltoEn     VersionDiseno?            @relation("resuelto_en_version", fields: [resueltoEnVersionId], references: [id], onDelete: Restrict)
+  mensajes       MensajeMarcador[]
+  cambios        CambioEstadoObservacion[]
+
+  @@unique([versionId, interno, numero])
+  @@index([ambienteId, estado])
+  @@map("marcadores_diseno")
+}
+
+model MensajeMarcador {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  marcadorId       String   @map("marcador_id") @db.Uuid
+  autorId          String   @map("autor_id") @db.Uuid
+  texto            String   @db.VarChar(2000)
+  adjuntoArchivoId String?  @unique @map("adjunto_archivo_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  marcador MarcadorDiseno @relation(fields: [marcadorId], references: [id], onDelete: Restrict)
+  adjunto  Archivo?       @relation(fields: [adjuntoArchivoId], references: [id], onDelete: Restrict)
+
+  @@index([marcadorId, createdAt])
+  @@map("mensajes_marcador")
+}
+
+model CambioEstadoVersionDiseno {
+  id        String               @id @default(uuid(7)) @db.Uuid
+  versionId String               @map("version_id") @db.Uuid
+  de        EstadoVersionDiseno?
+  a         EstadoVersionDiseno
+  /// null = sistema.
+  usuarioId String?              @map("usuario_id") @db.Uuid
+  motivo    String?
+  fecha     DateTime             @default(now()) @db.Timestamptz(3)
+
+  version VersionDiseno @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([versionId, fecha])
+  @@map("cambios_estado_version_diseno")
+}
+
+model CambioEstadoObservacion {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  marcadorId          String            @map("marcador_id") @db.Uuid
+  de                  EstadoObservacion
+  a                   EstadoObservacion
+  usuarioId           String            @map("usuario_id") @db.Uuid
+  comentario          String?
+  versionResolventeId String?           @map("version_resolvente_id") @db.Uuid
+  fecha               DateTime          @default(now()) @db.Timestamptz(3)
+
+  marcador MarcadorDiseno @relation(fields: [marcadorId], references: [id], onDelete: Restrict)
+
+  @@index([marcadorId, fecha])
+  @@map("cambios_estado_observacion")
+}
+
+/// 008 CA-6.2: constancia de la aprobación de un ambiente (como `aceptaciones`). Nunca se borra (CA-8.2).
+model AprobacionDiseno {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  obraId     String   @map("obra_id") @db.Uuid
+  ambienteId String   @map("ambiente_id") @db.Uuid
+  versionId  String   @unique @map("version_id") @db.Uuid
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  ip         String
+  userAgent  String   @map("user_agent")
+  texto      String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  obra     Obra           @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  ambiente AmbienteDiseno @relation(fields: [ambienteId], references: [id], onDelete: Restrict)
+  version  VersionDiseno  @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([obraId])
+  @@map("aprobaciones_diseno")
+}
+
+/// 008 RF-8: reapertura de un ambiente por un adicional aceptado.
+model ReaperturaDiseno {
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  ambienteId             String   @map("ambiente_id") @db.Uuid
+  presupuestoAdicionalId String   @map("presupuesto_adicional_id") @db.Uuid
+  motivo                 String   @db.VarChar(500)
+  usuarioId              String   @map("usuario_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ambiente  AmbienteDiseno @relation(fields: [ambienteId], references: [id], onDelete: Restrict)
+  adicional Presupuesto    @relation(fields: [presupuestoAdicionalId], references: [id], onDelete: Restrict)
+
+  @@index([ambienteId])
+  @@map("reaperturas_diseno")
 }

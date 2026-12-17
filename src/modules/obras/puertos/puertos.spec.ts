@@ -2,7 +2,6 @@ import type { ConfigService } from '@nestjs/config';
 import {
   ComprometidoNulo,
   CronogramaArmadoNulo,
-  DisenoCerradoNulo,
   TareasAsignadasNulo,
 } from './puertos.js';
 
@@ -13,7 +12,6 @@ describe('puertos por defecto de obras (T002)', () => {
   it('sin simular, ninguna condición de inicio se cumple (seguro)', async () => {
     const c = config(false);
     expect(await new CronogramaArmadoNulo(c).armado()).toBe(false);
-    expect(await new DisenoCerradoNulo(c).aprobado()).toBe(false);
     expect(await new TareasAsignadasNulo(c).todasAsignadasYAceptadas()).toBe(
       false,
     );
@@ -22,7 +20,6 @@ describe('puertos por defecto de obras (T002)', () => {
   it('con OBRAS_SIMULAR_CONDICIONES se dan por cumplidas', async () => {
     const c = config(true);
     expect(await new CronogramaArmadoNulo(c).armado()).toBe(true);
-    expect(await new DisenoCerradoNulo(c).aprobado()).toBe(true);
     expect(await new TareasAsignadasNulo(c).todasAsignadasYAceptadas()).toBe(
       true,
     );

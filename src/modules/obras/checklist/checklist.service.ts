@@ -30,6 +30,11 @@ export const CHECKLIST_COMPLETO = 'ChecklistCompletoPort';
 /** CA-4.4: la 008 no libera la v1 del diseño de un ambiente con datos pendientes. */
 export interface ChecklistCompletoPort {
   completo(obraId: string, ambiente: string): Promise<boolean>;
+  /** 008 CA-2.2: qué falta, para listarlo al bloquear la liberación. */
+  pendientes(
+    obraId: string,
+    ambiente: string,
+  ): Promise<{ itemId: string; concepto: string }[]>;
 }
 
 export type ArchivoSubido = { originalname: string; buffer: Buffer };
@@ -237,10 +242,17 @@ export class ChecklistCompleto implements ChecklistCompletoPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async completo(obraId: string, ambiente: string): Promise<boolean> {
-    const pendientes = await this.prisma.itemChecklist.count({
-      where: { obraId, ambiente, estado: 'PENDIENTE' },
-    });
-    return pendientes === 0;
+    return (await this.pendientes(obraId, ambiente)).length === 0;
+  }
+
+  async pendientes(obraId: string, ambiente: string) {
+    return (
+      await this.prisma.itemChecklist.findMany({
+        where: { obraId, ambiente, estado: 'PENDIENTE' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, concepto: true },
+      })
+    ).map((i) => ({ itemId: i.id, concepto: i.concepto }));
   }
 }
 

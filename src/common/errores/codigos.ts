@@ -237,6 +237,27 @@ export const CATALOGO_ERRORES = {
     titulo: 'La tarea cambió mientras la mirabas; recargala',
   },
   FOTO_REQUERIDA: { status: 422, titulo: 'Subí al menos una foto' },
+  // Spec 008
+  DISENO_MODIFICADO: {
+    status: 409,
+    titulo: 'El diseño cambió mientras lo mirabas; recargalo',
+  },
+  CHECKLIST_INCOMPLETO: {
+    status: 409,
+    titulo: 'Faltan datos del checklist de este ambiente',
+  },
+  AMBIENTE_CERRADO: {
+    status: 409,
+    titulo: 'El diseño de este ambiente ya está aprobado',
+  },
+  VERSION_EN_CURSO: {
+    status: 409,
+    titulo: 'Ya hay una versión en preparación para este ambiente',
+  },
+  VERSION_SIN_ARCHIVOS: {
+    status: 422,
+    titulo: 'Subí al menos un archivo a la versión',
+  },
   MATERIALES_NO_ENTREGADOS: {
     status: 409,
     titulo: 'Los materiales de la tarea todavía no se entregaron',

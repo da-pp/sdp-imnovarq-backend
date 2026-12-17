@@ -34,7 +34,7 @@ describe('ArchivosProcesador · miniaturas', () => {
   const procesador = () =>
     new ArchivosProcesador(
       prisma as unknown as PrismaService,
-      almacenamiento as AlmacenamientoPort,
+      almacenamiento as unknown as AlmacenamientoPort,
       {} as SubidasTus,
       archivos as unknown as ArchivosService,
     );

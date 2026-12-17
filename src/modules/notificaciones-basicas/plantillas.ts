@@ -635,6 +635,120 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         ],
         { texto: 'Ver mis tareas', url: `${webUrl}/mis-tareas` },
       );
+    case 'DISENO_POR_LIBERAR':
+      return email(
+        `Diseño para revisar: «${txt(d.ambiente)}» v1`,
+        [
+          `Hola ${txt(d.destinatario)}, el Diseñador publicó la primera versión de «${txt(d.ambiente)}» en la obra «${txt(d.obra)}». Revisala y liberala al cliente o devolvela con un comentario.`,
+        ],
+        {
+          texto: 'Revisar el diseño',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_DEVUELTO':
+      return email(
+        `La Arquitecta devolvió «${txt(d.ambiente)}» v1`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta devolvió la primera versión de «${txt(d.ambiente)}» en la obra «${txt(d.obra)}». Comentario: ${txt(d.comentario)}`,
+        ],
+        {
+          texto: 'Ver el diseño',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_PUBLICADO':
+      return email(
+        `Hay una versión nueva del diseño: «${txt(d.ambiente)}» v${txt(d.numero)}`,
+        [
+          `Hola ${txt(d.destinatario)}, ya podés ver la versión ${txt(d.numero)} del diseño de «${txt(d.ambiente)}». Marcá en la imagen lo que quieras cambiar.`,
+        ],
+        { texto: 'Ver el diseño', url: `${webUrl}/mi-obra/diseno` },
+      );
+    case 'DISENO_LISTO_PARA_APROBAR':
+      return email(
+        `«${txt(d.ambiente)}» está listo para que lo apruebes`,
+        [
+          `Hola ${txt(d.destinatario)}, la versión ${txt(d.numero)} del diseño de «${txt(d.ambiente)}» está lista para aprobar. Si te gusta, aprobala; si no, dejá tus comentarios.`,
+        ],
+        { texto: 'Revisar y aprobar', url: `${webUrl}/mi-obra/diseno` },
+      );
+    case 'DISENO_OBSERVACION':
+      return email(
+        `Comentario nuevo en «${txt(d.ambiente)}» v${txt(d.numero)}`,
+        [
+          `Hola ${txt(d.destinatario)}, hay un comentario nuevo (marcador ${txt(d.marcador)}) en el diseño de «${txt(d.ambiente)}» de la obra «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Ver el comentario',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_OBSERVACION_DEVUELTA':
+      return email(
+        `Una corrección de «${txt(d.ambiente)}» volvió a pendiente`,
+        [
+          `Hola ${txt(d.destinatario)}, el marcador ${txt(d.marcador)} de «${txt(d.ambiente)}» en la obra «${txt(d.obra)}» volvió a pendiente. Comentario: ${txt(d.comentario)}`,
+        ],
+        {
+          texto: 'Ver el comentario',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_AMBIENTE_APROBADO':
+      return email(
+        `Diseño aprobado: «${txt(d.ambiente)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el cliente aprobó la versión ${txt(d.numero)} de «${txt(d.ambiente)}» en la obra «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Ver el diseño',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_REABIERTO':
+      return email(
+        `Se reabrió el diseño de «${txt(d.ambiente)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el diseño de «${txt(d.ambiente)}» de la obra «${txt(d.obra)}» se reabrió por un cambio acordado. Va a haber una versión nueva.`,
+        ],
+        {
+          texto: 'Ver el diseño',
+          url: d.paraCliente
+            ? `${webUrl}/mi-obra/diseno`
+            : `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_CERRADO':
+      return email(
+        `El diseño de «${txt(d.obra)}» está aprobado`,
+        [
+          `Hola ${txt(d.destinatario)}, el cliente aprobó todos los ambientes: el diseño de la obra «${txt(d.obra)}» quedó cerrado.`,
+        ],
+        {
+          texto: 'Ver la obra',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
+    case 'DISENO_RECORDATORIO':
+      return email(
+        `Te esperamos: «${txt(d.ambiente)}» v${txt(d.numero)}`,
+        [
+          `Hola ${txt(d.destinatario)}, hace unos días publicamos la versión ${txt(d.numero)} del diseño de «${txt(d.ambiente)}». Cuando puedas, revisala y contanos qué te parece.`,
+        ],
+        { texto: 'Ver el diseño', url: `${webUrl}/mi-obra/diseno` },
+      );
+    case 'DISENO_SIN_RESPUESTA':
+      return email(
+        `El cliente no respondió «${txt(d.ambiente)}» v${txt(d.numero)}`,
+        [
+          `Hola ${txt(d.destinatario)}, el cliente de la obra «${txt(d.obra)}» todavía no respondió la versión ${txt(d.numero)} de «${txt(d.ambiente)}». Ya le mandamos un recordatorio.`,
+        ],
+        {
+          texto: 'Ver el diseño',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
+        },
+      );
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

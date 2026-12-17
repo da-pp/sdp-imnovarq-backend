@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, dirname, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { drive, type drive_v3 } from '@googleapis/drive';
@@ -51,6 +59,21 @@ export class AlmacenamientoLocal implements AlmacenamientoPort {
 
   async descargar(key: string): Promise<Buffer> {
     return readFile(this.ruta(key));
+  }
+
+  async guardarDesdeRuta(archivo: Omit<Nuevo, 'contenido'> & { ruta: string }) {
+    const nombre = `${randomUUID()}.${extension(archivo.nombre)}`;
+    const key = archivo.carpeta
+      ? `${carpetaSegura(archivo.carpeta)}/${nombre}`
+      : nombre;
+    const r = this.ruta(key);
+    await mkdir(dirname(r), { recursive: true });
+    await copyFile(archivo.ruta, r);
+    return { key };
+  }
+
+  abrir(key: string): Promise<NodeJS.ReadableStream> {
+    return Promise.resolve(createReadStream(this.ruta(key)));
   }
 
   async borrar(key: string): Promise<void> {
@@ -134,6 +157,28 @@ export class AlmacenamientoDrive implements AlmacenamientoPort {
     });
     if (!data.id) throw new Error('Drive no devolvió el id del archivo');
     return { key: data.id };
+  }
+
+  async guardarDesdeRuta(archivo: Omit<Nuevo, 'contenido'> & { ruta: string }) {
+    const { data } = await this.api.files.create({
+      requestBody: {
+        name: `${randomUUID()}.${extension(archivo.nombre)}`,
+        parents: [await this.carpeta(archivo.carpeta)],
+      },
+      media: { mimeType: archivo.tipo, body: createReadStream(archivo.ruta) },
+      fields: 'id',
+      supportsAllDrives: true,
+    });
+    if (!data.id) throw new Error('Drive no devolvió el id del archivo');
+    return { key: data.id };
+  }
+
+  async abrir(key: string): Promise<NodeJS.ReadableStream> {
+    const res = await this.api.files.get(
+      { fileId: key, alt: 'media', supportsAllDrives: true },
+      { responseType: 'stream' },
+    );
+    return res.data as NodeJS.ReadableStream;
   }
 
   async descargar(key: string): Promise<Buffer> {

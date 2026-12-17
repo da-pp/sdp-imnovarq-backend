@@ -213,14 +213,45 @@ describe('OpenAPI (e2e)', () => {
         expect(codigos(ruta, 'post', 422)).toContain(c);
     });
 
+    it('documenta las rutas del diseño de la spec 008 (T018)', () => {
+      const diseno = Object.entries(doc.paths).filter(([p]) =>
+        p.includes('/diseno'),
+      );
+      expect(diseno.length).toBeGreaterThanOrEqual(14);
+      for (const [p, ops] of diseno)
+        for (const [m, o] of Object.entries(
+          ops as Record<string, { summary?: string; tags?: string[] }>,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain('diseno');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'ResumenDiseno',
+          'VersionDiseno',
+          'DetalleVersionDiseno',
+          'MarcadorDiseno',
+          'AmbienteDiseno',
+        ]),
+      );
+      const liberar = codigos('/diseno/versiones/{vid}/liberar', 'post', 409);
+      expect(liberar).toContain('CHECKLIST_INCOMPLETO');
+      expect(liberar).toContain('DISENO_MODIFICADO');
+      expect(
+        codigos('/diseno/versiones/{vid}/publicar', 'post', 422),
+      ).toContain('VERSION_SIN_ARCHIVOS');
+    });
+
     it('documenta las rutas de obras de la spec 005 (T028)', () => {
       const obras = Object.entries(doc.paths).filter(
-        // Las del cronograma son de la 006; tareas y galería, de la 007 (etiquetas propias).
+        // Las del cronograma son de la 006; tareas y galería, de la 007; el
+        // diseño, de la 008 (etiquetas propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
             !p.includes('/tareas') &&
-            !p.includes('/galeria')) ||
+            !p.includes('/galeria') &&
+            !p.includes('/diseno')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);

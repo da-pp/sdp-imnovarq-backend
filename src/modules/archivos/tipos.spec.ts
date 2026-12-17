@@ -1,4 +1,4 @@
-import { tipoReal } from './tipos.js';
+import { tipoDeModelo, tipoReal } from './tipos.js';
 
 describe('tipoReal', () => {
   it.each([
@@ -14,5 +14,30 @@ describe('tipoReal', () => {
   it('un ejecutable o un texto no es un tipo admitido', () => {
     expect(tipoReal(Buffer.from('MZ\x90\x00'))).toBeNull();
     expect(tipoReal(Buffer.from('hola'))).toBeNull();
+  });
+});
+
+describe('tipoDeModelo (008 CA-1.1b)', () => {
+  const b = (s: string | number[]) =>
+    typeof s === 'string' ? Buffer.from(s, 'latin1') : Buffer.from(s);
+  it.each([
+    [b('AC1032\0\0\0\0'), 'plano.dwg', 'image/vnd.dwg'],
+    [b('AutoCAD Binary DXF\r\n\x1a\0'), 'plano.dxf', 'image/vnd.dxf'],
+    [b('  0\r\nSECTION\r\n  2\r\nHEADER'), 'plano.dxf', 'image/vnd.dxf'],
+    [b('999\nhecho con X\n0\nSECTION\n'), 'plano.dxf', 'image/vnd.dxf'],
+    [
+      b([0xff, 0xfe, 0xff, 0x0e, 0x53, 0x00]),
+      'casa.skp',
+      'application/vnd.sketchup.skp',
+    ],
+    [b('PK\x03\x04resto'), 'casa.skp', 'application/vnd.sketchup.skp'],
+  ])('%#: reconoce %s', (contenido, nombre, mime) => {
+    expect(tipoDeModelo(contenido, nombre)).toBe(mime);
+  });
+
+  it('un ZIP que no se llama .skp, un PDF o texto cualquiera no son modelos', () => {
+    expect(tipoDeModelo(b('PK\x03\x04resto'), 'algo.zip')).toBeNull();
+    expect(tipoDeModelo(b('%PDF-1.7'), 'a.pdf')).toBeNull();
+    expect(tipoDeModelo(b('hola'), 'a.dxf')).toBeNull();
   });
 });

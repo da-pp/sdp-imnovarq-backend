@@ -10,6 +10,7 @@ import type { Archivo } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
 import { AlcanceClientes } from '../clientes/alcance.js';
+import { RASTER } from './imagenes.js';
 
 export const COLA_ARCHIVOS = 'archivos';
 export const ENTIDADES = ['ambiente', 'relevamiento'] as const;
@@ -104,6 +105,17 @@ export class ArchivosService {
       if (o) return o.clienteId;
     }
     // Spec 007: planos y fotos de una tarea, en la carpeta del cliente de la obra.
+    // Spec 008: archivos de una versión del diseño y adjuntos de sus marcadores.
+    if (
+      uuid &&
+      (entidad === 'diseno-version' || entidad === 'diseno-adjunto')
+    ) {
+      const v = await this.prisma.versionDiseno.findUnique({
+        where: { id: entidadId },
+        select: { obra: { select: { clienteId: true } } },
+      });
+      if (v) return v.obra.clienteId;
+    }
     if (uuid && (entidad === 'tarea' || entidad === 'tarea-plano')) {
       const t = await this.prisma.tarea.findUnique({
         where: { id: entidadId },
@@ -121,6 +133,7 @@ export class ArchivosService {
 
   /** Pasa el archivo completo al almacenamiento y lo registra; las imágenes van a miniatura. */
   async registrar(datos: {
+    id?: string;
     entidad: string;
     entidadId: string;
     nombre: string;
@@ -138,6 +151,7 @@ export class ArchivosService {
     try {
       const archivo = await this.prisma.archivo.create({
         data: {
+          ...(datos.id ? { id: datos.id } : {}),
           entidad: datos.entidad,
           entidadId: datos.entidadId,
           storageKey: key,
@@ -147,7 +161,7 @@ export class ArchivosService {
           subidoPorId: datos.subidoPorId,
         },
       });
-      if (datos.mime.startsWith('image/'))
+      if (RASTER.includes(datos.mime))
         await this.cola.add(
           'miniatura',
           { archivoId: archivo.id },
@@ -164,6 +178,55 @@ export class ArchivosService {
       await this.almacenamiento.borrar(key);
       throw e;
     }
+  }
+
+  /** 008: como `registrar`, desde un archivo del disco y sin cargarlo en memoria. */
+  async registrarDesdeRuta(datos: {
+    id?: string;
+    entidad: string;
+    entidadId: string;
+    nombre: string;
+    mime: string;
+    ruta: string;
+    bytes: number;
+    subidoPorId: string;
+  }): Promise<Archivo> {
+    const clienteId = await this.clienteDe(datos.entidad, datos.entidadId);
+    const { key } = await this.almacenamiento.guardarDesdeRuta({
+      nombre: datos.nombre,
+      tipo: datos.mime,
+      ruta: datos.ruta,
+      carpeta: carpetaDeCliente(clienteId),
+    });
+    try {
+      return await this.prisma.archivo.create({
+        data: {
+          ...(datos.id ? { id: datos.id } : {}),
+          entidad: datos.entidad,
+          entidadId: datos.entidadId,
+          storageKey: key,
+          nombre: datos.nombre,
+          mime: datos.mime,
+          bytes: datos.bytes,
+          subidoPorId: datos.subidoPorId,
+        },
+      });
+    } catch (e) {
+      await this.almacenamiento.borrar(key);
+      throw e;
+    }
+  }
+
+  /** 008: stream del original o la miniatura; el módulo dueño ya validó el permiso. */
+  async abrir(id: string, miniatura = false) {
+    const archivo = await this.prisma.archivo.findUnique({ where: { id } });
+    if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
+    if (miniatura && !archivo.miniaturaKey)
+      throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
+    const stream = await this.almacenamiento.abrir(
+      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    );
+    return { archivo, stream, mime: miniatura ? 'image/webp' : archivo.mime };
   }
 
   /** CA-5.3: la descarga pasa por la API, que valida el permiso. */

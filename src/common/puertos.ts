@@ -76,6 +76,18 @@ export type TipoMensaje =
   | 'TAREA_DESBLOQUEADA'
   | 'TAREA_REASIGNADA'
   | 'TAREA_RETIRADA'
+  // Spec 008
+  | 'DISENO_POR_LIBERAR'
+  | 'DISENO_DEVUELTO'
+  | 'DISENO_PUBLICADO'
+  | 'DISENO_LISTO_PARA_APROBAR'
+  | 'DISENO_OBSERVACION'
+  | 'DISENO_OBSERVACION_DEVUELTA'
+  | 'DISENO_AMBIENTE_APROBADO'
+  | 'DISENO_REABIERTO'
+  | 'DISENO_CERRADO'
+  | 'DISENO_RECORDATORIO'
+  | 'DISENO_SIN_RESPUESTA'
   // N-009: a Sistema
   | 'EVENTO_DESCARTADO';
 
@@ -186,6 +198,15 @@ export interface AlmacenamientoPort {
     carpeta?: string;
   }): Promise<{ key: string }>;
   descargar(key: string): Promise<Buffer>;
+  /** 008: guarda un archivo del disco sin cargarlo en memoria (modelos de 200 MB). */
+  guardarDesdeRuta(archivo: {
+    nombre: string;
+    tipo: string;
+    ruta: string;
+    carpeta?: string;
+  }): Promise<{ key: string }>;
+  /** 008: lectura en stream para las descargas grandes. */
+  abrir(key: string): Promise<NodeJS.ReadableStream>;
   /** No falla si ya no existe. */
   borrar(key: string): Promise<void>;
   /** Pasa el archivo a otra carpeta; la key puede cambiar. */

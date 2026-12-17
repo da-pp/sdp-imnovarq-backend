@@ -22,6 +22,13 @@ export interface DocumentosPort {
     presupuestoId: string;
     cuotaSenaId: string;
   }): Promise<void>;
+  /** 008 CA-6.4: archiva los planos y renders de un ambiente aprobado. */
+  alAprobarDiseno(datos: {
+    obraId: string;
+    ambienteId: string;
+    versionId: string;
+    archivoIds: string[];
+  }): Promise<void>;
 }
 
 /** Cronograma armado (spec 006; CA-5.1). */
@@ -66,6 +73,9 @@ export class DocumentosNulo implements DocumentosPort {
   alCrearObra(): Promise<void> {
     return Promise.resolve();
   }
+  alAprobarDiseno(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 /**
@@ -89,16 +99,6 @@ export class CronogramaArmadoNulo
   implements CronogramaArmadoPort
 {
   armado(): Promise<boolean> {
-    return Promise.resolve(this.simular);
-  }
-}
-
-@Injectable()
-export class DisenoCerradoNulo
-  extends CondicionesSimulables
-  implements DisenoCerradoPort
-{
-  aprobado(): Promise<boolean> {
     return Promise.resolve(this.simular);
   }
 }
@@ -136,11 +136,11 @@ export class ComprometidoNulo implements ComprometidoPort {
 }
 
 /**
- * Providers por defecto, para el módulo de obras. CRONOGRAMA_ARMADO y
+ * Providers por defecto, para el módulo de obras. DISENO_CERRADO lo da la 008
+ * (DisenoPuertosModule); CRONOGRAMA_ARMADO y
  * TAREAS_ASIGNADAS los da la 006 (CronogramaPuertosModule); COMPROMETIDO, la
  * 007 (TareasPuertosModule).
  */
 export const PUERTOS_OBRAS = [
   { provide: DOCUMENTOS, useClass: DocumentosNulo },
-  { provide: DISENO_CERRADO, useClass: DisenoCerradoNulo },
 ];

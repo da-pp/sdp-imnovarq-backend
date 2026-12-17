@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import sharp from 'sharp';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { Archivo } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import { sinMetadatos } from '../../archivos/imagenes.js';
 import {
   type MetadatosSubida,
   RegistroEntidadesArchivo,
@@ -94,13 +94,4 @@ export class RegistroFotosTarea implements OnModuleInit {
   }
 }
 
-/** Recomprime sin EXIF ni otros metadatos, con la orientación ya aplicada. */
-export async function sinMetadatos(
-  contenido: Buffer,
-  mime: string,
-): Promise<Buffer> {
-  const img = sharp(contenido, { failOn: 'error' }).rotate();
-  if (mime === 'image/png') return img.png().toBuffer();
-  if (mime === 'image/webp') return img.webp({ quality: 85 }).toBuffer();
-  return img.jpeg({ quality: 85, mozjpeg: true }).toBuffer();
-}
+export { sinMetadatos };
