@@ -66,7 +66,16 @@ export const cronograma = esquema(
           .enum(['DEPENDENCIA', 'MATERIALES', 'RESTRICCION'])
           .nullable(),
         critica: z.boolean(),
-        estado: z.string().nullable().describe('De la ejecución (spec 007)'),
+        estado: z.string().nullable().describe('Estado de la tarea (spec 007)'),
+        inicioReal: dia
+          .nullable()
+          .describe('007 CA-4.2: día en que el contratista la inició'),
+        aprobadaEn: dia.nullable().describe('007 CA-6.2: día en que se aprobó'),
+        montoContratista: z
+          .string()
+          .nullable()
+          .describe('007 CA-1.3: monto interno, solo para la Arquitecta'),
+        montoEditado: z.boolean(),
         itemIds: z.array(z.uuid()),
         hito: hitoResumen.nullable(),
         desvioDias: z
@@ -74,6 +83,13 @@ export const cronograma = esquema(
           .int()
           .nullable()
           .describe('Días de obra contra la línea base vigente'),
+        desvioRealDias: z
+          .number()
+          .int()
+          .nullable()
+          .describe(
+            '007 CA-11.2: días de obra entre el fin de la línea base (o del plan) y la aprobación',
+          ),
       }),
     ),
     dependencias: z.array(

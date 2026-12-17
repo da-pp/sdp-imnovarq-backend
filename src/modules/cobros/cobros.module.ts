@@ -30,10 +30,8 @@ import { Sena } from './sena/sena.js';
 import { ComprobantesService } from './comprobantes/comprobantes.service.js';
 import { CuotasService } from './cuotas/cuotas.service.js';
 import { CronogramaPuertosModule } from '../cronograma/cronograma-puertos.module.js';
-import {
-  AVANCE_CERTIFICADO,
-  AvanceCertificadoNulo,
-} from './puertos/puertos.js';
+import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
+import {} from './puertos/puertos.js';
 
 /**
  * Spec 004: cobros, cuotas y recibos. Los hitos del cronograma (006) y el
@@ -42,6 +40,7 @@ import {
 @Module({
   imports: [
     CronogramaPuertosModule,
+    TareasPuertosModule,
     ArchivosModule,
     PdfModule,
     BullModule.registerQueue({ name: COLA_COBROS }),
@@ -74,7 +73,6 @@ import {
     EstadoDeCuentaService,
     Sena,
     AvisosPago,
-    { provide: AVANCE_CERTIFICADO, useClass: AvanceCertificadoNulo },
   ],
   exports: [CuotasService, Disparadores],
 })

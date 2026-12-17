@@ -9,8 +9,10 @@ import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import { tipar } from '../../config/configuracion.module.js';
 import { PREFIJO_API } from '../../configurar-app.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
+import { PermisosGuard } from '../permisos/permisos.guard.js';
 import { ArchivosService, ENTIDADES } from './archivos.service.js';
-import { esPermitido, TAMANO_MAXIMO, tipoReal } from './tipos.js';
+import { RegistroEntidadesArchivo } from './registro.js';
+import { TAMANO_MAXIMO, TIPOS_PERMITIDOS, tipoReal } from './tipos.js';
 
 type PedidoTus = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[0];
 type Upload = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[1];
@@ -46,8 +48,23 @@ export class SubidasTus {
 
   constructor(
     private readonly archivos: ArchivosService,
+    private readonly registro: RegistroEntidadesArchivo,
+    private readonly permisos: PermisosGuard,
     config: ConfigService,
   ) {
+    // Spec 002: fotos y adjuntos del relevamiento, con el permiso de siempre.
+    for (const entidad of ENTIDADES)
+      registro.registrar({
+        entidad,
+        requiere: { recurso: 'clientes-citas-relevamiento', accion: 'EDITAR' },
+        tamanoMaximo: TAMANO_MAXIMO,
+        tipos: TIPOS_PERMITIDOS,
+        autorizar: async (u, entidadId) =>
+          archivos.exigirCompleto(
+            u,
+            await archivos.clienteDe(entidad, entidadId),
+          ),
+      });
     const c = tipar(config);
     this.store = new FileStore({
       directory: join(c.get('ALMACENAMIENTO_DIR', { infer: true }), '.subidas'),
@@ -81,18 +98,22 @@ export class SubidasTus {
     const u = usuarioDe(req);
     const m = upload.metadata ?? {};
     if (!u) throw rechazo(401, 'Sin sesión');
-    if (!m.entidad || !(ENTIDADES as readonly string[]).includes(m.entidad))
-      throw rechazo(400, 'entidad debe ser ambiente o relevamiento');
+    const d = this.registro.de(m.entidad);
+    if (!d)
+      throw rechazo(
+        400,
+        `entidad debe ser una de: ${this.registro.nombres().join(', ')}`,
+      );
+    if (!(await this.permisos.permite(u, d.requiere)))
+      throw rechazo(403, 'Sin permiso');
     if (!m.nombre?.trim() || m.nombre.length > 255)
       throw rechazo(400, 'Falta el nombre del archivo');
-    if (!m.tipo || !esPermitido(m.tipo))
-      throw rechazo(415, 'Solo se admiten fotos (JPEG, PNG, WebP, HEIC) y PDF');
+    if (!m.tipo || !d.tipos.includes(m.tipo))
+      throw rechazo(415, `Tipos admitidos: ${d.tipos.join(', ')}`);
+    if (upload.size !== undefined && upload.size > d.tamanoMaximo)
+      throw rechazo(413, 'El archivo supera el tamaño máximo');
     try {
-      const clienteId = await this.archivos.clienteDe(
-        m.entidad,
-        m.entidadId ?? '',
-      );
-      await this.archivos.exigirCompleto(u, clienteId);
+      await d.autorizar(u, m.entidadId ?? '', m);
     } catch (e) {
       comoRechazo(e);
     }
@@ -101,11 +122,18 @@ export class SubidasTus {
 
   private async alTerminar(upload: Upload) {
     const m = upload.metadata ?? {};
+    const d = this.registro.de(m.entidad);
     try {
-      const contenido = await readFile(join(this.store.directory, upload.id));
+      if (!d) throw rechazo(400, 'Entidad desconocida');
+      let contenido: Buffer = await readFile(
+        join(this.store.directory, upload.id),
+      );
+      if (contenido.length > d.tamanoMaximo)
+        throw rechazo(413, 'El archivo supera el tamaño máximo');
       if (tipoReal(contenido) !== m.tipo)
         throw rechazo(415, 'El contenido no coincide con el tipo declarado');
-      await this.archivos
+      if (d.normalizar) contenido = await d.normalizar(contenido, m.tipo!);
+      const archivo = await this.archivos
         .registrar({
           entidad: m.entidad!,
           entidadId: m.entidadId!,
@@ -115,6 +143,11 @@ export class SubidasTus {
           subidoPorId: m.usuarioId!,
         })
         .catch(comoRechazo);
+      if (d.alTerminar)
+        await d.alTerminar(archivo, m).catch(async (e: unknown) => {
+          await this.archivos.borrar(archivo.id).catch(() => undefined);
+          comoRechazo(e);
+        });
     } finally {
       await this.store.remove(upload.id).catch(() => undefined);
     }

@@ -65,6 +65,8 @@ export class LectorCronograma {
     const tareas = await tx.tarea.findMany({
       where: { obraId },
       orderBy: [{ orden: 'asc' }, { id: 'asc' }],
+      // 007 CA-8.4: las horas perdidas por bloqueo alargan la tarea.
+      include: { bloqueos: { select: { horasPerdidas: true } } },
     });
     const deps = await tx.dependenciaTarea.findMany({
       where: { predecesora: { obraId } },
@@ -106,7 +108,10 @@ export class LectorCronograma {
       },
       tareas: tareas.map((t) => ({
         id: t.id,
-        horas: t.duracionHoras ? Number(t.duracionHoras) : null,
+        horas: t.duracionHoras
+          ? Number(t.duracionHoras) +
+            t.bloqueos.reduce((h, b) => h + Number(b.horasPerdidas), 0)
+          : null,
         modalidad: t.modalidad,
         ruidosa: t.ruidosa,
         noAntesDe: aDiaONull(t.noAntesDe),

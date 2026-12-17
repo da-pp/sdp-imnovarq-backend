@@ -3,6 +3,15 @@ import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { EstadoObra, Obra } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import {
+  CERO,
+  dec,
+  dividir,
+  sumar,
+  texto,
+} from '../../presupuestos/dominio/decimal.js';
+import { avancePct } from '../../tareas/dominio/avance.js';
+import { tareasParaAvance } from '../../tareas/dominio/lector-avance.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
 import { AccesoObras } from '../acceso.js';
@@ -56,6 +65,11 @@ export class ConsultasObras {
       include: { cliente: { select: { nombre: true, apellido: true } } },
     });
     const conCliente = u.perfil !== 'CONTRATISTA';
+    // 007 CA-11.1: % ponderado por el precio de presupuesto.
+    const avances = await tareasParaAvance(
+      this.prisma,
+      obras.map((o) => o.id),
+    );
     return obras.map((o) => ({
       id: o.id,
       nombre: o.nombre,
@@ -65,8 +79,7 @@ export class ConsultasObras {
         : {}),
       fechaInicio: o.fechaInicio?.toISOString() ?? null,
       fechaFinEstimada: dia(o.fechaFinEstimada),
-      // El % de avance llega con la 007.
-      avancePct: null,
+      avancePct: avancePct(avances.get(o.id) ?? []),
     }));
   }
 
@@ -75,7 +88,9 @@ export class ConsultasObras {
     const obra = await this.acceso.obra(u, obraId);
     const resumen: Record<string, unknown> = {
       estado: obra.estado,
-      avancePct: null,
+      avancePct: avancePct(
+        (await tareasParaAvance(this.prisma, [obraId])).get(obraId) ?? [],
+      ),
       fechaFinEstimada: dia(obra.fechaFinEstimada),
       proximosHitos: [],
       pendientes: {
@@ -170,6 +185,22 @@ export class ConsultasObras {
       .sort((a, b) => a.moneda.localeCompare(b.moneda));
   }
 
+  /** CA-8.4 y 007 CA-11.1: promedio de las obras en curso con avance conocido. */
+  private async avancePromedio(): Promise<string | null> {
+    const ids = (
+      await this.prisma.obra.findMany({
+        where: { estado: 'EN_CURSO' },
+        select: { id: true },
+      })
+    ).map((o) => o.id);
+    const pcts = [...(await tareasParaAvance(this.prisma, ids)).values()]
+      .map((ts) => avancePct(ts))
+      .filter((p): p is string => p !== null);
+    if (!pcts.length) return null;
+    const suma = pcts.reduce((s, p) => sumar(s, dec(p)), CERO);
+    return texto(dividir(suma, dec(String(pcts.length)), 2));
+  }
+
   /** CA-8.4: el tablero global de la Arquitecta. */
   async dashboard() {
     const hoy = hoyEnArgentina(this.reloj.ahora());
@@ -194,8 +225,8 @@ export class ConsultasObras {
           conteo.find((c) => c.estado === e)?._count._all ?? 0,
         ]),
       ),
-      // El avance llega con la 007 y las incidencias con la 012.
-      avancePromedioPct: null,
+      // Las incidencias llegan con la 012.
+      avancePromedioPct: await this.avancePromedio(),
       atrasadas: atrasadas.map((o) => ({
         id: o.id,
         nombre: o.nombre,

@@ -7,7 +7,7 @@ import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoObras } from '../../obras/acceso.js';
 import { aDiaONull } from '../dias.js';
-import { EVENTOS_CRONOGRAMA, type HitoAprobado } from '../eventos.js';
+import { aprobarHito } from './aprobar.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -31,39 +31,31 @@ export class HitosService {
         'Los hitos se aprueban con la obra en curso',
       );
     const hito = await this.prisma.$transaction(async (tx) => {
-      const [fila] = await tx.$queryRaw<
-        { obra_id: string; aprobado_en: Date | null }[]
-      >`
-        SELECT obra_id, aprobado_en FROM hitos WHERE id = ${hitoId}::uuid FOR UPDATE`;
-      if (!fila || fila.obra_id !== obraId)
-        throw new ErrorNegocio('NO_ENCONTRADO');
-      if (fila.aprobado_en) throw new ErrorNegocio('HITO_YA_APROBADO');
-      const h = await tx.hito.update({
+      // 007 S12: el hito de una tarea se aprueba al aprobar la tarea.
+      const h = await tx.hito.findUnique({
         where: { id: hitoId },
-        data: { aprobadoEn: new Date(), aprobadoPor: u.id },
+        select: { tarea: { select: { estado: true } } },
       });
-      await this.auditoria.registrar(
-        {
-          accion: 'HITO_APROBADO',
-          usuarioId: u.id,
-          entidad: 'hito',
-          entidadId: hitoId,
-          obraId,
-          detalle: { nombre: h.nombre, cuotaId: h.cuotaId },
-        },
+      if (
+        h?.tarea &&
+        h.tarea.estado !== 'APROBADA' &&
+        h.tarea.estado !== 'PAGADA'
+      )
+        throw new ErrorNegocio(
+          'TRANSICION_INVALIDA',
+          'El hito de una tarea se aprueba al aprobar la tarea',
+        );
+      return (await aprobarHito(
         tx,
-      );
-      if (h.cuotaId)
-        await this.outbox.add(tx, {
-          topic: EVENTOS_CRONOGRAMA.hitoAprobado,
-          key: `hito-${h.cuotaId}`,
-          payload: {
-            obraId,
-            hitoId,
-            cuotaId: h.cuotaId,
-          } satisfies HitoAprobado,
-        });
-      return h;
+        { outbox: this.outbox, auditoria: this.auditoria },
+        {
+          hitoId,
+          obraId,
+          usuarioId: u.id,
+          ahora: new Date(),
+          siYaAprobado: 'error',
+        },
+      ))!;
     });
     this.outbox.notify();
     return {

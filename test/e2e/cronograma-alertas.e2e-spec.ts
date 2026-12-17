@@ -1,5 +1,5 @@
 // Spec 006, T016: alertas del cronograma (RF-11, RF-4 CA-4.2).
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -9,11 +9,6 @@ import { apiCronograma, LUNES } from './apoyo/cronograma.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { AlertasCronograma } from '../../src/modules/cronograma/alertas/alertas.service.js';
 import { LineaBaseService } from '../../src/modules/cronograma/linea-base/linea-base.service.js';
-import {
-  EJECUCION_TAREAS,
-  type EjecucionTareasPort,
-  type EstadoEjecucion,
-} from '../../src/modules/cronograma/puertos/puertos.js';
 
 /** 10:00 en Argentina de ese día. */
 const a10 = (dia: string) => new Date(`${dia}T13:00:00Z`);
@@ -44,6 +39,11 @@ describe('Alertas del cronograma (RF-11)', () => {
     await ctx.prisma.obra.update({
       where: { id: o.obra.id },
       data: { estado: 'EN_CURSO', fechaInicio: new Date(`${LUNES}T12:00:00Z`) },
+    });
+    // 007: solo se avisa al contratista de tareas enviadas; acá, ya aceptadas.
+    await ctx.prisma.tarea.updateMany({
+      where: { id: { in: [o.ids.a, o.ids.b] } },
+      data: { estado: 'ACEPTADA' },
     });
     if (conLineaBase)
       await ctx.app
@@ -121,43 +121,140 @@ describe('Alertas del cronograma (RF-11)', () => {
     });
   });
 
-  it('sin línea base (planificando) no avisa a nadie (plan S8)', async () => {
+  it('sin línea base: al cliente no; al contratista, solo de tareas enviadas (plan S8, 007 CA-2.0 y CA-2.5)', async () => {
     const { obra, contratista, ids, usuario } = await enCurso(false);
+    // b sigue siendo un borrador (Planificada): su previsto no se entera.
+    await ctx.prisma.tarea.update({
+      where: { id: ids.b },
+      data: { estado: 'PLANIFICADA' },
+    });
+    // a (aceptada) dura el doble: a y b se mueven.
     await api.aplicar(obra.id, [
       { tipo: 'duracion', tareaId: ids.a, horas: '16' },
     ]);
-    await new Promise((ok) => setTimeout(ok, 1500));
+    const m = await esperarA(async () =>
+      ctx.dobles.notificador
+        .de(contratista.email, 'TAREAS_REPROGRAMADAS')
+        .at(-1),
+    );
     expect(
-      ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS'),
-    ).toHaveLength(0);
+      (m.datos.tareas as { titulo: string }[]).map((t) => t.titulo),
+    ).toEqual(['Tarea a']);
+    // CA-2.5: el aviso no cambia el estado de la tarea.
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: ids.a } }))
+        .estado,
+    ).toBe('ACEPTADA');
+    await new Promise((ok) => setTimeout(ok, 1000));
     expect(
       ctx.dobles.notificador.de(usuario.email, 'FIN_ESTIMADO_CAMBIADO'),
     ).toHaveLength(0);
   });
 
-  it('a la Arquitecta: tarea sin iniciar y por vencer, con los estados de la 007 (CA-11.1)', async () => {
+  it('la reanudación después de una suspensión avisa a los contratistas y no cambia el estado (007 CA-2.5)', async () => {
+    const { obra, contratista, ids } = await enCurso(true);
+    await ctx.prisma.cambioEstadoObra.createMany({
+      data: [
+        {
+          obraId: obra.id,
+          de: 'EN_CURSO',
+          a: 'SUSPENDIDA',
+          motivo: 'Lluvia',
+          fecha: new Date('2027-03-02T11:00:00Z'),
+        },
+        {
+          obraId: obra.id,
+          de: 'SUSPENDIDA',
+          a: 'EN_CURSO',
+          motivo: 'Paró',
+          fecha: new Date('2027-03-04T11:00:00Z'),
+        },
+      ],
+    });
+    const antes = ctx.dobles.notificador.de(
+      contratista.email,
+      'TAREAS_REPROGRAMADAS',
+    ).length;
+    await ctx.app.get(LineaBaseService).alReanudar({
+      obraId: obra.id,
+      presupuestoId: '',
+      clienteId: '',
+      motivo: 'Paró',
+    });
+    const m = await esperarA(async () =>
+      ctx.dobles.notificador
+        .de(contratista.email, 'TAREAS_REPROGRAMADAS')
+        .slice(antes)
+        .at(-1),
+    );
+    expect(m.datos.tareas).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ titulo: 'Tarea b', inicio: '2027-03-04' }),
+      ]),
+    );
+    const estados = await ctx.prisma.tarea.findMany({
+      where: { id: { in: [ids.a, ids.b] } },
+      select: { estado: true },
+    });
+    expect(estados.map((t) => t.estado)).toEqual(['ACEPTADA', 'ACEPTADA']);
+  });
+
+  it('un cambio de turno con las mismas fechas también avisa y no cambia el estado (007 CA-2.5)', async () => {
+    const { obra, contratista, ids } = await enCurso(false);
+    const antes = ctx.dobles.notificador.de(
+      contratista.email,
+      'TAREAS_REPROGRAMADAS',
+    ).length;
+    await api.aplicar(obra.id, [
+      { tipo: 'duracion', tareaId: ids.a, horas: '4' },
+      { tipo: 'modalidad', tareaId: ids.a, modalidad: 'TURNO_MANANA' },
+    ]);
+    await esperarA(
+      async () =>
+        ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS')
+          .length > antes,
+    );
+    const despues = ctx.dobles.notificador.de(
+      contratista.email,
+      'TAREAS_REPROGRAMADAS',
+    ).length;
+    await api.aplicar(obra.id, [
+      { tipo: 'modalidad', tareaId: ids.a, modalidad: 'TURNO_TARDE' },
+    ]);
+    await esperarA(
+      async () =>
+        ctx.dobles.notificador.de(contratista.email, 'TAREAS_REPROGRAMADAS')
+          .length > despues,
+    );
+    // CA-2.5: el aviso no cambia el estado de la tarea.
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: ids.a } }))
+        .estado,
+    ).toBe('ACEPTADA');
+  });
+
+  it('a la Arquitecta: tarea sin iniciar y por vencer, con los estados reales de la 007 (CA-11.1)', async () => {
     const { obra, ids } = await enCurso(false);
     const ambito = { obraIds: [obra.id] };
     const arqEmail = arq.email;
     const antes = ctx.dobles.notificador.de(arqEmail).length;
-    // Sin la 007 no hay estados: no avisa.
+    // Estados reales de la 007: a sin empezar (aceptada), b en curso y c ya
+    // entregada (en revisión: no avisa aunque su inicio haya pasado).
+    await ctx.prisma.tarea.update({
+      where: { id: ids.a },
+      data: { estado: 'ACEPTADA' },
+    });
+    await ctx.prisma.tarea.update({
+      where: { id: ids.b },
+      data: { estado: 'EN_CURSO' },
+    });
+    await ctx.prisma.tarea.update({
+      where: { id: ids.c },
+      data: { estado: 'EN_REVISION' },
+    });
     await alertas.barrer(a10('2027-03-02'), ambito);
-    expect(ctx.dobles.notificador.de(arqEmail).length).toBe(antes);
-    const estados = new Map<string, EstadoEjecucion>([
-      [ids.a, 'PENDIENTE'],
-      [ids.b, 'EN_CURSO'],
-    ]);
-    const espia = vi
-      .spyOn(ctx.app.get<EjecucionTareasPort>(EJECUCION_TAREAS), 'estados')
-      .mockImplementation(
-        async (t) => new Map([...estados].filter(([id]) => t.includes(id))),
-      );
-    try {
-      await alertas.barrer(a10('2027-03-02'), ambito);
-      await alertas.barrer(a10('2027-03-02'), ambito);
-    } finally {
-      espia.mockRestore();
-    }
+    // Una sola vez por tarea mientras no cambien sus fechas.
+    await alertas.barrer(a10('2027-03-02'), ambito);
     const nuevos = ctx.dobles.notificador.de(arqEmail).slice(antes);
     expect(nuevos.map((m) => [m.tipo, m.datos.tareaId])).toEqual(
       expect.arrayContaining([

@@ -119,7 +119,12 @@ export const MATRIZ_BASE = {
     nombre: 'Cronograma (etapas e hitos)',
     niveles: ['E', 'L', 'L', 'P', 'P', '—'],
   },
-  tareas: { nombre: 'Tareas', niveles: ['E', '—', '—', 'L', 'P', '—'] },
+  tareas: {
+    nombre: 'Tareas',
+    niveles: ['E', '—', '—', 'L', 'P', '—'],
+    // Spec 007: Cont acepta, rechaza, inicia y bloquea sus tareas.
+    parcial: { CONTRATISTA: ['EDITAR'] },
+  },
   evidencias: {
     nombre: 'Evidencias (fotos de tareas)',
     niveles: ['A', 'P', 'P', '—', 'P', '—'],

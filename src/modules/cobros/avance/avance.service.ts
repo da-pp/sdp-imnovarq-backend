@@ -17,6 +17,7 @@ import {
 } from '../puertos/puertos.js';
 import * as respuestas from '../respuestas.js';
 import { comparar } from './comparacion.js';
+import { EVENTOS_TAREAS, type TareaAprobada } from '../../tareas/eventos.js';
 import { ParametrosCobros } from './parametros.js';
 
 /** RF-9: ejecutado (AvanceCertificadoPort, spec 007) contra pagado. */
@@ -76,17 +77,34 @@ export class AvanceCobros {
     return this.calcular(presupuestoId);
   }
 
-  /** CA-9.3: al registrarse un pago se compara; la 007 avisará también al certificar. */
+  /** CA-9.3: al registrarse un pago se compara. */
   @OnOutboxMessage(EVENTOS_COBROS.cuotaPagada, { consumer: 'cobros-avance' })
   async revisar({ cuotaId }: EventoPago): Promise<void> {
     const c = await this.prisma.cuota.findUnique({
       where: { id: cuotaId },
-      select: {
-        presupuestoId: true,
-        presupuesto: { select: { objeto: true } },
-      },
+      select: { presupuestoId: true },
     });
-    if (!c) return;
+    if (c) await this.alertarSiCorresponde(c.presupuestoId);
+  }
+
+  /** CA-9.3 y 007 RF-11: también al certificar una tarea (cambia el ejecutado). */
+  @OnOutboxMessage(EVENTOS_TAREAS.aprobada, { consumer: 'cobros-avance' })
+  async alAprobarTarea({ obraId }: TareaAprobada): Promise<void> {
+    const o = await this.prisma.obra.findUnique({
+      where: { id: obraId },
+      select: { presupuestoId: true },
+    });
+    if (o) await this.alertarSiCorresponde(o.presupuestoId);
+  }
+
+  private async alertarSiCorresponde(presupuestoId: string): Promise<void> {
+    const c = {
+      presupuestoId,
+      presupuesto: await this.prisma.presupuesto.findUniqueOrThrow({
+        where: { id: presupuestoId },
+        select: { objeto: true },
+      }),
+    };
     const r = await this.calcular(c.presupuestoId);
     if (!r.alerta) return;
     const arquitectas = await this.prisma.usuario.findMany({

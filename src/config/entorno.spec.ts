@@ -137,6 +137,16 @@ describe('validarEntorno', () => {
     ).toThrow(/CRONOGRAMA_HORA_ALERTAS/);
   });
 
+  it('parámetros de tareas con valores por defecto y rango (007)', () => {
+    const e = validarEntorno(base);
+    expect(e.TAREAS_HORAS_RECORDATORIO).toBe(24);
+    expect(e.TAREAS_FOTOS_POR_ENTREGA).toBe(20);
+    expect(e.TAREAS_FOTO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    expect(() =>
+      validarEntorno({ ...base, TAREAS_HORAS_RECORDATORIO: 0 }),
+    ).toThrow(/TAREAS_HORAS_RECORDATORIO/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

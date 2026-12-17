@@ -9,12 +9,7 @@ import { AccesoObras } from '../acceso.js';
 import { AvisosObra } from '../avisos.js';
 import { CambiosDeEstado } from '../cambios.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../eventos.js';
-import {
-  COMPROMETIDO,
-  type ComprometidoPort,
-  TAREAS_ASIGNADAS,
-  type TareasAsignadasPort,
-} from '../puertos/puertos.js';
+import { COMPROMETIDO, type ComprometidoPort } from '../puertos/puertos.js';
 import { vistaObra } from '../vistas.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { TRANSICIONES } from '../../cobros/cuotas/estados.js';
@@ -38,7 +33,6 @@ export class CancelacionObras {
     private readonly acceso: AccesoObras,
     private readonly cambios: CambiosDeEstado,
     private readonly avisos: AvisosObra,
-    @Inject(TAREAS_ASIGNADAS) private readonly tareas: TareasAsignadasPort,
     @Inject(COMPROMETIDO) private readonly comprometido: ComprometidoPort,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     private readonly auditoria: AuditoriaService,
@@ -137,7 +131,6 @@ export class CancelacionObras {
       });
     });
     this.outbox.notify();
-    await this.tareas.cancelarAbiertas(obra.id);
     await this.avisos.avisar('OBRA_CANCELADA', obra, () => ({
       motivo: d.motivo,
     }));

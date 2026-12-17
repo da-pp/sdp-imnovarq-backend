@@ -480,6 +480,161 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         },
       );
     }
+    // Spec 007: enlaces del contratista a /mis-tareas, de la Arquitecta a la obra.
+    case 'TAREA_ASIGNADA': {
+      const tareas = Array.isArray(d.tareas)
+        ? (d.tareas as Record<string, unknown>[]).map((t) =>
+            t.inicio
+              ? `«${txt(t.titulo)}»: del ${fechaDia(t.inicio)} al ${fechaDia(t.fin)}`
+              : `«${txt(t.titulo)}»`,
+          )
+        : [];
+      return email(
+        `Tenés tareas nuevas en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, te asignaron estas tareas en la obra «${txt(d.obra)}». Revisalas y aceptalas o rechazalas:`,
+          ...tareas,
+        ],
+        { texto: 'Ver mis tareas', url: `${webUrl}/mis-tareas` },
+      );
+    }
+    case 'TAREA_RECORDATORIO':
+      return email(
+        `Te falta responder «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, todavía no aceptaste ni rechazaste la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Responder',
+          url: `${webUrl}/mis-tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_SIN_RESPUESTA':
+      return email(
+        `Sin respuesta: «${txt(d.tarea)}»`,
+        [
+          `${txt(d.contratista)} no respondió la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}». Le mandamos un recordatorio.`,
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_ACEPTADA':
+      return email(
+        `${txt(d.contratista)} aceptó «${txt(d.tarea)}»`,
+        [
+          `${txt(d.contratista)} aceptó la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_RECHAZADA':
+      return email(
+        `${txt(d.contratista)} rechazó «${txt(d.tarea)}»`,
+        [
+          `${txt(d.contratista)} rechazó la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}». Motivo: ${txt(d.motivo)}`,
+          'Reasignala a otro contratista o volvé a enviársela.',
+        ],
+        {
+          texto: 'Reasignar',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_EN_REVISION':
+      return email(
+        `Para revisar: «${txt(d.tarea)}»`,
+        [
+          `${txt(d.contratista)} entregó la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}» con fotos. Revisala para aprobarla o pedir correcciones.`,
+        ],
+        {
+          texto: 'Revisar',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_APROBADA':
+      return email(
+        `Aprobaron «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta aprobó tu tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}». Queda para pagar.`,
+        ],
+        { texto: 'Ver mis tareas', url: `${webUrl}/mis-tareas` },
+      );
+    case 'TAREA_A_PAGAR':
+      return email(
+        `Tarea a pagar: «${txt(d.tarea)}»`,
+        [
+          `Se aprobó la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}», de ${txt(d.contratista)}: ${monto(d.monto, 'ARS')} a pagar.`,
+        ],
+        {
+          texto: 'Ver tareas a pagar',
+          url: `${webUrl}/administracion/a-pagar`,
+        },
+      );
+    case 'AVANCE_OBRA':
+      return email(
+        `Avanza tu obra «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, tu obra «${txt(d.obra)}» avanzó${d.avance ? ` y ya está al ${txt(d.avance)} %` : ''}. Subimos ${txt(d.fotos)} foto(s) nueva(s) a la galería.`,
+        ],
+        { texto: 'Ver la galería', url: `${webUrl}/mi-obra/galeria` },
+      );
+    case 'TAREA_CON_CORRECCIONES':
+      return email(
+        `Hay correcciones en «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta pidió correcciones en «${txt(d.tarea)}» (obra «${txt(d.obra)}»): ${txt(d.comentario)}`,
+          'Corregí y volvé a subir las fotos.',
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/mis-tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_BLOQUEADA':
+      return email(
+        `Tarea bloqueada: «${txt(d.tarea)}»`,
+        [
+          `La tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}» quedó bloqueada. Motivo: ${txt(d.motivo)}`,
+          'Mientras siga bloqueada, el cronograma se corre. Desbloqueala cuando se resuelva.',
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_DESBLOQUEADA':
+      return email(
+        `Podés seguir con «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta desbloqueó la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/mis-tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_REASIGNADA':
+      return email(
+        `Tenés una tarea nueva: «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, te asignaron la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}». Revisala y aceptala o rechazala.`,
+        ],
+        {
+          texto: 'Responder',
+          url: `${webUrl}/mis-tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'TAREA_RETIRADA':
+      return email(
+        `Ya no tenés «${txt(d.tarea)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}» se asignó a otra persona. Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver mis tareas', url: `${webUrl}/mis-tareas` },
+      );
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

@@ -15,6 +15,15 @@ import {
 } from '../eventos.js';
 import { ErrorMotor, programar, type Resultado } from '../motor/programar.js';
 import { marcarHito, quitarHito } from '../hitos/marcar.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
+import {
+  type Auditable,
+  asignarItems,
+  dividir,
+  fijarMonto,
+  unir,
+} from '../../tareas/armado/armado.js';
+import { editablePlan, eliminable } from '../../tareas/dominio/estados.js';
 import type { Cambio, LoteDeCambios } from './esquemas.js';
 import { type EstadoCronograma, LectorCronograma } from './estado.js';
 
@@ -37,6 +46,8 @@ export const MOTIVOS_CLIENTE = {
   SUSPENSION: 'Reprogramación por suspensión de la obra.',
   ADICIONAL: 'Adicional aprobado.',
   EXTERNO: 'Reprogramación por cambios de fechas de la obra.',
+  // 007: sin decir qué tarea ni por qué (el cliente no ve tareas).
+  BLOQUEO: 'Reprogramación por un imprevisto en la obra.',
 } as const;
 
 export type Calculo = { estado: EstadoCronograma; resultado: Resultado };
@@ -81,6 +92,7 @@ export class CambiosCronograma {
     private readonly outbox: Outbox<Tx>,
     private readonly acceso: AccesoObras,
     private readonly lector: LectorCronograma,
+    private readonly auditoria: AuditoriaService,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
@@ -127,8 +139,33 @@ export class CambiosCronograma {
           });
           if (cron.version !== lote.version)
             throw new ErrorNegocio('CRONOGRAMA_MODIFICADO');
-          for (const c of lote.cambios)
-            await this.uno(tx, obraId, obra.presupuestoId, obra.estado, c);
+          const auditables: Auditable[] = [];
+          for (const c of lote.cambios) {
+            const a = await this.uno(
+              tx,
+              obraId,
+              obra.presupuestoId,
+              obra.estado,
+              c,
+            );
+            if (a) auditables.push(a);
+          }
+          // Spec 007: unir, dividir y montos editados quedan auditados.
+          for (const a of auditables)
+            await this.auditoria.registrar(
+              {
+                accion: a.accion,
+                usuarioId: u.id,
+                entidad: 'tarea',
+                entidadId: a.tareaId,
+                obraId,
+                detalle: {
+                  antes: a.antes,
+                  despues: a.despues,
+                } as Prisma.InputJsonValue,
+              },
+              tx,
+            );
           const calculo = calcular(
             await this.lector.leer(tx, obraId, this.hoy()),
           );
@@ -245,9 +282,22 @@ export class CambiosCronograma {
         inicio: true,
         fin: true,
         contratistaPrevistoId: true,
+        estado: true,
       },
     });
     const antes = new Map(previas.map((t) => [t.id, t]));
+    // 007 CA-2.5: también los cambios de turno con las mismas fechas.
+    const turnosAntes = new Map<string, Set<string>>();
+    for (const o of await tx.ocupacionTarea.findMany({
+      where: { obraId },
+      select: { tareaId: true, fecha: true, turno: true },
+    }))
+      turnosAntes.set(
+        o.tareaId,
+        (turnosAntes.get(o.tareaId) ?? new Set()).add(
+          `${aDia(o.fecha)}|${o.turno}`,
+        ),
+      );
     const obra = await tx.obra.findUniqueOrThrow({
       where: { id: obraId },
       select: { fechaFinEstimada: true },
@@ -292,16 +342,34 @@ export class CambiosCronograma {
       data: { version: { increment: 1 }, recalculadoEn: new Date() },
     });
 
-    // Los avisos, solo con la obra planificada en firme (plan S8).
-    if (!(await tx.lineaBase.count({ where: { obraId } }))) return;
+    // Avisos al contratista solo de tareas ya enviadas (007 CA-2.0: el
+    // previsto es un borrador). Sin línea base, solo Asignada y Aceptada
+    // (CA-2.5); con la obra planificada en firme, todas las abiertas (006 S8).
+    const conBase = (await tx.lineaBase.count({ where: { obraId } })) > 0;
+    const avisables: readonly string[] = conBase
+      ? ['ASIGNADA', 'ACEPTADA', 'EN_CURSO', 'BLOQUEADA', 'CON_CORRECCIONES']
+      : ['ASIGNADA', 'ACEPTADA'];
+    const mismosTurnos = (
+      id: string,
+      turnos: { fecha: string; turno: string }[],
+    ) => {
+      const previos = turnosAntes.get(id) ?? new Set<string>();
+      return (
+        previos.size === turnos.length &&
+        turnos.every((x) => previos.has(`${x.fecha}|${x.turno}`))
+      );
+    };
     const movidas = resultado.tareas.flatMap((p) => {
       const a = antes.get(p.id);
       const c = contratista.get(p.id);
       return c &&
         a &&
+        avisables.includes(a.estado) &&
         p.inicio &&
         p.fin &&
-        (aDiaONull(a.inicio) !== p.inicio || aDiaONull(a.fin) !== p.fin)
+        (aDiaONull(a.inicio) !== p.inicio ||
+          aDiaONull(a.fin) !== p.fin ||
+          !mismosTurnos(p.id, p.turnos))
         ? [
             {
               tareaId: p.id,
@@ -319,6 +387,7 @@ export class CambiosCronograma {
         key: `cronograma-${obraId}`,
         payload: { obraId, tareas: movidas } satisfies TareasMovidas,
       });
+    if (!conBase) return;
     if (resultado.fin && finAnterior && resultado.fin !== finAnterior)
       await this.outbox.add(tx, {
         topic: EVENTOS_CRONOGRAMA.finCambiado,
@@ -360,7 +429,7 @@ export class CambiosCronograma {
     presupuestoId: string,
     estadoObra: string,
     c: Cambio,
-  ) {
+  ): Promise<Auditable | void> {
     switch (c.tipo) {
       case 'mover':
         await this.tarea(tx, obraId, c.tareaId);
@@ -406,7 +475,11 @@ export class CambiosCronograma {
         });
         return;
       case 'contratista': {
-        await this.tarea(tx, obraId, c.tareaId);
+        const t = await this.tarea(tx, obraId, c.tareaId);
+        if (t.contratistaPrevistoId === c.contratistaId) return;
+        // Spec 007 (CA-2.4): enviada la tarea, cambiar el contratista es reasignar.
+        if (!editablePlan(t.estado))
+          throw new ErrorNegocio('REASIGNACION_REQUERIDA');
         if (c.contratistaId) {
           const u = await tx.usuario.findUnique({
             where: { id: c.contratistaId },
@@ -440,7 +513,18 @@ export class CambiosCronograma {
         });
         return;
       case 'eliminar': {
-        await this.tarea(tx, obraId, c.tareaId);
+        const t = await this.tarea(tx, obraId, c.tareaId);
+        // Spec 007 (estados.md): solo se elimina sin enviar y sin historial.
+        if (
+          !eliminable(
+            t.estado,
+            await tx.asignacionTarea.count({ where: { tareaId: t.id } }),
+          )
+        )
+          throw new ErrorNegocio(
+            'TRANSICION_INVALIDA',
+            'La tarea ya se envió a un contratista: no se puede eliminar',
+          );
         // Un hito aprobado ya habilitó su cuota: no se borra con la tarea
         // (Constitución IV). Sin aprobar, se desvincula como en quitarHito.
         const hito = await tx.hito.findUnique({
@@ -455,27 +539,23 @@ export class CambiosCronograma {
         await tx.tarea.delete({ where: { id: c.tareaId } });
         return;
       }
-      case 'asignarItems': {
-        await this.tarea(tx, obraId, c.tareaId);
-        const n = await tx.itemPresupuesto.count({
-          where: { id: { in: c.itemIds }, ambiente: { presupuestoId } },
-        });
-        if (n !== new Set(c.itemIds).size)
-          throw new ErrorNegocio(
-            'VALIDACION',
-            'Los ítems tienen que ser del presupuesto de la obra',
-          );
-        await tx.tareaItem.deleteMany({
-          where: { itemPresupuestoId: { in: c.itemIds } },
-        });
-        await tx.tareaItem.createMany({
-          data: [...new Set(c.itemIds)].map((itemPresupuestoId) => ({
-            tareaId: c.tareaId,
-            itemPresupuestoId,
-          })),
-        });
+      case 'asignarItems':
+        // Spec 007 (CA-1.1): enteros o con cantidad, sin pasarse del ítem.
+        await asignarItems(
+          tx,
+          obraId,
+          presupuestoId,
+          c.tareaId,
+          c.items ??
+            (c.itemIds ?? []).map((itemId) => ({ itemId, cantidad: null })),
+        );
         return;
-      }
+      case 'unir':
+        return unir(tx, obraId, c);
+      case 'dividir':
+        return dividir(tx, obraId, c);
+      case 'monto':
+        return fijarMonto(tx, obraId, c.tareaId, c.monto);
       case 'dependencia': {
         const p = await tx.tarea.findUnique({
           where: { id: c.predecesoraId },

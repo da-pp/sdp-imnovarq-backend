@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ObrasModule } from '../obras/obras.module.js';
+import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
 import { COLA_CRONOGRAMA } from './eventos.js';
 import { ParametrosCronograma } from './parametros.js';
 import { CambiosCronograma } from './cambios/cambios.service.js';
@@ -22,11 +23,18 @@ import { HitosController } from './hitos/hitos.controller.js';
 import { HitosService } from './hitos/hitos.service.js';
 import { LineaBaseController } from './linea-base/linea-base.controller.js';
 import { LineaBaseService } from './linea-base/linea-base.service.js';
-import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
+import {
+  DISPONIBILIDAD_CONTRATISTA,
+  PUERTOS_CRONOGRAMA,
+} from './puertos/puertos.js';
 
 /** Spec 006: cronograma, Gantt, líneas base, hitos, feriados y alertas. */
 @Module({
-  imports: [ObrasModule, BullModule.registerQueue({ name: COLA_CRONOGRAMA })],
+  imports: [
+    ObrasModule,
+    TareasPuertosModule,
+    BullModule.registerQueue({ name: COLA_CRONOGRAMA }),
+  ],
   controllers: [
     CronogramaController,
     LineaBaseController,
@@ -50,6 +58,12 @@ import { PUERTOS_CRONOGRAMA } from './puertos/puertos.js';
     TrabajosCronograma,
     ...PUERTOS_CRONOGRAMA,
   ],
-  exports: [CambiosCronograma],
+  // Spec 007: tareas recalcula y detecta conflictos con el mismo lector y motor.
+  exports: [
+    CambiosCronograma,
+    LectorCronograma,
+    RecalculosExternos,
+    DISPONIBILIDAD_CONTRATISTA,
+  ],
 })
 export class CronogramaModule {}

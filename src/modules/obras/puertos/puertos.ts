@@ -9,7 +9,6 @@ import { tipar } from '../../../config/configuracion.module.js';
 // 017 reemplazan el provider por el real.
 
 export const DOCUMENTOS = 'DocumentosPort';
-export const GENERADOR_TAREAS = 'GeneradorTareasPort';
 export const CRONOGRAMA_ARMADO = 'CronogramaArmadoPort';
 export const TAREAS_ASIGNADAS = 'TareasAsignadasPort';
 export const DISENO_CERRADO = 'DisenoCerradoPort';
@@ -23,11 +22,6 @@ export interface DocumentosPort {
     presupuestoId: string;
     cuotaSenaId: string;
   }): Promise<void>;
-}
-
-/** Propuesta de tareas y cronograma (specs 006 y 007; CA-1.3). */
-export interface GeneradorTareasPort {
-  solicitar(obraId: string): Promise<void>;
 }
 
 /** Cronograma armado (spec 006; CA-5.1). */
@@ -70,13 +64,6 @@ export interface ComprometidoPort {
 @Injectable()
 export class DocumentosNulo implements DocumentosPort {
   alCrearObra(): Promise<void> {
-    return Promise.resolve();
-  }
-}
-
-@Injectable()
-export class GeneradorTareasNulo implements GeneradorTareasPort {
-  solicitar(): Promise<void> {
     return Promise.resolve();
   }
 }
@@ -150,11 +137,10 @@ export class ComprometidoNulo implements ComprometidoPort {
 
 /**
  * Providers por defecto, para el módulo de obras. CRONOGRAMA_ARMADO y
- * TAREAS_ASIGNADAS los da la 006 (CronogramaPuertosModule).
+ * TAREAS_ASIGNADAS los da la 006 (CronogramaPuertosModule); COMPROMETIDO, la
+ * 007 (TareasPuertosModule).
  */
 export const PUERTOS_OBRAS = [
   { provide: DOCUMENTOS, useClass: DocumentosNulo },
-  { provide: GENERADOR_TAREAS, useClass: GeneradorTareasNulo },
   { provide: DISENO_CERRADO, useClass: DisenoCerradoNulo },
-  { provide: COMPROMETIDO, useClass: ComprometidoNulo },
 ];

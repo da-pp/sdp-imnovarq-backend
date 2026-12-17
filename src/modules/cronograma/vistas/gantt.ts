@@ -53,7 +53,11 @@ export class VistaGantt {
       where: { obraId },
       orderBy: { numero: 'desc' },
     });
-    const estados = await this.ejecucion.estados(tareas.map((t) => t.id));
+    const ids = tareas.map((t) => t.id);
+    const [estados, reales] = await Promise.all([
+      this.ejecucion.estados(ids),
+      this.ejecucion.fechasReales(ids),
+    ]);
     const calc = new Map(resultado.tareas.map((t) => [t.id, t]));
     const critica = new Set(resultado.rutaCritica);
     const hitoDe = new Map(
@@ -107,9 +111,17 @@ export class VistaGantt {
         desplazadaPor: c?.desplazadaPor ?? null,
         critica: critica.has(t.id),
         estado: estados.get(t.id) ?? null,
+        inicioReal: reales.get(t.id)?.inicio ?? null,
+        aprobadaEn: reales.get(t.id)?.fin ?? null,
+        montoContratista: t.montoContratista?.toFixed(2) ?? null,
+        montoEditado: t.montoEditado,
         itemIds: t.items.map((i) => i.itemPresupuestoId),
         hito: hito(t.id),
         desvioDias: desvio(enBase.get(t.id)?.fin, c?.fin ?? null),
+        desvioRealDias: desvio(
+          enBase.get(t.id)?.fin ?? c?.fin,
+          reales.get(t.id)?.fin ?? null,
+        ),
       };
     });
     const vistaEtapas = etapas.map((e) => {

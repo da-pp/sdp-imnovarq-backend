@@ -57,6 +57,21 @@ export type TipoMensaje =
   | 'TAREAS_REPROGRAMADAS' // al contratista: datos.obra, tareas[{titulo, inicio, fin}]
   | 'FIN_ESTIMADO_CAMBIADO' // al cliente: datos.obra, finAnterior, finNuevo, motivo
   | 'CONFLICTO_CRONOGRAMA' // a la Arquitecta: datos.obra, obraId, conflictos[]
+  // Spec 007
+  | 'TAREA_ASIGNADA' // al contratista: datos.obra, obraId, tareas[{tareaId, titulo, inicio, fin}]
+  | 'TAREA_RECORDATORIO' // al contratista, a las 24 h sin respuesta: datos.tareaId, tarea, obra
+  | 'TAREA_SIN_RESPUESTA' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, contratista
+  | 'TAREA_ACEPTADA' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, contratista
+  | 'TAREA_RECHAZADA' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, contratista, motivo
+  | 'TAREA_EN_REVISION' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, contratista
+  | 'TAREA_APROBADA' // al contratista: datos.tareaId, tarea, obra
+  | 'TAREA_A_PAGAR' // a Administración: datos.tareaId, tarea, obra, contratista, monto
+  | 'AVANCE_OBRA' // al cliente: datos.obra, obraId, avance, fotos (sin tarea ni monto)
+  | 'TAREA_CON_CORRECCIONES' // al contratista: datos.tareaId, tarea, obra, comentario
+  | 'TAREA_BLOQUEADA' // a la Arquitecta: datos.tareaId, tarea, obra, obraId, motivo
+  | 'TAREA_DESBLOQUEADA' // al contratista: datos.tareaId, tarea, obra
+  | 'TAREA_REASIGNADA' // al nuevo contratista: datos.tareaId, tarea, obra
+  | 'TAREA_RETIRADA' // al anterior: datos.tarea, obra, motivo
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

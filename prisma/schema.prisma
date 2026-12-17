@@ -120,6 +120,7 @@ model Usuario {
   /// Spec 005: obras donde es el diseñador asignado.
   obrasDisenadas       Obra[]                    @relation("obra_disenador")
   tareasPrevistas      Tarea[]                   @relation("tarea_contratista_previsto")
+  asignacionesTarea    AsignacionTarea[]         @relation("asignacion_contratista")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -498,6 +499,8 @@ model Archivo {
   subidoPorId  String   @map("subido_por") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  fotoTarea FotoTarea?
+
   @@index([entidad, entidadId])
   @@map("archivos")
 }
@@ -752,7 +755,7 @@ model ItemPresupuesto {
   ambiente     AmbientePresupuesto @relation(fields: [ambienteId], references: [id], onDelete: Cascade)
   itemCatalogo ItemCatalogo?       @relation(fields: [itemCatalogoId], references: [id], onDelete: Restrict)
   rubro        Rubro               @relation(fields: [rubroId], references: [id])
-  tarea        TareaItem?
+  tareas       TareaItem[]
 
   @@index([ambienteId])
   @@index([itemCatalogoId])
@@ -777,6 +780,7 @@ model Partida {
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   presupuesto Presupuesto @relation(fields: [presupuestoId], references: [id])
+  tareas      Tarea[]
 
   @@unique([presupuestoId, numero])
   @@map("partidas")
@@ -1340,33 +1344,61 @@ model Tarea {
   avisoInicioPara       DateTime?      @map("aviso_inicio_para") @db.Date
   avisoVencePara        DateTime?      @map("aviso_vence_para") @db.Date
   version               Int            @default(0)
+  /// Spec 007: ejecución.
+  estado                EstadoTarea    @default(PLANIFICADA)
+  /// Interno (CA-1.3): nunca sale al cliente. null = sin ítems ni monto cargado.
+  montoContratista      Decimal?       @map("monto_contratista") @db.Decimal(14, 2)
+  /// false = se recalcula con los ítems (costo de MO); true = lo fijó la Arquitecta.
+  montoEditado          Boolean        @default(false) @map("monto_editado")
+  /// Encargos (006 S2): la tarea pesa en el avance por su partida (CA-11.3).
+  partidaId             String?        @map("partida_id") @db.Uuid
+  asignacionVigenteId   String?        @unique @map("asignacion_vigente_id") @db.Uuid
+  inicioReal            DateTime?      @map("inicio_real") @db.Timestamptz(3)
+  aprobadaEn            DateTime?      @map("aprobada_en") @db.Timestamptz(3)
+  /// La escribe la 010 al registrar el pago.
+  pagadaEn              DateTime?      @map("pagada_en") @db.Timestamptz(3)
   createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  obra                Obra               @relation(fields: [obraId], references: [id], onDelete: Cascade)
-  etapa               Etapa              @relation(fields: [etapaId], references: [id])
-  rubro               Rubro?             @relation(fields: [rubroId], references: [id])
-  contratistaPrevisto Usuario?           @relation("tarea_contratista_previsto", fields: [contratistaPrevistoId], references: [id])
+  obra                Obra                     @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  etapa               Etapa                    @relation(fields: [etapaId], references: [id])
+  rubro               Rubro?                   @relation(fields: [rubroId], references: [id])
+  contratistaPrevisto Usuario?                 @relation("tarea_contratista_previsto", fields: [contratistaPrevistoId], references: [id])
   items               TareaItem[]
-  predecesoras        DependenciaTarea[] @relation("dependencia_sucesora")
-  sucesoras           DependenciaTarea[] @relation("dependencia_predecesora")
+  predecesoras        DependenciaTarea[]       @relation("dependencia_sucesora")
+  sucesoras           DependenciaTarea[]       @relation("dependencia_predecesora")
   ocupaciones         OcupacionTarea[]
   hito                Hito?
+  partida             Partida?                 @relation(fields: [partidaId], references: [id])
+  asignacionVigente   AsignacionTarea?         @relation("tarea_asignacion_vigente", fields: [asignacionVigenteId], references: [id])
+  asignaciones        AsignacionTarea[]        @relation("tarea_asignaciones")
+  pedidosMaterial     PedidoMaterialTarea[]
+  evidencias          EvidenciaTarea[]
+  fotos               FotoTarea[]
+  revisiones          RevisionTarea[]
+  calificacion        CalificacionContratista?
+  bloqueos            BloqueoTarea[]
+  cambiosEstado       CambioEstadoTarea[]
 
   @@index([obraId, orden])
   @@index([contratistaPrevistoId, inicio])
+  @@index([estado])
+  @@index([contratistaPrevistoId, estado])
   @@map("tareas")
 }
 
-/// Un ítem del presupuesto pertenece a una sola tarea.
+/// Un ítem del presupuesto puede repartirse entre tareas (007 CA-1.1): la suma de
+/// `cantidad` por ítem no supera la del ítem (lo valida el servicio bajo el candado).
 model TareaItem {
-  tareaId           String @map("tarea_id") @db.Uuid
-  itemPresupuestoId String @unique @map("item_presupuesto_id") @db.Uuid
+  tareaId           String  @map("tarea_id") @db.Uuid
+  itemPresupuestoId String  @map("item_presupuesto_id") @db.Uuid
+  cantidad          Decimal @db.Decimal(12, 3)
 
   tarea Tarea           @relation(fields: [tareaId], references: [id], onDelete: Cascade)
   item  ItemPresupuesto @relation(fields: [itemPresupuestoId], references: [id])
 
   @@id([tareaId, itemPresupuestoId])
+  @@index([itemPresupuestoId])
   @@map("tareas_items")
 }
 
@@ -1451,4 +1483,233 @@ model Feriado {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("feriados")
+}
+
+// ─── Spec 007: tareas y evidencias ──────────────────────────────────────────
+
+enum EstadoTarea {
+  PLANIFICADA
+  ASIGNADA
+  ACEPTADA
+  RECHAZADA
+  EN_CURSO
+  BLOQUEADA
+  EN_REVISION
+  CON_CORRECCIONES
+  APROBADA
+  PAGADA
+  CANCELADA
+
+  @@map("estado_tarea")
+}
+
+enum RespuestaAsignacion {
+  ACEPTADA
+  RECHAZADA
+  REASIGNADA
+  CANCELADA
+
+  @@map("respuesta_asignacion")
+}
+
+enum ResultadoRevision {
+  APROBADA
+  CON_CORRECCIONES
+
+  @@map("resultado_revision")
+}
+
+enum OrigenMetadatoFoto {
+  EXIF
+  DISPOSITIVO
+  SERVIDOR
+
+  @@map("origen_metadato_foto")
+}
+
+enum TipoEvidencia {
+  ENTREGA
+  CORRECCION
+
+  @@map("tipo_evidencia")
+}
+
+/// Un envío de la tarea a un contratista (CA-2.0); guarda el historial de reasignaciones (CA-9.2).
+model AsignacionTarea {
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  tareaId               String               @map("tarea_id") @db.Uuid
+  contratistaId         String               @map("contratista_id") @db.Uuid
+  enviadaEn             DateTime             @default(now()) @map("enviada_en") @db.Timestamptz(3)
+  enviadaPor            String               @map("enviada_por") @db.Uuid
+  respuesta             RespuestaAsignacion?
+  respondidaEn          DateTime?            @map("respondida_en") @db.Timestamptz(3)
+  motivoRechazo         String?              @map("motivo_rechazo")
+  sinMateriales         Boolean?             @map("sin_materiales")
+  /// CA-3.4: una sola vez por asignación (marca condicional).
+  recordatorioEnviadoEn DateTime?            @map("recordatorio_enviado_en") @db.Timestamptz(3)
+  cerradaEn             DateTime?            @map("cerrada_en") @db.Timestamptz(3)
+  motivoCierre          String?              @map("motivo_cierre")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea       Tarea                 @relation("tarea_asignaciones", fields: [tareaId], references: [id], onDelete: Restrict)
+  contratista Usuario               @relation("asignacion_contratista", fields: [contratistaId], references: [id])
+  vigenteDe   Tarea?                @relation("tarea_asignacion_vigente")
+  pedidos     PedidoMaterialTarea[]
+  evidencias  EvidenciaTarea[]
+
+  @@index([tareaId, enviadaEn])
+  @@index([respuesta, enviadaEn])
+  @@index([contratistaId])
+  @@map("asignaciones_tarea")
+}
+
+/// Pedido de material en texto libre hasta la 009 (CA-3.2).
+model PedidoMaterialTarea {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  asignacionId   String   @map("asignacion_id") @db.Uuid
+  tareaId        String   @map("tarea_id") @db.Uuid
+  material       String   @db.VarChar(200)
+  cantidad       Decimal  @db.Decimal(12, 3)
+  unidad         String?  @db.VarChar(30)
+  fechaNecesaria DateTime @map("fecha_necesaria") @db.Date
+  migradoA009    Boolean  @default(false) @map("migrado_a_009")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  asignacion AsignacionTarea @relation(fields: [asignacionId], references: [id], onDelete: Restrict)
+  tarea      Tarea           @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+
+  @@index([tareaId])
+  @@map("pedidos_material_tarea")
+}
+
+/// Una ronda de entrega o de corrección (RF-5, RF-7). Inmutable.
+model EvidenciaTarea {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  tareaId       String        @map("tarea_id") @db.Uuid
+  asignacionId  String        @map("asignacion_id") @db.Uuid
+  contratistaId String        @map("contratista_id") @db.Uuid
+  ronda         Int
+  tipo          TipoEvidencia
+  comentario    String
+  entregadaEn   DateTime      @default(now()) @map("entregada_en") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea      Tarea           @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  asignacion AsignacionTarea @relation(fields: [asignacionId], references: [id], onDelete: Restrict)
+  fotos      FotoTarea[]
+  revision   RevisionTarea?
+
+  @@unique([tareaId, ronda])
+  @@map("evidencias_tarea")
+}
+
+/// Foto de una tarea; `evidenciaId` null = cargada y todavía sin entregar.
+/// Fecha, hora y ubicación son datos de la foto, sin estampar (CA-5.3);
+/// la ubicación solo la ve la Arquitecta (CA-6.6).
+model FotoTarea {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  tareaId         String              @map("tarea_id") @db.Uuid
+  evidenciaId     String?             @map("evidencia_id") @db.Uuid
+  archivoId       String              @unique @map("archivo_id") @db.Uuid
+  subidaPor       String              @map("subida_por") @db.Uuid
+  tomadaEn        DateTime?           @map("tomada_en") @db.Timestamptz(3)
+  origenFecha     OrigenMetadatoFoto  @default(SERVIDOR) @map("origen_fecha")
+  latitud         Decimal?            @db.Decimal(9, 6)
+  longitud        Decimal?            @db.Decimal(9, 6)
+  precisionM      Int?                @map("precision_m")
+  origenUbicacion OrigenMetadatoFoto? @map("origen_ubicacion")
+  recibidaEn      DateTime            @default(now()) @map("recibida_en") @db.Timestamptz(3)
+  publicada       Boolean             @default(false)
+  publicadaEn     DateTime?           @map("publicada_en") @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea     Tarea           @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  evidencia EvidenciaTarea? @relation(fields: [evidenciaId], references: [id], onDelete: Restrict)
+  archivo   Archivo         @relation(fields: [archivoId], references: [id], onDelete: Restrict)
+
+  @@index([tareaId, evidenciaId])
+  @@map("fotos_tarea")
+}
+
+/// Resultado de la revisión de una ronda (RF-6).
+model RevisionTarea {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  tareaId     String            @map("tarea_id") @db.Uuid
+  evidenciaId String            @unique @map("evidencia_id") @db.Uuid
+  resultado   ResultadoRevision
+  comentario  String?
+  usuarioId   String            @map("usuario_id") @db.Uuid
+  fecha       DateTime          @default(now()) @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea     Tarea          @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  evidencia EvidenciaTarea @relation(fields: [evidenciaId], references: [id], onDelete: Restrict)
+
+  @@index([tareaId])
+  @@map("revisiones_tarea")
+}
+
+/// Calificación interna al aprobar (CA-6.3): solo la ve la Arquitecta.
+model CalificacionContratista {
+  tareaId       String   @id @map("tarea_id") @db.Uuid
+  contratistaId String   @map("contratista_id") @db.Uuid
+  calidad       Int      @db.SmallInt
+  puntualidad   Int      @db.SmallInt
+  limpieza      Int      @db.SmallInt
+  /// Días de obra entre el fin planificado y la aprobación, si es positivo (CA-7.2).
+  atrasoDias    Int      @map("atraso_dias")
+  usuarioId     String   @map("usuario_id") @db.Uuid
+  fecha         DateTime @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea Tarea @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+
+  @@index([contratistaId])
+  @@map("calificaciones_contratista")
+}
+
+/// Bloqueo manual o por incidencia (RF-8). Las horas perdidas las suma el job diario (CA-8.4).
+model BloqueoTarea {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  tareaId              String    @map("tarea_id") @db.Uuid
+  motivo               String
+  bloqueadaPor         String    @map("bloqueada_por") @db.Uuid
+  bloqueadaEn          DateTime  @default(now()) @map("bloqueada_en") @db.Timestamptz(3)
+  desbloqueadaPor      String?   @map("desbloqueada_por") @db.Uuid
+  desbloqueadaEn       DateTime? @map("desbloqueada_en") @db.Timestamptz(3)
+  comentarioDesbloqueo String?   @map("comentario_desbloqueo")
+  incidenciaId         String?   @map("incidencia_id") @db.Uuid
+  horasPerdidas        Decimal   @default(0) @map("horas_perdidas") @db.Decimal(8, 2)
+  computadoHasta       DateTime? @map("computado_hasta") @db.Date
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea Tarea @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+
+  @@index([tareaId])
+  @@map("bloqueos_tarea")
+}
+
+/// Cada transición de la tarea (Constitución IV), como CambioEstadoObra.
+model CambioEstadoTarea {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  tareaId       String       @map("tarea_id") @db.Uuid
+  de            EstadoTarea?
+  a             EstadoTarea
+  motivo        String?
+  contratistaId String?      @map("contratista_id") @db.Uuid
+  /// null = sistema.
+  usuarioId     String?      @map("usuario_id") @db.Uuid
+  fecha         DateTime     @default(now()) @db.Timestamptz(3)
+
+  tarea Tarea @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+
+  @@index([tareaId, fecha])
+  @@map("cambios_estado_tarea")
 }

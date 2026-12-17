@@ -13,6 +13,7 @@ import { ESTADOS_EDITABLES } from '../cambios/cambios.service.js';
 import { LectorCronograma } from '../cambios/estado.js';
 import { aDia, aFecha } from '../dias.js';
 import { esDiaDeObra, sumarDias } from '../motor/calendario.js';
+import { recalcularMontos } from '../../tareas/armado/armado.js';
 import { proponer } from './reglas.js';
 
 type Tx = Prisma.TransactionClient;
@@ -72,6 +73,11 @@ export class GeneracionCronograma {
         const partidas = await tx.partida.findMany({
           where: { presupuestoId: obra.presupuestoId, estado: 'ACEPTADA' },
         });
+        const cantidadDe = new Map(
+          ambientes.flatMap((a) =>
+            a.items.map((i) => [i.id, i.cantidad.toString()] as const),
+          ),
+        );
         const propuesta = proponer({
           items: ambientes.flatMap((a) =>
             a.items.map((i) => ({
@@ -115,6 +121,7 @@ export class GeneracionCronograma {
               orden: t.orden,
               duracionHoras: t.horas ? new Prisma.Decimal(t.horas) : null,
               duracionCalculada: t.horas ? new Prisma.Decimal(t.horas) : null,
+              partidaId: t.partidaId ?? null,
             },
           });
           tareaId.set(t.clave, creada.id);
@@ -123,9 +130,12 @@ export class GeneracionCronograma {
               data: t.itemIds.map((itemPresupuestoId) => ({
                 tareaId: creada.id,
                 itemPresupuestoId,
+                cantidad: cantidadDe.get(itemPresupuestoId) as string,
               })),
             });
         }
+        // Spec 007 (CA-1.2): monto por defecto = costo de mano de obra de sus ítems.
+        await recalcularMontos(tx, [...tareaId.values()]);
         if (propuesta.dependencias.length)
           await tx.dependenciaTarea.createMany({
             data: propuesta.dependencias.map((d) => ({
