@@ -409,3 +409,56 @@ describe('plantillas de legajos y pagos a contratistas (010)', () => {
     expect(e.texto).toContain('12/03/2031');
   });
 });
+
+describe('plantillas de caja chica (011, H8)', () => {
+  it('el gasto rechazado lleva obra, concepto, monto, motivo y la rendición', () => {
+    const e = plantilla(
+      {
+        tipo: 'GASTO_CAJA_CHICA_RECHAZADO',
+        para: 'a@a.test',
+        datos: {
+          destinatario: 'Dana',
+          obra: 'Casa Belgrano',
+          obraId: 'o-1',
+          concepto: 'Tornillos',
+          monto: '1500.5',
+          motivo: 'El ticket no se lee',
+        },
+      },
+      WEB,
+    );
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('Tornillos');
+    expect(e.texto).toContain('$ 1.500,50');
+    expect(e.texto).toContain('El ticket no se lee');
+    expect(e.texto).toContain(`${WEB}/caja-chica/o-1`);
+    expect(e.texto).not.toMatch(/undefined/);
+  });
+
+  it('el reintegro lleva obra, monto, medio, fecha y cantidad de gastos', () => {
+    const e = plantilla(
+      {
+        tipo: 'REINTEGRO_CAJA_CHICA_REGISTRADO',
+        para: 'a@a.test',
+        datos: {
+          destinatario: 'Dana',
+          obra: 'Casa Belgrano',
+          obraId: 'o-1',
+          monto: '23000',
+          medio: 'EFECTIVO',
+          fecha: '2031-03-10',
+          gastos: 3,
+        },
+      },
+      WEB,
+    );
+    expect(e.asunto).toContain('$ 23.000,00');
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('efectivo');
+    expect(e.texto).toContain('10/03/2031');
+    expect(e.texto).toContain('3 gastos');
+    expect(e.texto).toContain(`${WEB}/caja-chica/o-1`);
+    expect(e.texto).not.toMatch(/undefined/);
+  });
+});

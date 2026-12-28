@@ -186,6 +186,19 @@ describe('validarEntorno', () => {
     ).toThrow(/LEGAJOS_ARCHIVO_MAX_BYTES/);
   });
 
+  it('tamaño máximo de archivos de caja chica con valor por defecto y rango (011)', () => {
+    expect(validarEntorno(base).CAJA_CHICA_ARCHIVO_MAX_BYTES).toBe(
+      10 * 1024 * 1024,
+    );
+    expect(
+      validarEntorno({ ...base, CAJA_CHICA_ARCHIVO_MAX_BYTES: '2000000' })
+        .CAJA_CHICA_ARCHIVO_MAX_BYTES,
+    ).toBe(2_000_000);
+    expect(() =>
+      validarEntorno({ ...base, CAJA_CHICA_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/CAJA_CHICA_ARCHIVO_MAX_BYTES/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

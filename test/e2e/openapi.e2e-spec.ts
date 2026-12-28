@@ -245,8 +245,8 @@ describe('OpenAPI (e2e)', () => {
     it('documenta las rutas de obras de la spec 005 (T028)', () => {
       const obras = Object.entries(doc.paths).filter(
         // Las del cronograma son de la 006; tareas y galería, de la 007; el
-        // diseño, de la 008; materiales, compras y entregas, de la 009
-        // (etiquetas propias).
+        // diseño, de la 008; materiales, compras y entregas, de la 009; la
+        // caja chica, de la 011 (etiquetas propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
@@ -255,7 +255,8 @@ describe('OpenAPI (e2e)', () => {
             !p.includes('/diseno') &&
             !p.includes('/materiales') &&
             !p.includes('/compras') &&
-            !p.includes('/contactos-entrega')) ||
+            !p.includes('/contactos-entrega') &&
+            !p.includes('/caja-chica')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
@@ -284,6 +285,53 @@ describe('OpenAPI (e2e)', () => {
       const completar = op('/obras/{id}/checklist/{item}/completar', 'patch')
         .requestBody?.content['multipart/form-data'];
       expect(JSON.stringify(completar?.schema)).toContain('binary');
+    });
+
+    it('documenta las rutas de caja chica de la spec 011 (T012)', () => {
+      const rutas = Object.entries(doc.paths).filter(([p]) =>
+        p.includes('/caja-chica'),
+      );
+      expect(rutas.length).toBeGreaterThanOrEqual(14);
+      for (const [p, ops] of rutas)
+        for (const [m, o] of Object.entries(
+          ops as Record<
+            string,
+            { summary?: string; tags?: string[]; responses?: object }
+          >,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain('caja-chica');
+          expect(Object.keys(o.responses ?? {}), `${m} ${p}`).toContain('403');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'ResumenFondoCajaChica',
+          'RendicionCajaChica',
+          'FondosCajaChica',
+          'GastoCajaChica',
+          'GastoCajaChicaCargado',
+          'PendientesCajaChica',
+          'ReintegroCajaChicaRegistrado',
+        ]),
+      );
+      expect(codigos('/caja-chica/fondos', 'post', 409)).toContain(
+        'FONDO_EXISTENTE',
+      );
+      expect(codigos('/caja-chica/gastos/{id}/aprobar', 'post', 409)).toContain(
+        'GASTO_MODIFICADO',
+      );
+      expect(
+        codigos('/caja-chica/fondos/{id}/reintegros', 'post', 422),
+      ).toContain('GASTOS_DE_OTRO_FONDO');
+      expect(codigos('/caja-chica/fondos/{id}/gastos', 'post', 422)).toContain(
+        'COMPROBANTE_INVALIDO',
+      );
+      expect(
+        Object.keys(
+          op('/obras/{obraId}/caja-chica/rendicion.csv', 'get').responses['200']
+            .content ?? {},
+        ),
+      ).toEqual(['text/csv']);
     });
 
     it('documenta los cuerpos que no se validan con @Body({ schema })', () => {

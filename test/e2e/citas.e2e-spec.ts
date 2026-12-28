@@ -267,7 +267,12 @@ describe('Citas (RF-4)', () => {
           new Date(sola.body.inicio).getTime() + 15 * 60_000,
         ).toISOString(),
       });
-      expect(corrida.body.superposiciones).toEqual([]);
+      // El horario es al azar y la base se comparte: se verifica que no se
+      // avise a sí misma, no que el horario esté libre de citas de otros tests.
+      expect(corrida.status).toBe(201);
+      expect(
+        corrida.body.superposiciones.map((x: { citaId?: string }) => x.citaId),
+      ).not.toContain(sola.body.id);
     });
 
     it('las citas canceladas no cuentan, y una cita que termina justo cuando empieza otra tampoco', async () => {

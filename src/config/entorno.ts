@@ -192,6 +192,13 @@ const esquema = z
         }
         return [...new Set(dias)].sort((a, b) => b - a);
       }),
+    // Spec 011: tamaño de recibos y comprobantes de caja chica. Pasa a la 020.
+    CAJA_CHICA_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

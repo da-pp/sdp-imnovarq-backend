@@ -197,6 +197,10 @@ describe('Ficha del cliente (RF-2)', () => {
         ids(await buscar({ q: potencial.telefonoE164!.slice(-8) })),
       ).toEqual([potencial.id]);
       expect(ids(await buscar({ q: `Pasaje ${marca}` }))).toEqual([activo.id]);
+      // N-048: un texto con dígitos no busca por teléfono.
+      expect(
+        ids(await buscar({ q: `Calle ${potencial.telefonoE164!.slice(-8)}` })),
+      ).toEqual([]);
     });
 
     it('pagina con cursor', async () => {

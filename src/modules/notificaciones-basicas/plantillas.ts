@@ -903,6 +903,33 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         { texto: 'Ver mis cobros', url: `${webUrl}/mis-cobros` },
       );
     }
+    case 'GASTO_CAJA_CHICA_RECHAZADO':
+      return email(
+        `Se rechazó un gasto de caja chica de «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta rechazó el gasto «${txt(d.concepto)}» de ${monto(d.monto, 'ARS')} en la caja chica de «${txt(d.obra)}». Motivo: ${txt(d.motivo)}`,
+          'El gasto no se reintegra y sigue descontado del fondo.',
+        ],
+        {
+          texto: 'Ver la caja chica',
+          url: `${webUrl}/caja-chica/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    case 'REINTEGRO_CAJA_CHICA_REGISTRADO': {
+      const medio = d.medio === 'EFECTIVO' ? 'efectivo' : 'transferencia';
+      const gastos =
+        Number(d.gastos) === 1 ? '1 gasto' : `${txt(d.gastos)} gastos`;
+      return email(
+        `Te reintegramos ${monto(d.monto, 'ARS')} de caja chica`,
+        [
+          `Hola ${txt(d.destinatario)}, Administración reintegró ${monto(d.monto, 'ARS')} por ${medio} el ${fechaDia(d.fecha)} al fondo de caja chica de «${txt(d.obra)}», por ${gastos}.`,
+        ],
+        {
+          texto: 'Ver la caja chica',
+          url: `${webUrl}/caja-chica/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    }
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

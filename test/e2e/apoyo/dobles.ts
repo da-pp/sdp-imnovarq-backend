@@ -103,6 +103,8 @@ export type TipoMensaje =
   | 'CAMBIO_CBU_CONFIRMADO' // al titular: legajoId, cambioId
   | 'CAMBIO_CBU_RECHAZADO' // al titular: legajoId, cambioId, motivo
   | 'PAGO_CONTRATISTA_REGISTRADO' // al contratista: pagoId, monto, medio, fecha, tareas (sin CBU)
+  | 'GASTO_CAJA_CHICA_RECHAZADO' // al que lo cargó: gastoId, obraId, obra, concepto, monto, motivo
+  | 'REINTEGRO_CAJA_CHICA_REGISTRADO' // al responsable: reintegroId, obraId, obra, monto, medio, fecha, gastos
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
