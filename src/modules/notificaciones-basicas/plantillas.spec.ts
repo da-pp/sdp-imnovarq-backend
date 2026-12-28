@@ -826,3 +826,114 @@ describe('plantillas de terminaciones y catálogo del estudio (013, plan §6.8)'
     expect(e.texto).not.toMatch(/costo|margen|proveedor/i);
   });
 });
+
+describe('plantillas de encargos a terceros (014, plan §6.9)', () => {
+  const generar = (tipo: Mensaje['tipo'], datos: Record<string, unknown>) =>
+    plantilla({ tipo, para: 'a@a.test', datos }, WEB);
+  const sinHuecos = (e: { asunto: string; texto: string; html: string }) => {
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).not.toMatch(/undefined|null|NaN|object Object/);
+    expect(e.html).not.toMatch(/undefined|null|NaN|object Object/);
+  };
+  const PORTAL = `${WEB}/mi-obra/encargos`;
+  const OBRA = `${WEB}/obras/o-1/encargos`;
+
+  it('el encargo en fabricación lleva título, obra, fecha estimada y el portal (CA-2.2)', () => {
+    const e = generar('ENCARGO_EN_FABRICACION', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      titulo: 'Muebles de cocina',
+      fechaEstimada: '2031-03-15',
+    });
+    sinHuecos(e);
+    expect(e.asunto).toContain('Muebles de cocina');
+    expect(e.texto).toContain('15/03/2031');
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain(PORTAL);
+  });
+
+  it('sin fecha estimada dice "a confirmar" (H3)', () => {
+    const e = generar('ENCARGO_EN_FABRICACION', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      titulo: 'Mampara',
+      fechaEstimada: null,
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('a confirmar');
+  });
+
+  it.each([
+    ['CLIENTE', PORTAL],
+    ['ESTUDIO', OBRA],
+    ['CONTRATISTA', `${WEB}/mis-tareas`],
+  ])(
+    'la reprogramación para %s lleva fecha anterior, nueva y motivo, y enlaza a su pantalla (CA-3.4)',
+    (destino, url) => {
+      const e = generar('ENTREGA_ENCARGO_REPROGRAMADA', {
+        destinatario: 'Ana',
+        obra: 'Casa Belgrano',
+        obraId: 'o-1',
+        titulo: 'Muebles de cocina',
+        fechaAnterior: '2031-03-15',
+        fechaNueva: '2031-03-20',
+        motivo: 'Demora del proveedor',
+        destino,
+      });
+      sinHuecos(e);
+      expect(e.asunto).toContain('20/03/2031');
+      expect(e.texto).toContain('15/03/2031');
+      expect(e.texto).toContain('20/03/2031');
+      expect(e.texto).toContain('Motivo: Demora del proveedor');
+      expect(e.texto).toContain(url);
+    },
+  );
+
+  it('la primera programación (sin fecha anterior) no deja huecos', () => {
+    const e = generar('ENTREGA_ENCARGO_REPROGRAMADA', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      obraId: 'o-1',
+      titulo: 'Mampara',
+      fechaAnterior: null,
+      fechaNueva: '2031-03-20',
+      motivo: 'Confirmó el proveedor',
+      destino: 'CLIENTE',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('20/03/2031');
+    expect(e.texto).not.toContain('antes era');
+  });
+
+  it.each([
+    ['ESTUDIO', OBRA, /se recibió/i],
+    ['CONTRATISTA', `${WEB}/mis-tareas`, /ya podés instalar/i],
+  ] as const)(
+    'la entrega recibida para %s lleva título, obra y fecha',
+    (destino, url, frase) => {
+      const e = generar('ENCARGO_ENTREGADO', {
+        destinatario: 'Dana',
+        obra: 'Casa Belgrano',
+        obraId: 'o-1',
+        titulo: 'Muebles de cocina',
+        fecha: '2031-03-18',
+        destino,
+      });
+      sinHuecos(e);
+      expect(e.texto).toContain('Muebles de cocina');
+      expect(e.texto).toContain('18/03/2031');
+      expect(e.texto).toMatch(frase);
+      expect(e.texto).toContain(url);
+    },
+  );
+
+  it('no muestra proveedor, costo ni margen (regla 3)', () => {
+    const e = generar('ENCARGO_EN_FABRICACION', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      titulo: 'Muebles de cocina',
+      fechaEstimada: '2031-03-15',
+    });
+    expect(e.texto).not.toMatch(/costo|margen|proveedor/i);
+  });
+});

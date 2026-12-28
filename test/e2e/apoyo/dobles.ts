@@ -127,6 +127,9 @@ export type TipoMensaje =
   | 'COMPROBANTE_VENTA_SUBIDO' // a Administración: pagoId, ventaId, obraId, obra, cliente, descripcion, total
   | 'COMPROBANTE_VENTA_RECHAZADO' // a quien lo subió y al titular: pagoId, ventaId, obraId, obra, descripcion, total, motivo
   | 'PAGO_VENTA_VALIDADO' // a quien lo subió y al titular: pagoId, ventaId, obraId, obra, descripcion, total, recibo
+  | 'ENCARGO_EN_FABRICACION' // al titular: encargoId, obraId, obra, titulo, fechaEstimada (null = a confirmar)
+  | 'ENTREGA_ENCARGO_REPROGRAMADA' // al titular, contratistas de la instalación, Arquitecta y Administración: encargoId, obraId, obra, titulo, fechaAnterior, fechaNueva, motivo, destino (CLIENTE | ESTUDIO | CONTRATISTA)
+  | 'ENCARGO_ENTREGADO' // a la Arquitecta y contratistas de la instalación: encargoId, obraId, obra, titulo, fecha, destino (ESTUDIO | CONTRATISTA)
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
