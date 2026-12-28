@@ -17,6 +17,24 @@ import {
   type PerfilLegajo,
 } from './dominio/completitud.js';
 import { habilitacion, vigente } from './dominio/habilitacion.js';
+import type { MetricasContratista } from './metricas.js';
+
+/**
+ * CA-5.1: obras y tareas realizadas, % de correcciones y días de atraso, con
+ * las mismas cuentas que los candidatos (`metricasContratistas`). Sin la
+ * calificación, que solo ve la Arquitecta (CA-5.2). null para diseñadores.
+ */
+export type Historial = Omit<MetricasContratista, 'calificacion'> | null;
+
+export const historialDe = (m: MetricasContratista | undefined): Historial =>
+  m
+    ? {
+        obras: m.obras,
+        tareasRealizadas: m.tareasRealizadas,
+        pctCorrecciones: m.pctCorrecciones,
+        diasAtraso: m.diasAtraso,
+      }
+    : null;
 
 /** Día de hoy en Argentina, "AAAA-MM-DD". */
 export const hoyDe = (reloj: RelojPort) => aDia(hoyEnArgentina(reloj.ahora()));
@@ -190,10 +208,15 @@ export function cambioCbuVista(c: CambioCbu) {
 }
 
 /** Administración y el titular: todo, sensibles incluidos; sin calificación (CA-5.2). */
-export function legajoCompleto(l: LegajoConRelaciones, hoy: string) {
+export function legajoCompleto(
+  l: LegajoConRelaciones,
+  hoy: string,
+  historial: Historial = null,
+) {
   const pendiente = l.cambiosCbu[0];
   return {
     ...base(l, hoy),
+    historial,
     dni: l.dni,
     fechaNacimiento: aDiaONull(l.fechaNacimiento),
     cuit: l.cuit,
@@ -214,9 +237,11 @@ export function legajoParaArquitecta(
   l: LegajoConRelaciones,
   hoy: string,
   calificacion: string | null,
+  historial: Historial = null,
 ) {
   return {
     ...base(l, hoy),
+    historial,
     documentos: l.documentos.map((d) => documentoVista(d, hoy, false)),
     ayudantes: l.ayudantes.map((a) => ayudanteVista(a, hoy, false)),
     calificacion,

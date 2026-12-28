@@ -1,3 +1,4 @@
+import type { Prisma } from '../generated/prisma/client.js';
 import type { DatosFiscales } from './validacion/documento.js';
 /**
  * Puertos de la spec 001 (plan §6.1). El token de inyección es el nombre del
@@ -192,9 +193,12 @@ export interface ObrasDeClientePort {
   deCliente(clienteId: string): Promise<HitoDeCliente[]>;
 }
 
-/** Spec 010: legajo del contratista. */
+/** Spec 010: legajo del contratista o del diseñador (regla 4, CA-7.2). */
 export interface LegajosPort {
+  /** Legajo vacío al dar el alta (contratista y diseñador); idempotente. */
   crearVacio(usuarioId: string): Promise<void>;
+  /** En la transacción de la baja: revoca su credencial y las de sus ayudantes. */
+  alDarDeBaja(usuarioId: string, tx: Prisma.TransactionClient): Promise<void>;
 }
 
 export type TareaAbierta = { id: string; titulo: string; estado: string };

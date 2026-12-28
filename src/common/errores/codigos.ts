@@ -226,7 +226,8 @@ export const CATALOGO_ERRORES = {
   // Spec 007
   CONTRATISTA_NO_HABILITADO: {
     status: 422,
-    titulo: 'El contratista no está habilitado (ART o seguro vencidos)',
+    titulo:
+      'El contratista no está habilitado (legajo incompleto o documentación vencida)',
   },
   REASIGNACION_REQUERIDA: {
     status: 409,

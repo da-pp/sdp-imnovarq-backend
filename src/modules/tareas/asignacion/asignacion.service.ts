@@ -19,10 +19,10 @@ import {
   DISPONIBILIDAD_CONTRATISTA,
   type DisponibilidadContratistaPort,
 } from '../../cronograma/puertos/puertos.js';
+import { metricasContratistas } from '../../legajos/metricas.js';
 import { AccesoObras } from '../../obras/acceso.js';
 import { AccesoTareas } from '../acceso.js';
 import { type EstadoObra, obraPermite } from '../dominio/estados.js';
-import { pctCorrecciones, promedioCalificacion } from '../dominio/metricas.js';
 import {
   type AsignacionesEnviadas,
   EVENTOS_TAREAS,
@@ -156,7 +156,7 @@ export class AsignacionTareas {
             noEnviadas.push({
               tareaId: t.id,
               motivo: 'CONTRATISTA_NO_HABILITADO',
-              detalle: { motivo: h.motivo },
+              detalle: { motivo: h.motivo, motivos: h.motivos },
             });
             continue;
           }
@@ -268,6 +268,7 @@ export class AsignacionTareas {
         if (!h.ok)
           throw new ErrorNegocio('CONTRATISTA_NO_HABILITADO', undefined, {
             motivo: h.motivo,
+            motivos: h.motivos,
           });
         const ahora = this.reloj.ahora();
         if (tarea.asignacionVigenteId) {
@@ -355,9 +356,9 @@ export class AsignacionTareas {
   }
 
   /**
-   * CA-2.1: contratistas activos (del gremio cuando exista la 010) con su
-   * calificación promedio, % de correcciones, días de atraso acumulados y
-   * disponibilidad en los turnos de la tarea.
+   * CA-2.1: contratistas activos del gremio de la tarea (010, H4: más los que
+   * no tienen gremios) con las métricas compartidas con el legajo (010 CA-5.1),
+   * la disponibilidad en los turnos de la tarea y la habilitación (CA-1.5).
    */
   async candidatos(u: UsuarioActual, tareaId: string) {
     const t = await this.acceso.deArquitecta(u, tareaId);
@@ -372,30 +373,14 @@ export class AsignacionTareas {
       orderBy: [{ apellido: 'asc' }, { nombre: 'asc' }],
     });
     const ids = contratistas.map((c) => c.id);
-    const [calificaciones, entregadas, corregidas, propias] = await Promise.all(
-      [
-        this.prisma.calificacionContratista.findMany({
-          where: { contratistaId: { in: ids } },
-        }),
-        this.prisma.evidenciaTarea.findMany({
-          where: { contratistaId: { in: ids } },
-          select: { contratistaId: true, tareaId: true },
-          distinct: ['contratistaId', 'tareaId'],
-        }),
-        this.prisma.evidenciaTarea.findMany({
-          where: {
-            contratistaId: { in: ids },
-            revision: { resultado: 'CON_CORRECCIONES' },
-          },
-          select: { contratistaId: true, tareaId: true },
-          distinct: ['contratistaId', 'tareaId'],
-        }),
-        this.prisma.ocupacionTarea.findMany({
-          where: { tareaId },
-          select: { fecha: true },
-        }),
-      ],
-    );
+    const [metricas, habilitaciones, propias] = await Promise.all([
+      metricasContratistas(this.prisma, ids),
+      this.habilitacion.habilitados(ids, aDiaONull(t.inicio) ?? this.hoy()),
+      this.prisma.ocupacionTarea.findMany({
+        where: { tareaId },
+        select: { fecha: true },
+      }),
+    ]);
     const fechas = [...new Set(propias.map((o) => aDia(o.fecha)))];
     const ocupadas = fechas.length
       ? await this.prisma.ocupacionTarea.findMany({
@@ -409,7 +394,7 @@ export class AsignacionTareas {
       : [];
     const res = [];
     for (const c of contratistas) {
-      const cs = calificaciones.filter((x) => x.contratistaId === c.id);
+      const m = metricas.get(c.id)!;
       const diasOcupados = new Set(
         ocupadas
           .filter((o) => o.contratistaId === c.id)
@@ -419,24 +404,19 @@ export class AsignacionTareas {
       for (const f of fechas)
         if (disponible && !(await this.disponibilidad.disponible(c.id, f)))
           disponible = false;
-      const h = await this.habilitacion.habilitado(
-        c.id,
-        aDiaONull(t.inicio) ?? this.hoy(),
-      );
+      const h = habilitaciones.get(c.id)!;
       res.push({
         id: c.id,
         nombre: c.nombre,
         apellido: c.apellido,
-        calificacion: promedioCalificacion(cs),
-        pctCorrecciones: pctCorrecciones(
-          entregadas.filter((x) => x.contratistaId === c.id).length,
-          corregidas.filter((x) => x.contratistaId === c.id).length,
-        ),
-        diasAtraso: cs.reduce((s, x) => s + x.atrasoDias, 0),
+        calificacion: m.calificacion,
+        pctCorrecciones: m.pctCorrecciones,
+        diasAtraso: m.diasAtraso,
         disponible,
         diasOcupados: [...diasOcupados].sort(),
         habilitado: h.ok,
         habilitacionVerificada: h.verificado,
+        motivo: h.ok ? null : h.motivo,
         previsto: t.contratistaPrevistoId === c.id,
       });
     }

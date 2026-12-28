@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ObrasModule } from '../obras/obras.module.js';
 import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
 import { MaterialesPuertosModule } from '../materiales/materiales-puertos.module.js';
+import { LegajosPuertosModule } from '../legajos/legajos-puertos.module.js';
 import { COLA_CRONOGRAMA } from './eventos.js';
 import { ParametrosCronograma } from './parametros.js';
 import { CambiosCronograma } from './cambios/cambios.service.js';
@@ -35,6 +36,7 @@ import {
     ObrasModule,
     TareasPuertosModule,
     MaterialesPuertosModule,
+    LegajosPuertosModule,
     BullModule.registerQueue({ name: COLA_CRONOGRAMA }),
   ],
   controllers: [

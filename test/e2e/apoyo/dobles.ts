@@ -209,12 +209,17 @@ export class ClientesFalsos {
   }
 }
 
-/** LegajosPort (spec 010): `crearVacio(usuarioId)`. */
+/** LegajosPort (spec 010): `crearVacio(usuarioId)` y `alDarDeBaja(usuarioId, tx)`. */
 export class LegajosFalsos {
   creados: string[] = [];
+  bajas: string[] = [];
 
   async crearVacio(usuarioId: string): Promise<void> {
     this.creados.push(usuarioId);
+  }
+
+  async alDarDeBaja(usuarioId: string): Promise<void> {
+    this.bajas.push(usuarioId);
   }
 }
 

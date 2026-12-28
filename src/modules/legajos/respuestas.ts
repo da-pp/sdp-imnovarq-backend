@@ -35,6 +35,21 @@ const habilitacion = {
   motivos: z.array(motivo),
 };
 
+const historial = z
+  .strictObject({
+    obras: z.number().int().describe('Obras con alguna tarea suya aprobada'),
+    tareasRealizadas: z.number().int().describe('Tareas aprobadas que entregó'),
+    pctCorrecciones: z
+      .string()
+      .nullable()
+      .describe('% de tareas entregadas con correcciones (007 CA-7.2)'),
+    diasAtraso: z.number().int().describe('Días de atraso acumulados'),
+  })
+  .nullable()
+  .describe(
+    'Historial (CA-5.1), con los mismos números que los candidatos; null para diseñadores',
+  );
+
 const base = {
   id: z.uuid(),
   version: z.number().int(),
@@ -47,6 +62,7 @@ const base = {
   zona: z.string().nullable(),
   cantidadAyudantes: z.number().int().nullable(),
   ...habilitacion,
+  historial,
 };
 
 const documentoBase = {

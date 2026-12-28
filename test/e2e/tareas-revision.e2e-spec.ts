@@ -263,6 +263,8 @@ describe('Revisión (RF-6, RF-7)', () => {
 
     // CA-7.2: en candidatos de otra tarea, el contratista figura con 100 % de correcciones.
     const otra = await api.obraConPrevisto();
+    // Desde la 010 los candidatos son del gremio de la tarea (CA-1.3).
+    await api.sumarGremio(contratista.usuarioId, otra.tareaId);
     const cand = await api.get(`/tareas/${otra.tareaId}/candidatos`);
     const fila = cand.body.find(
       (x: { id: string }) => x.id === contratista.usuarioId,

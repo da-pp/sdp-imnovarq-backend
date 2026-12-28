@@ -10,7 +10,6 @@ import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { ArchivosService } from '../../archivos/archivos.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
-import { promedioCalificacion } from '../../tareas/dominio/metricas.js';
 import { AccesoLegajos, type MiradaLegajo } from '../acceso.js';
 import { ENTIDAD_DOCUMENTO_LEGAJO } from '../archivos/registro.js';
 import { estadoAyudante, transicionAyudante } from '../dominio/estados.js';
@@ -19,6 +18,7 @@ import type {
   FiltroLegajos,
   NuevoDocumento,
 } from '../esquemas.js';
+import { metricasContratistas } from '../metricas.js';
 import { ParametrosLegajos } from '../parametros.js';
 import {
   bloquearAyudante,
@@ -29,8 +29,10 @@ import {
 } from '../transiciones.js';
 import {
   esPendiente,
+  historialDe,
   hoyDe,
   INCLUDE_LEGAJO,
+  type LegajoConRelaciones,
   legajoCompleto,
   legajoParaArquitecta,
   resumenLegajo,
@@ -65,16 +67,22 @@ export class LegajosService {
       where: { id: legajoId },
       include: INCLUDE_LEGAJO,
     });
-    if (mirada !== 'ARQ') return legajoCompleto(l, this.hoy());
-    // CA-5.2: promedio de las calificaciones de la 007. Las métricas del
-    // historial (CA-5.1) las suma la T019 con `metricasContratistas`.
-    const calificaciones = await this.prisma.calificacionContratista.findMany({
-      where: { contratistaId: l.usuarioId },
-    });
+    const m = await this.metricas(l);
+    if (mirada !== 'ARQ') return legajoCompleto(l, this.hoy(), historialDe(m));
+    // CA-5.2: el promedio de las calificaciones de la 007, solo la Arquitecta.
     return legajoParaArquitecta(
       l,
       this.hoy(),
-      promedioCalificacion(calificaciones),
+      m?.calificacion ?? null,
+      historialDe(m),
+    );
+  }
+
+  /** CA-5.1: las métricas de los candidatos (007), solo de contratistas. */
+  private async metricas(l: LegajoConRelaciones) {
+    if (l.usuario.perfil !== 'CONTRATISTA') return undefined;
+    return (await metricasContratistas(this.prisma, [l.usuarioId])).get(
+      l.usuarioId,
     );
   }
 
@@ -84,7 +92,7 @@ export class LegajosService {
       where: { id: legajoId },
       include: INCLUDE_LEGAJO,
     });
-    return legajoCompleto(l, this.hoy());
+    return legajoCompleto(l, this.hoy(), historialDe(await this.metricas(l)));
   }
 
   /** CA-1.6: lista para Administración (pendientes por defecto) y la Arquitecta. */

@@ -1,7 +1,13 @@
 import { type ClassProvider, Module } from '@nestjs/common';
+import { HABILITACION_CONTRATISTA } from '../tareas/puertos/puertos.js';
+import { HabilitacionContratistaReal } from './puertos/implementaciones.js';
 
-// T019 suma acá HabilitacionContratistaReal (HABILITACION_CONTRATISTA) y lo exporta.
-const PROVIDERS: ClassProvider[] = [];
+// T019: el puerto que la 010 cumple para la 007 y la 006 se provee desde acá.
+// LEGAJOS (001) lo da InfraestructuraModule con `LegajosReal`, como
+// TAREAS_ABIERTAS, porque UsuariosModule no importa módulos de dominio.
+const PROVIDERS: ClassProvider[] = [
+  { provide: HABILITACION_CONTRATISTA, useClass: HabilitacionContratistaReal },
+];
 
 /**
  * Implementaciones de los puertos que la 010 cumple para otras specs:

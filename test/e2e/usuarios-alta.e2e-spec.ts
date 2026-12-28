@@ -152,12 +152,22 @@ describe('Alta de cuentas por Sis (RF-1)', () => {
     expect(ctx.dobles.legajos.creados).toContain(res.body.id);
   });
 
-  it('no crea legajo para otros perfiles', async () => {
+  it('al crear un Diseñador también crea su legajo vacío (010 CA-1.4)', async () => {
     const res = await alta({
       nombre: 'Lía',
       apellido: 'Sosa',
       email: emailUnico('dis'),
       perfil: 'DISENADOR',
+    });
+    expect(ctx.dobles.legajos.creados).toContain(res.body.id);
+  });
+
+  it('no crea legajo para otros perfiles', async () => {
+    const res = await alta({
+      nombre: 'Ana',
+      apellido: 'Gómez',
+      email: emailUnico('adm'),
+      perfil: 'ADMINISTRACION',
     });
     expect(ctx.dobles.legajos.creados).not.toContain(res.body.id);
   });
