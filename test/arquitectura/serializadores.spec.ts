@@ -109,4 +109,17 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // Spec 014 (plan §6.8, Const. II y V): encargos tampoco devuelve entidades
+  // ni Decimal sin convertir.
+  it('ningún controlador de encargos devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/encargos']);
+    expect(archivos.length).toBeGreaterThanOrEqual(2);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(3);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);
