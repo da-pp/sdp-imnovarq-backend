@@ -81,9 +81,8 @@ export class EjecucionTareasNulo implements EjecucionTareasPort {
   }
 }
 
-/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule). */
+/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule) y ENTREGAS_TAREA la 009 (MaterialesPuertosModule). */
 export const PUERTOS_CRONOGRAMA = [
-  { provide: ENTREGAS_TAREA, useClass: EntregasTareaNulo },
   {
     provide: DISPONIBILIDAD_CONTRATISTA,
     useClass: DisponibilidadContratistaNulo,

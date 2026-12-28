@@ -28,11 +28,13 @@ import { PlanosController } from './planos/planos.controller.js';
 import { PlanosTarea } from './planos/planos.service.js';
 import { PUERTOS_TAREAS } from './puertos/puertos.js';
 import { TareasPuertosModule } from './tareas-puertos.module.js';
+import { MaterialesPuertosModule } from '../materiales/materiales-puertos.module.js';
 
 /** Spec 007: ciclo de ejecución de las tareas (plan §4). */
 @Module({
   imports: [
     TareasPuertosModule,
+    MaterialesPuertosModule,
     ArchivosModule,
     ObrasModule,
     CronogramaModule,

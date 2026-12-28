@@ -56,12 +56,11 @@ export class IncidenciasTareaNulas implements IncidenciasTareaPort {
   }
 }
 
-/** Providers por defecto del módulo de tareas. */
+/** Providers por defecto del módulo de tareas. MATERIALES_TAREA lo da la 009 (MaterialesPuertosModule). */
 export const PUERTOS_TAREAS = [
   {
     provide: HABILITACION_CONTRATISTA,
     useClass: HabilitacionContratistaNula,
   },
-  { provide: MATERIALES_TAREA, useClass: MaterialesTareaNulo },
   { provide: INCIDENCIAS_TAREA, useClass: IncidenciasTareaNulas },
 ];
