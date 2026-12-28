@@ -173,7 +173,11 @@ describe('Gastos del cliente: cuentas (RF-1)', () => {
       version: 1,
     });
     esProblema(con, 409, 'SALDO_NO_CERO');
-    expect(con.body.detalle).toEqual({ saldo: '-1500.00', moneda: 'ARS' });
+    expect(con.body.detalle).toEqual({
+      saldo: '-1500.00',
+      moneda: 'ARS',
+      porValidar: 0,
+    });
     expect(
       (
         await ctx.prisma.cuentaCliente.findUniqueOrThrow({
@@ -208,6 +212,40 @@ describe('Gastos del cliente: cuentas (RF-1)', () => {
       umbralPorDefecto: true,
       minimoPorDefecto: true,
     });
+  });
+
+  it('con saldo cero pero un comprobante por validar no cambia la modalidad: 409 SALDO_NO_CERO con porValidar; validado o rechazado, sí (CA-1.2, T019)', async () => {
+    const o = await api.obraConCuenta();
+    const m = await api.pago(o.cuentaId, o.obra.id, o.cliente, '200.00');
+    expect(await api.resumen(o.obra.id)).toMatchObject({
+      saldo: '0.00',
+      porValidar: 1,
+    });
+    const con = await api.configurar(o.obra.id, 'ARS', {
+      modalidad: 'FONDO_ANTICIPADO',
+      version: 0,
+    });
+    esProblema(con, 409, 'SALDO_NO_CERO');
+    expect(con.body.detalle).toEqual({
+      saldo: '0.00',
+      moneda: 'ARS',
+      porValidar: 1,
+    });
+    expect(
+      (
+        await ctx.prisma.cuentaCliente.findUniqueOrThrow({
+          where: { id: o.cuentaId },
+        })
+      ).modalidad,
+    ).toBe('CUENTA_CORRIENTE');
+
+    expect((await api.rechazarMovimiento(m.id, 'Ilegible')).status).toBe(200);
+    const sin = await api.configurar(o.obra.id, 'ARS', {
+      modalidad: 'FONDO_ANTICIPADO',
+      version: 0,
+    });
+    expect(sin.status, JSON.stringify(sin.body)).toBe(200);
+    expect(sin.body).toMatchObject({ modalidad: 'FONDO_ANTICIPADO' });
   });
 
   it('forma inválida: 400 (modalidad, moneda, umbral cero, mínimo negativo, campos de más)', async () => {

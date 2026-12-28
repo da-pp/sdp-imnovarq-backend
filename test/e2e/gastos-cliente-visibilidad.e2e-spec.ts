@@ -134,6 +134,15 @@ describe('Visibilidad de los gastos del cliente por perfil (plan §6.9)', () => 
   }, 120_000);
   afterAll(() => ctx?.cerrar());
 
+  /** Ni claves internas (plan §6.7) ni ids internos en una respuesta al cliente. */
+  const sinInternos = (body: unknown, quien: string) => {
+    const k = claves(body);
+    for (const c of INTERNAS) expect(k.has(c), `${quien}: ${c}`).toBe(false);
+    const texto = JSON.stringify(body);
+    for (const id of internos)
+      expect(texto.includes(id), `${quien}: ${id}`).toBe(false);
+  };
+
   const CLIENTES = ['cliente', 'completo', 'lectura'];
   const EXTERNOS = ['dis', 'contratista', 'sis'];
 
@@ -279,15 +288,18 @@ describe('Visibilidad de los gastos del cliente por perfil (plan §6.9)', () => 
     ).toBe('SUBIDO');
   });
 
-  it('el contacto Completo acepta, aprueba y paga a su nombre (plan §6.9)', async () => {
+  it('el contacto Completo acepta, aprueba y paga a su nombre, y las respuestas no traen datos internos (plan §6.9, Const. II)', async () => {
     const r = await api.aceptarGasto(ids.pendiente, s.completo);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
+    sinInternos(r.body, 'aceptar');
     const a = await api.aprobarSolicitud(ids.porAprobar, s.completo);
     expect(a.status, JSON.stringify(a.body)).toBe(200);
+    sinInternos(a.body, 'aprobar');
     const p = await api.pagar(ids.cuenta, ids.obra, s.completo, {
       monto: '5.00',
     });
     expect(p.status, JSON.stringify(p.body)).toBe(201);
+    sinInternos(p.body, 'pagar');
     const fila = (await api.auditoria(ids.pendiente)).find(
       (x) => x.accion === 'GASTOS_CLIENTE_GASTO_ACEPTADO',
     );
@@ -298,11 +310,7 @@ describe('Visibilidad de los gastos del cliente por perfil (plan §6.9)', () => 
     for (const p of CLIENTES) {
       const v = await api.vista(ids.obra, s[p]);
       expect(v.status).toBe(200);
-      const k = claves(v.body);
-      for (const c of INTERNAS) expect(k.has(c), `${p}: ${c}`).toBe(false);
-      const texto = JSON.stringify(v.body);
-      for (const id of internos)
-        expect(texto.includes(id), `${p}: ${id}`).toBe(false);
+      sinInternos(v.body, p);
       // Sí ve el gasto de la compra: proveedor, materiales y monto.
       expect(
         (v.body as Vista).gastos.find((g) => g.id === ids.gastoCompra),

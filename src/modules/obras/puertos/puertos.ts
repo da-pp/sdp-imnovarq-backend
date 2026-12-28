@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import type { Moneda } from '../../../generated/prisma/enums.js';
 import { tipar } from '../../../config/configuracion.module.js';
 
@@ -74,8 +75,15 @@ export interface ComprometidoPort {
  * las monedas que solo tienen cuenta (CA-7.2).
  */
 export interface CuentaClientePort {
-  /** CA-7.2: positivo, el cliente debe; negativo, el estudio devuelve. Sin cuentas, {}. */
-  aLiquidar(obraId: string): Promise<Partial<Record<Moneda, string>>>;
+  /**
+   * CA-7.2: positivo, el cliente debe; negativo, el estudio devuelve. Sin
+   * cuentas, {}. La cancelación lo lee con su transacción, después de
+   * bloquear la obra (T019).
+   */
+  aLiquidar(
+    obraId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<Partial<Record<Moneda, string>>>;
   /** CA-7.1 (019): saldo cero y nada pendiente en todas las monedas. */
   liquidada(obraId: string): Promise<boolean>;
 }

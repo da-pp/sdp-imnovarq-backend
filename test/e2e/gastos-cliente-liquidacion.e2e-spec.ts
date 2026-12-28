@@ -9,6 +9,7 @@ import {
   crearAppDePrueba,
   esProblema,
 } from './apoyo/app-de-prueba.js';
+import type { Response } from 'supertest';
 import { apiGastosCliente } from './apoyo/gastos-cliente.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import {
@@ -179,6 +180,71 @@ describe('Gastos del cliente: liquidación (RF-7)', () => {
       saldo: (cobrado + 6000).toFixed(2),
       sentido: 'DEVOLVER',
     });
+  });
+
+  it('un gasto en paralelo a la cancelación: o entra en la liquidación o es 409 por la obra cancelada (CA-7.2, plan §10)', async () => {
+    const o = await api.obraConCuenta();
+    await api.gasto(o.cuentaId, o.obra.id, { monto: '1000.00' });
+    const ticketId = await api.subirTicket(o.obra.id);
+    const cobrado = await cobradoDe(o.presupuesto.id);
+    const { version } = await ctx.prisma.obra.findUniqueOrThrow({
+      where: { id: o.obra.id },
+    });
+
+    // La cancelación se demora entre el saldo de la cuenta y los montos de la
+    // 005, y en ese hueco llega el gasto. Si la liquidación se calculara fuera
+    // de la transacción o sin bloquear la obra, el gasto entraría en la
+    // cuenta y no en la liquidación.
+    let gasto: Promise<Response> | undefined;
+    let termino = false;
+    const montos = vi
+      .spyOn(ctx.app.get<ComprometidoPort>(COMPROMETIDO), 'montos')
+      .mockImplementation(async () => {
+        if (!gasto) {
+          gasto = api
+            .cargarGasto(o.cuentaId, o.obra.id, { monto: '500.00', ticketId })
+            .then((r) => {
+              termino = true;
+              return r;
+            });
+          const limite = Date.now() + 1500;
+          while (!termino && Date.now() < limite)
+            await new Promise((r) => setTimeout(r, 50));
+        }
+        return { ejecutado: '0', comprometido: '0', gastos: '0' };
+      });
+    let cancelada: Response;
+    try {
+      cancelada = await api.post(
+        `/obras/${o.obra.id}/cancelar`,
+        { version, motivo: 'El cliente vendió la casa' },
+        arq,
+      );
+    } finally {
+      montos.mockRestore();
+    }
+    expect(cancelada.status, JSON.stringify(cancelada.body)).toBe(200);
+    expect(gasto).toBeDefined();
+    const g = await gasto!;
+
+    const l = await api.get(`/obras/${o.obra.id}/liquidacion-cancelacion`, adm);
+    expect(l.status, JSON.stringify(l.body)).toBe(200);
+    const [ars] = l.body as { gastos: string; saldo: string }[];
+    if (g.status === 201) {
+      expect(ars).toMatchObject({
+        gastos: '1500.00',
+        saldo: (cobrado - 1500).toFixed(2),
+      });
+    } else {
+      esProblema(g, 409, 'TRANSICION_INVALIDA');
+      expect(ars).toMatchObject({
+        gastos: '1000.00',
+        saldo: (cobrado - 1000).toFixed(2),
+      });
+    }
+    // La cuenta y la liquidación coinciden siempre.
+    const { saldo } = await api.resumen(o.obra.id);
+    expect(ars.gastos).toBe((-Number(saldo)).toFixed(2));
   });
 
   it('una cuenta USD en una obra en pesos crea la liquidación en USD; sin cuentas, la liquidación queda como hoy (CA-7.2, plan §10)', async () => {

@@ -268,4 +268,42 @@ describe('Gastos del cliente: compras de la 009 que paga el cliente (CA-2.4)', (
       await ctx.prisma.gastoCliente.count({ where: { solicitudId } }),
     ).toBe(1);
   }, 40_000);
+
+  it('una compra y un gasto manual simultáneos con la misma solicitud: uno solo la usa y el otro recibe 422 SOLICITUD_GASTO_INVALIDA (plan §10, T019)', async () => {
+    const o = await obraConAprobados();
+    const c = await api.cuenta(o.obra.id, 'ARS');
+    const solicitudId = await api.solicitudAprobada(c.id, o.cliente, {
+      montoEstimado: '150000.00',
+    });
+    const ticketId = await api.subirTicket(o.obra.id);
+    const [deCompra, manual] = await Promise.all([
+      compra(o, { monto: '150000.00', solicitudId }),
+      api.cargarGasto(c.id, o.obra.id, {
+        monto: '150000.00',
+        solicitudId,
+        ticketId,
+      }),
+    ]);
+    const estados = [deCompra.status, manual.status];
+    expect(
+      [...estados].sort((a, b) => a - b),
+      JSON.stringify([deCompra.body, manual.body]),
+    ).toEqual([201, 422]);
+    esProblema(
+      deCompra.status === 201 ? manual : deCompra,
+      422,
+      'SOLICITUD_GASTO_INVALIDA',
+    );
+    expect(
+      await ctx.prisma.gastoCliente.count({ where: { solicitudId } }),
+    ).toBe(1);
+    // La compra que perdió no se registra; los pedidos siguen aprobados.
+    expect(await compras(o.obra.id)).toBe(deCompra.status === 201 ? 1 : 0);
+    const g = await ctx.prisma.gastoCliente.findFirstOrThrow({
+      where: { solicitudId },
+    });
+    expect(g.origen).toBe(
+      deCompra.status === 201 ? 'COMPRA_MATERIAL' : 'MANUAL',
+    );
+  }, 40_000);
 });

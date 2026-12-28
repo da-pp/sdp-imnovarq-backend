@@ -47,15 +47,16 @@ export class CancelacionObras {
 
   /** Las monedas del presupuesto, de su plan de cuotas y de las cuentas del cliente (012). */
   private async monedas(
+    tx: Tx,
     presupuestoId: string,
     deCuentas: readonly Moneda[],
   ): Promise<Moneda[]> {
     const [p, cuotas] = await Promise.all([
-      this.prisma.presupuesto.findUniqueOrThrow({
+      tx.presupuesto.findUniqueOrThrow({
         where: { id: presupuestoId },
         select: { moneda: true },
       }),
-      this.prisma.cuota.findMany({
+      tx.cuota.findMany({
         where: { presupuestoId },
         distinct: ['moneda'],
         select: { moneda: true },
@@ -66,17 +67,19 @@ export class CancelacionObras {
     ];
   }
 
-  private async partes(obra: { id: string; presupuestoId: string }) {
+  /** Con la obra ya bloqueada por `tx` (T019): ningún gasto entra a mitad de camino. */
+  private async partes(tx: Tx, obra: { id: string; presupuestoId: string }) {
     const lista = [];
     // CA-7.2 de la 012 (N-053): el saldo de la cuenta del cliente va a gastos.
-    const cuentas = await this.cuentaCliente.aLiquidar(obra.id);
+    const cuentas = await this.cuentaCliente.aLiquidar(obra.id, tx);
     const monedas = await this.monedas(
+      tx,
       obra.presupuestoId,
       Object.keys(cuentas) as Moneda[],
     );
     for (const moneda of monedas) {
       const [pagos, m] = await Promise.all([
-        this.prisma.pago.aggregate({
+        tx.pago.aggregate({
           where: { moneda, cuota: { presupuestoId: obra.presupuestoId } },
           _sum: { monto: true },
         }),
@@ -100,8 +103,15 @@ export class CancelacionObras {
     const obra = await this.acceso.obra(u, obraId);
     if (u.perfil !== 'ARQUITECTA') throw new ErrorNegocio('SIN_PERMISO');
     if (obra.version !== d.version) throw new ErrorNegocio('OBRA_MODIFICADA');
-    const partes = await this.partes(obra);
     await this.prisma.$transaction(async (tx) => {
+      // T019 (R1): la obra se bloquea antes de calcular la liquidación. Las
+      // escrituras de la cuenta del cliente (012) leen la obra FOR SHARE y
+      // esperan; al seguir, la ven cancelada (409). FOR NO KEY UPDATE es el
+      // mismo bloqueo que toma el UPDATE de la transición: no frena las altas
+      // con clave foránea a la obra (FOR KEY SHARE), así que no suma esperas
+      // ni bloqueos cruzados con otros flujos.
+      await tx.$executeRaw`SELECT 1 FROM obras WHERE id = ${obra.id}::uuid FOR NO KEY UPDATE`;
+      const partes = await this.partes(tx, obra);
       await this.cambios.transicionar(tx, obra, 'cancelar', {
         usuarioId: u.id,
         motivo: d.motivo,

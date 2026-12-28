@@ -16,7 +16,9 @@ import { aLiquidar } from '../dominio/saldo.js';
 import { ParametrosGastosCliente } from '../parametros.js';
 import {
   bloquearCuenta,
+  bloquearObraCompartida,
   bloquearSolicitud,
+  exigirObraConMovimiento,
   reimputar,
   resumenEnTx,
 } from '../transiciones.js';
@@ -53,7 +55,8 @@ export class CuentaClienteReal
 
   /**
    * Plan §6.6, paso a paso, dentro de la transacción de la compra (que ya
-   * bloqueó los pedidos): cuenta de esa moneda `FOR UPDATE` o 422
+   * bloqueó los pedidos): obra `FOR SHARE` y abierta (H11, 409
+   * TRANSICION_INVALIDA); cuenta de esa moneda `FOR UPDATE` o 422
    * CUENTA_CLIENTE_SIN_CONFIGURAR (H1); solicitud aprobada y sin usar de esa
    * cuenta (422 SOLICITUD_GASTO_INVALIDA) o, sin solicitud, que no supere el
    * umbral (409 APROBACION_PREVIA_REQUERIDA); gasto Cargado de origen compra
@@ -64,6 +67,11 @@ export class CuentaClienteReal
     tx: Tx,
     c: Parameters<AprobacionCompraClientePort['cargarCompra']>[1],
   ): Promise<void> {
+    // T019 (R1): obra FOR SHARE y abierta antes de la cuenta. Orden de la
+    // compra: pedidos → obra → cuenta → solicitud. Nadie bloquea la obra y
+    // después pedidos, y la cancelación bloquea la obra sin tocar cuentas ni
+    // pedidos: con la obra cancelándose, la compra espera y da 409.
+    exigirObraConMovimiento(await bloquearObraCompartida(tx, c.obraId));
     const existente = await tx.cuentaCliente.findUnique({
       where: { obraId_moneda: { obraId: c.obraId, moneda: c.moneda } },
       select: { id: true },
@@ -135,8 +143,8 @@ export class CuentaClienteReal
     );
   }
 
-  private async resumenes(obraId: string) {
-    const cuentas = await this.prisma.cuentaCliente.findMany({
+  private async resumenes(obraId: string, db: Tx = this.prisma) {
+    const cuentas = await db.cuentaCliente.findMany({
       where: { obraId },
       include: INCLUDE_SALDO,
       orderBy: { moneda: 'asc' },
@@ -149,9 +157,12 @@ export class CuentaClienteReal
   }
 
   /** CA-7.2: −saldo por moneda (positivo, el cliente debe; negativo, el estudio devuelve). */
-  async aLiquidar(obraId: string): Promise<Partial<Record<Moneda, string>>> {
+  async aLiquidar(
+    obraId: string,
+    tx?: Tx,
+  ): Promise<Partial<Record<Moneda, string>>> {
     return Object.fromEntries(
-      (await this.resumenes(obraId)).map((c) => [
+      (await this.resumenes(obraId, tx)).map((c) => [
         c.moneda,
         aLiquidar(c.resumen.saldo),
       ]),

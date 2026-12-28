@@ -65,9 +65,10 @@ export class CuentasService {
 
   /**
    * CA-1.1, CA-1.2, H6, H11. Crea la cuenta (`creada`) o la actualiza con la
-   * versión vigente. Cambiar la modalidad exige saldo cero (409
-   * SALDO_NO_CERO); el umbral y el mínimo se ajustan siempre y aplican hacia
-   * adelante (§11). Toda diferencia va al historial y a la auditoría.
+   * versión vigente. Cambiar la modalidad exige saldo cero y ningún comprobante
+   * por validar (409 SALDO_NO_CERO, T019); el umbral y el mínimo se ajustan
+   * siempre y aplican hacia adelante (§11). Toda diferencia va al historial y
+   * a la auditoría.
    */
   async configurar(
     u: UsuarioActual,
@@ -137,10 +138,17 @@ export class CuentasService {
               actual.id,
               this.parametros.reposicionPct,
             );
-            if (r.sentido !== 'CERO')
-              throw new ErrorNegocio('SALDO_NO_CERO', undefined, {
-                detalle: { saldo: r.saldo, moneda },
-              });
+            // T019 (R2): un comprobante por validar movería el saldo después.
+            if (r.sentido !== 'CERO' || r.porValidar > 0)
+              throw new ErrorNegocio(
+                'SALDO_NO_CERO',
+                r.sentido === 'CERO'
+                  ? 'Hay comprobantes por validar: validalos o rechazalos antes de cambiar la modalidad'
+                  : undefined,
+                {
+                  detalle: { saldo: r.saldo, moneda, porValidar: r.porValidar },
+                },
+              );
           }
           if (Object.keys(detalle).length > 0)
             await tx.cuentaCliente.update({
