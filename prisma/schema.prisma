@@ -107,64 +107,71 @@ model Usuario {
 
   sesiones                    Sesion[]
   codigos                     CodigoVerificacion[]
-  contactos                   ContactoAdicional[]       @relation("contacto_usuario")
-  contactosRevocados          ContactoAdicional[]       @relation("contacto_revocado_por")
-  historial                   HistorialDatoUsuario[]    @relation("historial_de")
-  cambiosHechos               HistorialDatoUsuario[]    @relation("historial_por")
-  solicitudesRecibidas        SolicitudSoporte[]        @relation("soporte_usuario")
-  solicitudesHechas           SolicitudSoporte[]        @relation("soporte_solicitante")
+  contactos                   ContactoAdicional[]         @relation("contacto_usuario")
+  contactosRevocados          ContactoAdicional[]         @relation("contacto_revocado_por")
+  historial                   HistorialDatoUsuario[]      @relation("historial_de")
+  cambiosHechos               HistorialDatoUsuario[]      @relation("historial_por")
+  solicitudesRecibidas        SolicitudSoporte[]          @relation("soporte_usuario")
+  solicitudesHechas           SolicitudSoporte[]          @relation("soporte_solicitante")
   registrosAuditoria          RegistroAuditoria[]
   preferencias                PreferenciaNotificacion[]
   ficha                       Cliente?
   conexionGoogle              ConexionGoogle?
   /// Spec 005: obras donde es el diseñador asignado.
-  obrasDisenadas              Obra[]                    @relation("obra_disenador")
-  tareasPrevistas             Tarea[]                   @relation("tarea_contratista_previsto")
-  asignacionesTarea           AsignacionTarea[]         @relation("asignacion_contratista")
+  obrasDisenadas              Obra[]                      @relation("obra_disenador")
+  tareasPrevistas             Tarea[]                     @relation("tarea_contratista_previsto")
+  asignacionesTarea           AsignacionTarea[]           @relation("asignacion_contratista")
   /// Spec 010.
   legajo                      Legajo?
-  credenciales                Credencial[]              @relation("credencial_usuario")
-  pagosContratista            PagoContratista[]         @relation("pago_contratista")
-  anticipos                   Anticipo[]                @relation("anticipo_contratista")
+  credenciales                Credencial[]                @relation("credencial_usuario")
+  pagosContratista            PagoContratista[]           @relation("pago_contratista")
+  anticipos                   Anticipo[]                  @relation("anticipo_contratista")
   /// Spec 011.
-  fondosResponsable           FondoCajaChica[]          @relation("fondo_caja_chica_responsable")
-  fondosAsignados             FondoCajaChica[]          @relation("fondo_caja_chica_asignado_por")
-  ampliacionesCajaChica       AmpliacionCajaChica[]     @relation("ampliacion_caja_chica_registrada_por")
-  gastosCargados              GastoCajaChica[]          @relation("gasto_caja_chica_cargado_por")
-  gastosRevisados             GastoCajaChica[]          @relation("gasto_caja_chica_revisado_por")
-  reintegrosCajaChica         ReintegroCajaChica[]      @relation("reintegro_caja_chica_registrado_por")
+  fondosResponsable           FondoCajaChica[]            @relation("fondo_caja_chica_responsable")
+  fondosAsignados             FondoCajaChica[]            @relation("fondo_caja_chica_asignado_por")
+  ampliacionesCajaChica       AmpliacionCajaChica[]       @relation("ampliacion_caja_chica_registrada_por")
+  gastosCargados              GastoCajaChica[]            @relation("gasto_caja_chica_cargado_por")
+  gastosRevisados             GastoCajaChica[]            @relation("gasto_caja_chica_revisado_por")
+  reintegrosCajaChica         ReintegroCajaChica[]        @relation("reintegro_caja_chica_registrado_por")
   /// Spec 012.
-  cuentasClienteCreadas       CuentaCliente[]           @relation("cuenta_cliente_creada_por")
-  cambiosCuentaCliente        CambioCuentaCliente[]     @relation("cambio_cuenta_cliente_usuario")
-  solicitudesGastoHechas      SolicitudGastoCliente[]   @relation("solicitud_gasto_cliente_solicitada_por")
-  solicitudesGastoRespondidas SolicitudGastoCliente[]   @relation("solicitud_gasto_cliente_respondida_por")
-  gastosClienteCargados       GastoCliente[]            @relation("gasto_cliente_cargado_por")
-  gastosClienteAceptados      GastoCliente[]            @relation("gasto_cliente_aceptado_por")
-  gastosClienteRechazados     GastoCliente[]            @relation("gasto_cliente_rechazado_por")
-  movimientosCuentaSubidos    MovimientoCuentaCliente[] @relation("movimiento_cuenta_cliente_subido_por")
-  movimientosCuentaRevisados  MovimientoCuentaCliente[] @relation("movimiento_cuenta_cliente_revisado_por")
+  cuentasClienteCreadas       CuentaCliente[]             @relation("cuenta_cliente_creada_por")
+  cambiosCuentaCliente        CambioCuentaCliente[]       @relation("cambio_cuenta_cliente_usuario")
+  solicitudesGastoHechas      SolicitudGastoCliente[]     @relation("solicitud_gasto_cliente_solicitada_por")
+  solicitudesGastoRespondidas SolicitudGastoCliente[]     @relation("solicitud_gasto_cliente_respondida_por")
+  gastosClienteCargados       GastoCliente[]              @relation("gasto_cliente_cargado_por")
+  gastosClienteAceptados      GastoCliente[]              @relation("gasto_cliente_aceptado_por")
+  gastosClienteRechazados     GastoCliente[]              @relation("gasto_cliente_rechazado_por")
+  movimientosCuentaSubidos    MovimientoCuentaCliente[]   @relation("movimiento_cuenta_cliente_subido_por")
+  movimientosCuentaRevisados  MovimientoCuentaCliente[]   @relation("movimiento_cuenta_cliente_revisado_por")
   /// Spec 013.
-  productosCatalogoCreados    ProductoCatalogo[]        @relation("producto_catalogo_creado_por")
-  ventasCreadas               Venta[]                   @relation("venta_creada_por")
-  ventasAnuladas              Venta[]                   @relation("venta_anulada_por")
-  pagosVentaSubidos           PagoVenta[]               @relation("pago_venta_subido_por")
-  pagosVentaRevisados         PagoVenta[]               @relation("pago_venta_revisado_por")
-  seleccionesElegidas         Seleccion[]               @relation("seleccion_elegida_por")
-  seleccionesCompraMarcada    Seleccion[]               @relation("seleccion_compra_actualizada_por")
-  seleccionesCanceladas       Seleccion[]               @relation("seleccion_cancelada_por")
-  seleccionesCreadas          Seleccion[]               @relation("seleccion_creada_por")
-  cambiosSeleccion            CambioSeleccion[]         @relation("cambio_seleccion_usuario")
-  comentariosSeleccion        ComentarioSeleccion[]     @relation("comentario_seleccion_autor")
-  visitasComprasCanceladas    VisitaCompras[]           @relation("visita_compras_cancelada_por")
-  visitasComprasCreadas       VisitaCompras[]           @relation("visita_compras_creada_por")
+  productosCatalogoCreados    ProductoCatalogo[]          @relation("producto_catalogo_creado_por")
+  ventasCreadas               Venta[]                     @relation("venta_creada_por")
+  ventasAnuladas              Venta[]                     @relation("venta_anulada_por")
+  pagosVentaSubidos           PagoVenta[]                 @relation("pago_venta_subido_por")
+  pagosVentaRevisados         PagoVenta[]                 @relation("pago_venta_revisado_por")
+  seleccionesElegidas         Seleccion[]                 @relation("seleccion_elegida_por")
+  seleccionesCompraMarcada    Seleccion[]                 @relation("seleccion_compra_actualizada_por")
+  seleccionesCanceladas       Seleccion[]                 @relation("seleccion_cancelada_por")
+  seleccionesCreadas          Seleccion[]                 @relation("seleccion_creada_por")
+  cambiosSeleccion            CambioSeleccion[]           @relation("cambio_seleccion_usuario")
+  comentariosSeleccion        ComentarioSeleccion[]       @relation("comentario_seleccion_autor")
+  visitasComprasCanceladas    VisitaCompras[]             @relation("visita_compras_cancelada_por")
+  visitasComprasCreadas       VisitaCompras[]             @relation("visita_compras_creada_por")
   /// Spec 014.
-  proveedoresCreados          Proveedor[]               @relation("proveedor_creado_por")
-  encargosRecibidos           Encargo[]                 @relation("encargo_recibido_por")
-  instalacionesVinculadas     EncargoInstalacion[]      @relation("encargo_instalacion_vinculada_por")
-  cambiosEncargo              CambioEncargo[]           @relation("cambio_encargo_usuario")
-  documentosEncargoSubidos    DocumentoEncargo[]        @relation("documento_encargo_subido_por")
-  pagosProveedorRegistrados   PagoProveedor[]           @relation("pago_proveedor_registrado_por")
-  pagosProveedorAnulados      PagoProveedor[]           @relation("pago_proveedor_anulado_por")
+  proveedoresCreados          Proveedor[]                 @relation("proveedor_creado_por")
+  encargosRecibidos           Encargo[]                   @relation("encargo_recibido_por")
+  instalacionesVinculadas     EncargoInstalacion[]        @relation("encargo_instalacion_vinculada_por")
+  cambiosEncargo              CambioEncargo[]             @relation("cambio_encargo_usuario")
+  documentosEncargoSubidos    DocumentoEncargo[]          @relation("documento_encargo_subido_por")
+  pagosProveedorRegistrados   PagoProveedor[]             @relation("pago_proveedor_registrado_por")
+  pagosProveedorAnulados      PagoProveedor[]             @relation("pago_proveedor_anulado_por")
+  /// Spec 015.
+  incidenciasAbiertas         Incidencia[]                @relation("incidencia_abierta_por")
+  incidenciasResponsable      Incidencia[]                @relation("incidencia_responsable")
+  eventosIncidencia           EventoIncidencia[]          @relation("evento_incidencia_usuario")
+  eventosIncidenciaAsignado   EventoIncidencia[]          @relation("evento_incidencia_responsable")
+  fotosIncidenciaSubidas      FotoIncidencia[]            @relation("foto_incidencia_subida_por")
+  contactosIncidencia         IncidenciaContactoExterno[] @relation("incidencia_contacto_vinculado_por")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -451,10 +458,12 @@ model ContactoExterno {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  cliente          Cliente?          @relation(fields: [clienteId], references: [id])
+  cliente          Cliente?                    @relation(fields: [clienteId], references: [id])
   entregasMaterial EntregaMaterial[]
   /// Spec 014: contacto del proveedor (CA-6.1).
   proveedores      Proveedor[]
+  /// Spec 015: contactos vinculados a incidencias (CA-1.2, H16).
+  incidencias      IncidenciaContactoExterno[]
 
   @@index([clienteId])
   @@index([obraId])
@@ -574,6 +583,8 @@ model Archivo {
   /// Spec 014.
   documentoEncargo         DocumentoEncargo?        @relation("documento_encargo_archivo")
   pagoProveedorComprobante PagoProveedor?           @relation("pago_proveedor_comprobante")
+  /// Spec 015.
+  fotoIncidencia           FotoIncidencia?          @relation("foto_incidencia_archivo")
 
   @@index([entidad, entidadId])
   @@map("archivos")
@@ -792,6 +803,8 @@ model Presupuesto {
   /// Spec 014: proveedor elegido y encargo que nace al validarse el anticipo (H1).
   proveedor         Proveedor?            @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
   encargo           Encargo?
+  /// Spec 015: adicional generado desde una incidencia (CA-5.1, H15).
+  incidenciaOrigen  Incidencia?           @relation("incidencia_presupuesto_adicional")
 
   @@unique([numero, version])
   @@index([clienteId])
@@ -1216,6 +1229,8 @@ model Obra {
   visitasCompras     VisitaCompras[]
   /// Spec 014: encargos a terceros (principal o adicionales).
   encargos           Encargo[]
+  /// Spec 015: incidencias y reclamos.
+  incidencias        Incidencia[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -1486,6 +1501,8 @@ model Tarea {
   descuentosAnticipo   DescuentoAnticipo[]
   /// Spec 014: vínculo manual con la instalación de un encargo (H5).
   instalacionEncargo   EncargoInstalacion?
+  /// Spec 015: incidencias vinculadas (H4).
+  incidencias          Incidencia[]
 
   @@index([obraId, orden])
   @@index([contratistaPrevistoId, inicio])
@@ -1797,7 +1814,7 @@ model CalificacionContratista {
   @@map("calificaciones_contratista")
 }
 
-/// Bloqueo manual o por incidencia (RF-8). Las horas perdidas las suma el job diario (CA-8.4).
+/// Bloqueo de una tarea (RF-8); desde la 015 solo por incidencia (los manuales se migraron, CA-4.4). Las horas perdidas las suma el job diario (CA-8.4).
 model BloqueoTarea {
   id                   String    @id @default(uuid(7)) @db.Uuid
   tareaId              String    @map("tarea_id") @db.Uuid
@@ -1813,9 +1830,12 @@ model BloqueoTarea {
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tarea Tarea @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  tarea      Tarea       @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  /// Spec 015 (regla 4): desde la 015 todo bloqueo viene de una incidencia `Bloqueo de tarea`.
+  incidencia Incidencia? @relation(fields: [incidenciaId], references: [id], onDelete: Restrict)
 
   @@index([tareaId])
+  @@index([incidenciaId])
   @@map("bloqueos_tarea")
 }
 
@@ -3373,4 +3393,161 @@ model PagoProveedor {
 
   @@index([encargoId, estado])
   @@map("pagos_proveedor")
+}
+
+// ── Spec 015: incidencias ────────────────────────────────────────────────────
+
+enum TipoIncidencia {
+  BLOQUEO_TAREA
+  PROBLEMA_TECNICO
+  RECLAMO_CLIENTE
+  SEGURIDAD_VECINOS
+
+  @@map("tipo_incidencia")
+}
+
+enum CriticidadIncidencia {
+  BAJA
+  MEDIA
+  ALTA
+  CRITICA
+
+  @@map("criticidad_incidencia")
+}
+
+enum EstadoIncidencia {
+  ABIERTA
+  EN_GESTION
+  RESUELTA
+  CERRADA
+
+  @@map("estado_incidencia")
+}
+
+enum AccionIncidencia {
+  ABRIR
+  ASIGNAR
+  RESOLVER
+  CERRAR
+  REABRIR
+  EDITAR
+  MIGRAR
+
+  @@map("accion_incidencia")
+}
+
+enum MomentoFotoIncidencia {
+  APERTURA
+  RESOLUCION
+
+  @@map("momento_foto_incidencia")
+}
+
+/// Incidencia o reclamo de obra (RF-1): nace ABIERTA (CA-1.4) con foto (regla 1; salvo las migradas, CA-4.4).
+/// `deCliente`: la abrió el titular o un contacto (H10). `enGarantia` lo usa la 019 (siempre false en la 015).
+/// CHECK en la migración: bloqueo ⇒ tarea; fuera de ABIERTA ⇒ responsable; deCliente ⇒ RECLAMO_CLIENTE;
+/// adicional ⇒ PROBLEMA_TECNICO.
+model Incidencia {
+  id                     String               @id @default(uuid(7)) @db.Uuid
+  obraId                 String               @map("obra_id") @db.Uuid
+  tipo                   TipoIncidencia
+  criticidad             CriticidadIncidencia
+  descripcion            String               @db.VarChar(2000)
+  estado                 EstadoIncidencia     @default(ABIERTA)
+  abiertaPor             String               @map("abierta_por") @db.Uuid
+  deCliente              Boolean              @default(false) @map("de_cliente")
+  tareaId                String?              @map("tarea_id") @db.Uuid
+  responsableId          String?              @map("responsable_id") @db.Uuid
+  visibleCliente         Boolean              @default(false) @map("visible_cliente")
+  enGarantia             Boolean              @default(false) @map("en_garantia")
+  presupuestoAdicionalId String?              @unique @map("presupuesto_adicional_id") @db.Uuid
+  /// Convertida de un bloqueo manual de la 007 (CA-4.4, H17).
+  migrada                Boolean              @default(false)
+  resueltaEn             DateTime?            @map("resuelta_en") @db.Timestamptz(3)
+  cerradaEn              DateTime?            @map("cerrada_en") @db.Timestamptz(3)
+  version                Int                  @default(0)
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra                 Obra                        @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  autor                Usuario                     @relation("incidencia_abierta_por", fields: [abiertaPor], references: [id], onDelete: Restrict)
+  tarea                Tarea?                      @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  responsable          Usuario?                    @relation("incidencia_responsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  presupuestoAdicional Presupuesto?                @relation("incidencia_presupuesto_adicional", fields: [presupuestoAdicionalId], references: [id], onDelete: Restrict)
+  eventos              EventoIncidencia[]
+  fotos                FotoIncidencia[]
+  contactosExternos    IncidenciaContactoExterno[]
+  bloqueos             BloqueoTarea[]
+
+  @@index([obraId, estado])
+  @@index([responsableId, estado])
+  @@index([abiertaPor])
+  @@index([estado, criticidad])
+  @@index([tareaId])
+  @@map("incidencias")
+}
+
+/// Historial de la incidencia (Constitución IV): una fila por transición, con su comentario (H11).
+/// `usuarioId` nulo solo en MIGRAR. CHECK en la migración: comentario visible ⇒ comentario.
+model EventoIncidencia {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  incidenciaId      String            @map("incidencia_id") @db.Uuid
+  accion            AccionIncidencia
+  de                EstadoIncidencia?
+  a                 EstadoIncidencia
+  comentario        String?           @db.VarChar(2000)
+  comentarioVisible Boolean           @default(false) @map("comentario_visible")
+  /// Responsable asignado (ASIGNAR y MIGRAR).
+  responsableId     String?           @map("responsable_id") @db.Uuid
+  /// Cambios de EDITAR (antes y después).
+  detalle           Json?
+  usuarioId         String?           @map("usuario_id") @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  incidencia  Incidencia       @relation(fields: [incidenciaId], references: [id], onDelete: Restrict)
+  responsable Usuario?         @relation("evento_incidencia_responsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  usuario     Usuario?         @relation("evento_incidencia_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  fotos       FotoIncidencia[]
+
+  @@index([incidenciaId, createdAt])
+  @@map("eventos_incidencia")
+}
+
+/// Foto de apertura o de resolución (regla 1, CA-6.5). Inmutable (H3).
+model FotoIncidencia {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  incidenciaId String                @map("incidencia_id") @db.Uuid
+  eventoId     String                @map("evento_id") @db.Uuid
+  archivoId    String                @unique @map("archivo_id") @db.Uuid
+  momento      MomentoFotoIncidencia
+  subidaPor    String                @map("subida_por") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  incidencia Incidencia       @relation(fields: [incidenciaId], references: [id], onDelete: Restrict)
+  evento     EventoIncidencia @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  archivo    Archivo          @relation("foto_incidencia_archivo", fields: [archivoId], references: [id], onDelete: Restrict)
+  subidor    Usuario          @relation("foto_incidencia_subida_por", fields: [subidaPor], references: [id], onDelete: Restrict)
+
+  @@index([incidenciaId, momento])
+  @@index([eventoId])
+  @@map("fotos_incidencia")
+}
+
+/// Contacto externo vinculado a una incidencia (CA-1.2, H16): solo lo vincula la Arquitecta; el cliente nunca lo ve.
+model IncidenciaContactoExterno {
+  incidenciaId      String   @map("incidencia_id") @db.Uuid
+  contactoExternoId String   @map("contacto_externo_id") @db.Uuid
+  vinculadoPor      String   @map("vinculado_por") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  incidencia      Incidencia      @relation(fields: [incidenciaId], references: [id], onDelete: Restrict)
+  contactoExterno ContactoExterno @relation(fields: [contactoExternoId], references: [id], onDelete: Restrict)
+  vinculador      Usuario         @relation("incidencia_contacto_vinculado_por", fields: [vinculadoPor], references: [id], onDelete: Restrict)
+
+  @@id([incidenciaId, contactoExternoId])
+  @@index([contactoExternoId])
+  @@map("incidencia_contactos_externos")
 }
