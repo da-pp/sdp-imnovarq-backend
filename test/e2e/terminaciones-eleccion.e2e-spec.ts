@@ -372,12 +372,14 @@ describe('Terminaciones: elección y comentarios (RF-2)', () => {
       recurso: 'catalogo-estudio-ventas',
       accion: 'APROBAR',
     } as const;
-    const antes = await ctx.prisma.permiso.findUniqueOrThrow({
+    // La fila puede no existir: semilla.e2e-spec borra y vuelve a sembrar los permisos.
+    const antes = await ctx.prisma.permiso.findUnique({
       where: { perfil_recurso_accion: fila },
     });
-    await ctx.prisma.permiso.update({
+    await ctx.prisma.permiso.upsert({
       where: { perfil_recurso_accion: fila },
-      data: { permitido: false },
+      create: { ...fila, permitido: false, editable: true },
+      update: { permitido: false },
     });
     try {
       esProblema(
@@ -392,10 +394,15 @@ describe('Terminaciones: elección y comentarios (RF-2)', () => {
       });
       expect((await api.comentar(s.id, 'Sí, hay', arq)).status).toBe(201);
     } finally {
-      await ctx.prisma.permiso.update({
-        where: { perfil_recurso_accion: fila },
-        data: { permitido: antes.permitido },
-      });
+      if (antes)
+        await ctx.prisma.permiso.update({
+          where: { perfil_recurso_accion: fila },
+          data: { permitido: antes.permitido },
+        });
+      else
+        await ctx.prisma.permiso.delete({
+          where: { perfil_recurso_accion: fila },
+        });
     }
     expect((await api.comentar(s.id, '¿Hay en gris?', o.cliente)).status).toBe(
       201,
