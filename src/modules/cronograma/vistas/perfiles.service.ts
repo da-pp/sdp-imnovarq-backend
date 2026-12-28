@@ -155,7 +155,7 @@ export class VistasPorPerfil {
       })),
       entregas: entregas.map((e) => ({
         ...e,
-        obra: nombres.get(e.obraId) ?? null,
+        obra: e.obra ?? nombres.get(e.obraId) ?? null,
       })),
     };
   }

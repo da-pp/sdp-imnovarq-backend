@@ -305,6 +305,7 @@
                         "gastos-cliente",
                         "catalogo-estudio-ventas",
                         "encargos-terceros",
+                        "proveedores",
                         "adicionales",
                         "incidencias-internas",
                         "reclamos-cliente",
@@ -24480,6 +24481,7 @@
                           "type": "object",
                           "properties": {
                             "id": {
+                              "description": "Id generado en el cliente (idempotencia)",
                               "type": "string",
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -24502,6 +24504,11 @@
                               "type": "string",
                               "format": "date",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "nota": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -29731,6 +29738,3061 @@
         "description": "Requiere el permiso `diseno` · `APROBAR` de la matriz (RF-9)."
       }
     },
+    "/tareas/{id}/pedidos-material": {
+      "post": {
+        "operationId": "PedidosController_cargar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pedidos": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Id generado en el cliente"
+                        },
+                        "material": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "cantidad": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                        },
+                        "unidad": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 30
+                        },
+                        "fechaNecesaria": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "nota": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "material",
+                        "cantidad",
+                        "fechaNecesaria"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "pedidos"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidosMaterialCargados"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`CONFLICTO`: Conflicto con el estado actual. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "El contratista pide más materiales después de aceptar (CA-1.1)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "CONFLICTO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/tareas/{id}/sugerencias-material": {
+      "get": {
+        "operationId": "PedidosController_sugerencias",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SugerenciasMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Materiales sugeridos con los ítems de la tarea (CA-1.1)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/mis-pedidos-material": {
+      "get": {
+        "operationId": "PedidosController_mios",
+        "parameters": [
+          {
+            "name": "tareaId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidosMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pedidos de una tarea del contratista, con su estado (CA-1.3)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/pendientes": {
+      "get": {
+        "operationId": "PedidosController_pendientes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendientesMateriales"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pendientes de materiales por obra (CA-2.1)",
+        "tags": [
+          "materiales"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `APROBAR` de la matriz (RF-9).",
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO"
+        ]
+      }
+    },
+    "/materiales/pedidos/{pid}": {
+      "patch": {
+        "operationId": "PedidosController_editar",
+        "parameters": [
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Versión leída de la entidad (bloqueo optimista)"
+                  },
+                  "cantidad": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                  }
+                },
+                "required": [
+                  "version",
+                  "cantidad"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PEDIDO_MODIFICADO`: El pedido cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta ajusta la cantidad de un pedido (CA-2.1)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PEDIDO_MODIFICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `APROBAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/pedidos/{pid}/aprobar": {
+      "post": {
+        "operationId": "PedidosController_aprobar",
+        "parameters": [
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Versión leída de la entidad (bloqueo optimista)"
+                  },
+                  "cantidad": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PEDIDO_MODIFICADO`: El pedido cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Aprueba el pedido: pasa a la lista de compras (CA-2.2)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PEDIDO_MODIFICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `APROBAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/pedidos/{pid}/rechazar": {
+      "post": {
+        "operationId": "PedidosController_rechazar",
+        "parameters": [
+          {
+            "name": "pid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Versión leída de la entidad (bloqueo optimista)"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "version",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PEDIDO_MODIFICADO`: El pedido cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Rechaza el pedido con un motivo (CA-2.2)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PEDIDO_MODIFICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `APROBAR` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/materiales": {
+      "get": {
+        "operationId": "MaterialesObraController_deObra",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialesDeObra"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pedidos, lista de compras, compras y entregas de la obra; Administración ve solo compras y entregas (CA-3.5)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/compras": {
+      "post": {
+        "operationId": "ComprasController_registrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Id generado en el cliente (idempotencia, Const. VI)"
+                  },
+                  "pedidoIds": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "proveedor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "monto": {
+                    "type": "string",
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "moneda": {
+                    "type": "string",
+                    "enum": [
+                      "ARS",
+                      "USD"
+                    ]
+                  },
+                  "paga": {
+                    "type": "string",
+                    "enum": [
+                      "ESTUDIO",
+                      "CLIENTE"
+                    ]
+                  },
+                  "comprobanteId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "entrega": {
+                    "type": "object",
+                    "properties": {
+                      "fecha": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "desde": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "hasta": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "motivoFueraReglamento": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      },
+                      "recibe": {
+                        "type": "string",
+                        "enum": [
+                          "CONTRATISTA",
+                          "ENCARGADO",
+                          "CLIENTE",
+                          "ARQUITECTA"
+                        ]
+                      },
+                      "receptorUsuarioId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "contactoExternoId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "fecha",
+                      "desde",
+                      "hasta",
+                      "recibe"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "pedidoIds",
+                  "proveedor",
+                  "monto",
+                  "moneda",
+                  "paga",
+                  "entrega"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompraMaterialConEntrega"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`CONFLICTO`: Conflicto con el estado actual. `PEDIDO_MODIFICADO`: El pedido cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`COMPROBANTE_INVALIDO`: El comprobante no corresponde a esta obra. `FRANJA_FUERA_DE_REGLAMENTO`: La franja está fuera de los horarios permitidos; indicá el motivo. `PEDIDOS_DE_OTRA_OBRA`: Una compra junta pedidos de una sola obra",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Registra la compra de pedidos aprobados y programa su entrega (CA-3.1 a 3.4)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "COMPROBANTE_INVALIDO",
+          "CONFLICTO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "FRANJA_FUERA_DE_REGLAMENTO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PEDIDOS_DE_OTRA_OBRA",
+          "PEDIDO_MODIFICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `APROBAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/compras/{cid}/comprobante": {
+      "put": {
+        "operationId": "ComprasController_cambiarComprobante",
+        "parameters": [
+          {
+            "name": "cid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Versión leída de la entidad (bloqueo optimista)"
+                  },
+                  "comprobanteId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "version",
+                  "comprobanteId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompraMaterialConEntrega"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`CONFLICTO`: Conflicto con el estado actual",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`COMPROBANTE_INVALIDO`: El comprobante no corresponde a esta obra",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suma o reemplaza el comprobante de la compra (CA-3.6)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "COMPROBANTE_INVALIDO",
+          "CONFLICTO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `APROBAR` de la matriz (RF-9)."
+      },
+      "get": {
+        "operationId": "ComprasController_comprobante",
+        "parameters": [
+          {
+            "name": "cid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Comprobante de la compra (CA-3.6)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/compras": {
+      "get": {
+        "operationId": "ComprasController_listar",
+        "parameters": [
+          {
+            "name": "obraId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "moneda",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ARS",
+                "USD"
+              ]
+            }
+          },
+          {
+            "name": "desde",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "hasta",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compras de materiales en lectura, por obra, moneda y fechas (CA-3.5)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `pedidos-material` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/mis-entregas": {
+      "get": {
+        "operationId": "EntregasController_mias",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregasMaterial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Entregas del contratista (sus tareas o donde recibe) o del cliente (sus compras directas y las que recibe), sin montos",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}": {
+      "get": {
+        "operationId": "EntregasController_detalle",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Detalle de la entrega, según quién mira",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}/programacion": {
+      "patch": {
+        "operationId": "EntregasController_reprogramar",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fecha": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "desde": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "hasta": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "motivoFueraReglamento": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  },
+                  "recibe": {
+                    "type": "string",
+                    "enum": [
+                      "CONTRATISTA",
+                      "ENCARGADO",
+                      "CLIENTE",
+                      "ARQUITECTA"
+                    ]
+                  },
+                  "receptorUsuarioId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "contactoExternoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Versión leída de la entidad (bloqueo optimista)"
+                  }
+                },
+                "required": [
+                  "fecha",
+                  "desde",
+                  "hasta",
+                  "recibe",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENTREGA_MODIFICADA`: La entrega cambió mientras la mirabas; recargala. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`FRANJA_FUERA_DE_REGLAMENTO`: La franja está fuera de los horarios permitidos; indicá el motivo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Programa o reprograma la entrega; si se atrasa, el cronograma corre la tarea (CA-5.1, CA-6.3)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENTREGA_MODIFICADA",
+          "ERROR_INTERNO",
+          "FRANJA_FUERA_DE_REGLAMENTO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}/recibir": {
+      "post": {
+        "operationId": "EntregasController_recibir",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Versión leída de la entidad (bloqueo optimista)"
+                      },
+                      "resultado": {
+                        "type": "string",
+                        "enum": [
+                          "RECIBIDO"
+                        ]
+                      },
+                      "fotoIds": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "resultado",
+                      "fotoIds"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Versión leída de la entidad (bloqueo optimista)"
+                      },
+                      "resultado": {
+                        "type": "string",
+                        "enum": [
+                          "CON_FALTANTES"
+                        ]
+                      },
+                      "fotoIds": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "faltantes": {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "pedidoId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "detalle": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "devolver": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "detalle"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "resultado",
+                      "fotoIds",
+                      "faltantes"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENTREGA_MODIFICADA`: La entrega cambió mientras la mirabas; recargala. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`FOTO_REQUERIDA`: Subí al menos una foto",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Marca la entrega Recibido (con foto) o Con faltantes (CA-4.1 a 4.3)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENTREGA_MODIFICADA",
+          "ERROR_INTERNO",
+          "FOTO_REQUERIDA",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}/puede-iniciar-igual": {
+      "post": {
+        "operationId": "EntregasController_puedeIniciarIgual",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tareaId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "tareaId",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta habilita el inicio de la tarea ante faltantes, con motivo (CA-4.4)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}/cancelar": {
+      "post": {
+        "operationId": "EntregasController_cancelar",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Versión leída de la entidad (bloqueo optimista)"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "version",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENTREGA_MODIFICADA`: La entrega cambió mientras la mirabas; recargala. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancela una entrega en tránsito, con motivo",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENTREGA_MODIFICADA",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}/fotos/{archivoId}": {
+      "get": {
+        "operationId": "EntregasController_foto",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archivoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Foto de la recepción (sin ubicación)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/materiales/entregas/{eid}/factura": {
+      "get": {
+        "operationId": "EntregasController_factura",
+        "parameters": [
+          {
+            "name": "eid",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Factura de la compra directa del cliente",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/compras-directas": {
+      "post": {
+        "operationId": "EntregasController_compraDirecta",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Id generado en el cliente (idempotencia, Const. VI)"
+                  },
+                  "proveedor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "descripcion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "facturaId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "fecha": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "desde": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "hasta": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "motivoFueraReglamento": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  },
+                  "contactoExternoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "proveedor",
+                  "descripcion",
+                  "fecha",
+                  "desde",
+                  "hasta"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaMaterial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`CONFLICTO`: Conflicto con el estado actual. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`COMPROBANTE_INVALIDO`: El comprobante no corresponde a esta obra. `FRANJA_FUERA_DE_REGLAMENTO`: La franja está fuera de los horarios permitidos; indicá el motivo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "El cliente registra una compra propia: solo se agenda la entrega (CA-7.1, CA-7.2)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "COMPROBANTE_INVALIDO",
+          "CONFLICTO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "FRANJA_FUERA_DE_REGLAMENTO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{id}/contactos-entrega": {
+      "get": {
+        "operationId": "EntregasController_contactos",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactosEntrega"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Contactos externos que pueden recibir en la obra (CA-6.2)",
+        "tags": [
+          "materiales"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `entregas` · `LEER` de la matriz (RF-9)."
+      }
+    },
     "/salud": {
       "get": {
         "operationId": "SaludController_verificar",
@@ -29869,6 +32931,11 @@
           "VERSION_EN_CURSO",
           "VERSION_SIN_ARCHIVOS",
           "MATERIALES_NO_ENTREGADOS",
+          "PEDIDO_MODIFICADO",
+          "ENTREGA_MODIFICADA",
+          "PEDIDOS_DE_OTRA_OBRA",
+          "FRANJA_FUERA_DE_REGLAMENTO",
+          "COMPROBANTE_INVALIDO",
           "CANTIDADES_NO_CUADRAN"
         ]
       },
@@ -37876,6 +40943,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "entregaId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
                 "obraId": {
                   "type": "string",
                   "format": "uuid",
@@ -37890,14 +40962,44 @@
                   "format": "date",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                 },
+                "desde": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "hasta": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "EN_TRANSITO",
+                    "RECIBIDO",
+                    "CON_FALTANTES"
+                  ]
+                },
+                "recibe": {
+                  "type": "string",
+                  "enum": [
+                    "CONTRATISTA",
+                    "ENCARGADO",
+                    "CLIENTE",
+                    "ARQUITECTA"
+                  ]
+                },
                 "descripcion": {
                   "type": "string"
                 }
               },
               "required": [
+                "entregaId",
                 "obraId",
                 "obra",
                 "fecha",
+                "desde",
+                "hasta",
+                "estado",
+                "recibe",
                 "descripcion"
               ],
               "additionalProperties": false
@@ -39893,6 +42995,606 @@
           "disenoCerrado"
         ],
         "additionalProperties": false
+      },
+      "PedidoMaterial": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tareaId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "obraId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "material": {
+            "type": "string"
+          },
+          "cantidad": {
+            "type": "string"
+          },
+          "cantidadOriginal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "unidad": {
+            "nullable": true,
+            "type": "string"
+          },
+          "fechaNecesaria": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "nota": {
+            "nullable": true,
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "PEDIDO",
+              "APROBADO",
+              "RECHAZADO",
+              "COMPRADO",
+              "ENTREGADO"
+            ]
+          },
+          "motivoRechazo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "cargadoPor": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "tareaId",
+          "obraId",
+          "material",
+          "cantidad",
+          "cantidadOriginal",
+          "unidad",
+          "fechaNecesaria",
+          "nota",
+          "estado",
+          "motivoRechazo",
+          "cargadoPor",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "PedidosMaterial": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PedidoMaterial"
+        }
+      },
+      "PedidosMaterialCargados": {
+        "type": "object",
+        "properties": {
+          "pedidos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PedidoMaterial"
+            }
+          }
+        },
+        "required": [
+          "pedidos"
+        ],
+        "additionalProperties": false
+      },
+      "SugerenciasMaterial": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string"
+            },
+            "unidad": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "material",
+            "unidad"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "PendientesMateriales": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "obraId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "obra": {
+              "type": "string"
+            },
+            "pedidos": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PedidoMaterial"
+              }
+            },
+            "listaCompras": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PedidoMaterial"
+              }
+            },
+            "reposiciones": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "conFaltantes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "obraId",
+            "obra",
+            "pedidos",
+            "listaCompras",
+            "reposiciones",
+            "conFaltantes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "MaterialesDeObra": {
+        "type": "object",
+        "properties": {
+          "pedidos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PedidoMaterial"
+            }
+          },
+          "listaCompras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PedidoMaterial"
+            }
+          },
+          "compras": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "entregas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "pedidos",
+          "listaCompras",
+          "compras",
+          "entregas"
+        ],
+        "additionalProperties": false
+      },
+      "EntregaMaterial": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "obraId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "COMPRA",
+              "REPOSICION",
+              "DIRECTA"
+            ]
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "EN_TRANSITO",
+              "RECIBIDO",
+              "CON_FALTANTES",
+              "CANCELADA"
+            ]
+          },
+          "fecha": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "desde": {
+            "nullable": true,
+            "type": "string"
+          },
+          "hasta": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recibe": {
+            "type": "string",
+            "enum": [
+              "CONTRATISTA",
+              "ENCARGADO",
+              "CLIENTE",
+              "ARQUITECTA"
+            ]
+          },
+          "receptorUsuarioId": {
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "contactoExterno": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "telefono": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "telefono"
+            ],
+            "additionalProperties": false
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "recibidaEn": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "faltantesDetalle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "obraId",
+          "tipo",
+          "estado",
+          "fecha",
+          "desde",
+          "hasta",
+          "recibe",
+          "receptorUsuarioId",
+          "contactoExterno",
+          "descripcion",
+          "recibidaEn",
+          "faltantesDetalle",
+          "version"
+        ],
+        "additionalProperties": {}
+      },
+      "EntregasMaterial": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EntregaMaterial"
+        }
+      },
+      "CompraMaterialConEntrega": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "obraId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "obra": {
+            "type": "string"
+          },
+          "proveedor": {
+            "type": "string"
+          },
+          "monto": {
+            "type": "string"
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "paga": {
+            "type": "string",
+            "enum": [
+              "ESTUDIO",
+              "CLIENTE"
+            ]
+          },
+          "comprobante": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "archivoId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "mime": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "archivoId",
+              "nombre",
+              "mime"
+            ],
+            "additionalProperties": false
+          },
+          "registradaEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "pedidoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "entrega": {
+            "$ref": "#/components/schemas/EntregaMaterial"
+          }
+        },
+        "required": [
+          "id",
+          "obraId",
+          "proveedor",
+          "monto",
+          "moneda",
+          "paga",
+          "comprobante",
+          "registradaEn",
+          "pedidoIds",
+          "version",
+          "entrega"
+        ],
+        "additionalProperties": false
+      },
+      "ComprasMaterial": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "obraId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "obra": {
+              "type": "string"
+            },
+            "proveedor": {
+              "type": "string"
+            },
+            "monto": {
+              "type": "string"
+            },
+            "moneda": {
+              "type": "string",
+              "enum": [
+                "ARS",
+                "USD"
+              ]
+            },
+            "paga": {
+              "type": "string",
+              "enum": [
+                "ESTUDIO",
+                "CLIENTE"
+              ]
+            },
+            "comprobante": {
+              "nullable": true,
+              "type": "object",
+              "properties": {
+                "archivoId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "mime": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "archivoId",
+                "nombre",
+                "mime"
+              ],
+              "additionalProperties": false
+            },
+            "registradaEn": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "pedidoIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "id",
+            "obraId",
+            "proveedor",
+            "monto",
+            "moneda",
+            "paga",
+            "comprobante",
+            "registradaEn",
+            "pedidoIds",
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "ContactosEntrega": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "nombre": {
+              "type": "string"
+            },
+            "rol": {
+              "nullable": true,
+              "type": "string"
+            },
+            "telefono": {
+              "nullable": true,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "nombre",
+            "rol",
+            "telefono"
+          ],
+          "additionalProperties": false
+        }
       }
     }
   }

@@ -749,6 +749,71 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
         },
       );
+    case 'PEDIDOS_MATERIAL_NUEVOS':
+      return email(
+        `Pedidos de material nuevos en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, hay ${txt(d.cantidad)} pedido(s) de material nuevos para la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}». Revisalos y aprobalos o rechazalos.`,
+        ],
+        {
+          texto: 'Revisar los pedidos',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
+        },
+      );
+    case 'PEDIDO_MATERIAL_RECHAZADO':
+      return email(
+        `No se aprobó tu pedido de «${txt(d.material)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta rechazó tu pedido de «${txt(d.material)}» para la obra «${txt(d.obra)}». Motivo: ${txt(d.motivo)}`,
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/mis-tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'ENTREGA_PROGRAMADA':
+    case 'ENTREGA_REPROGRAMADA':
+      return email(
+        m.tipo === 'ENTREGA_PROGRAMADA'
+          ? `Entrega de materiales el ${fechaDia(d.fecha)}`
+          : `Cambió la entrega de materiales: ahora el ${fechaDia(d.fecha)}`,
+        [
+          `Hola ${txt(d.destinatario)}, los materiales de la obra «${txt(d.obra)}» (${txt(d.descripcion)}) llegan el ${fechaDia(d.fecha)}, de ${txt(d.desde)} a ${txt(d.hasta)}.`,
+          'Cuando lleguen, marcá la entrega como recibida con una foto.',
+        ],
+        { texto: 'Ver la entrega', url: `${webUrl}${txt(d.url)}` },
+      );
+    case 'ENTREGA_CON_FALTANTES':
+      return email(
+        `Entrega con faltantes en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, una entrega de la obra «${txt(d.obra)}» llegó con faltantes: ${txt(d.faltantes)}.`,
+          'Programá la reposición o habilitá el inicio de la tarea con un motivo.',
+        ],
+        {
+          texto: 'Ver la entrega',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
+        },
+      );
+    case 'ENTREGA_CANCELADA':
+      return email(
+        `Se canceló la entrega del ${fechaDia(d.fecha)}`,
+        [
+          `Hola ${txt(d.destinatario)}, se canceló la entrega de materiales de la obra «${txt(d.obra)}» prevista para el ${fechaDia(d.fecha)}. Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver más', url: `${webUrl}${txt(d.url)}` },
+      );
+    case 'COMPRA_DIRECTA_REGISTRADA':
+      return email(
+        `El cliente registró una compra en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el cliente de la obra «${txt(d.obra)}» compró materiales en ${txt(d.proveedor)}. La entrega es el ${fechaDia(d.fecha)}, de ${txt(d.desde)} a ${txt(d.hasta)}.`,
+        ],
+        {
+          texto: 'Ver la entrega',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
+        },
+      );
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

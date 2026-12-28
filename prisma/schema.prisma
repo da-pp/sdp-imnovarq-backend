@@ -405,7 +405,8 @@ model ContactoExterno {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  cliente Cliente? @relation(fields: [clienteId], references: [id])
+  cliente          Cliente?          @relation(fields: [clienteId], references: [id])
+  entregasMaterial EntregaMaterial[]
 
   @@index([clienteId])
   @@index([obraId])
@@ -500,6 +501,9 @@ model Archivo {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   fotoTarea            FotoTarea?
+  fotoEntrega          FotoEntrega?
+  compraComprobante    CompraMaterial?       @relation("compra_comprobante")
+  entregaFactura       EntregaMaterial?      @relation("entrega_factura")
   archivoVersionDiseno ArchivoVersionDiseno?
   mensajeMarcador      MensajeMarcador?
 
@@ -1123,6 +1127,9 @@ model Obra {
   ambientesDiseno    AmbienteDiseno[]
   versionesDiseno    VersionDiseno[]
   aprobacionesDiseno AprobacionDiseno[]
+  pedidosMaterial    PedidoMaterialTarea[]
+  comprasMaterial    CompraMaterial[]
+  entregasMaterial   EntregaMaterial[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -1368,25 +1375,26 @@ model Tarea {
   createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  obra                Obra                     @relation(fields: [obraId], references: [id], onDelete: Cascade)
-  etapa               Etapa                    @relation(fields: [etapaId], references: [id])
-  rubro               Rubro?                   @relation(fields: [rubroId], references: [id])
-  contratistaPrevisto Usuario?                 @relation("tarea_contratista_previsto", fields: [contratistaPrevistoId], references: [id])
-  items               TareaItem[]
-  predecesoras        DependenciaTarea[]       @relation("dependencia_sucesora")
-  sucesoras           DependenciaTarea[]       @relation("dependencia_predecesora")
-  ocupaciones         OcupacionTarea[]
-  hito                Hito?
-  partida             Partida?                 @relation(fields: [partidaId], references: [id])
-  asignacionVigente   AsignacionTarea?         @relation("tarea_asignacion_vigente", fields: [asignacionVigenteId], references: [id])
-  asignaciones        AsignacionTarea[]        @relation("tarea_asignaciones")
-  pedidosMaterial     PedidoMaterialTarea[]
-  evidencias          EvidenciaTarea[]
-  fotos               FotoTarea[]
-  revisiones          RevisionTarea[]
-  calificacion        CalificacionContratista?
-  bloqueos            BloqueoTarea[]
-  cambiosEstado       CambioEstadoTarea[]
+  obra                 Obra                      @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  etapa                Etapa                     @relation(fields: [etapaId], references: [id])
+  rubro                Rubro?                    @relation(fields: [rubroId], references: [id])
+  contratistaPrevisto  Usuario?                  @relation("tarea_contratista_previsto", fields: [contratistaPrevistoId], references: [id])
+  items                TareaItem[]
+  predecesoras         DependenciaTarea[]        @relation("dependencia_sucesora")
+  sucesoras            DependenciaTarea[]        @relation("dependencia_predecesora")
+  ocupaciones          OcupacionTarea[]
+  hito                 Hito?
+  partida              Partida?                  @relation(fields: [partidaId], references: [id])
+  asignacionVigente    AsignacionTarea?          @relation("tarea_asignacion_vigente", fields: [asignacionVigenteId], references: [id])
+  asignaciones         AsignacionTarea[]         @relation("tarea_asignaciones")
+  pedidosMaterial      PedidoMaterialTarea[]
+  habilitacionesInicio HabilitacionInicioTarea[]
+  evidencias           EvidenciaTarea[]
+  fotos                FotoTarea[]
+  revisiones           RevisionTarea[]
+  calificacion         CalificacionContratista?
+  bloqueos             BloqueoTarea[]
+  cambiosEstado        CambioEstadoTarea[]
 
   @@index([obraId, orden])
   @@index([contratistaPrevistoId, inicio])
@@ -1572,23 +1580,39 @@ model AsignacionTarea {
   @@map("asignaciones_tarea")
 }
 
-/// Pedido de material en texto libre hasta la 009 (CA-3.2).
+/// Pedido de material (007 CA-3.2, 009 RF-1): uno solo para las dos specs (009 regla 4).
 model PedidoMaterialTarea {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  asignacionId   String   @map("asignacion_id") @db.Uuid
-  tareaId        String   @map("tarea_id") @db.Uuid
-  material       String   @db.VarChar(200)
-  cantidad       Decimal  @db.Decimal(12, 3)
-  unidad         String?  @db.VarChar(30)
-  fechaNecesaria DateTime @map("fecha_necesaria") @db.Date
-  migradoA009    Boolean  @default(false) @map("migrado_a_009")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String               @id @default(uuid(7)) @db.Uuid
+  asignacionId     String               @map("asignacion_id") @db.Uuid
+  tareaId          String               @map("tarea_id") @db.Uuid
+  obraId           String               @map("obra_id") @db.Uuid
+  material         String               @db.VarChar(200)
+  cantidad         Decimal              @db.Decimal(12, 3)
+  /// La que cargó el contratista; se guarda la primera vez que la Arquitecta edita (009 CA-2.1).
+  cantidadOriginal Decimal?             @map("cantidad_original") @db.Decimal(12, 3)
+  unidad           String?              @db.VarChar(30)
+  fechaNecesaria   DateTime             @map("fecha_necesaria") @db.Date
+  nota             String?              @db.VarChar(500)
+  estado           EstadoPedidoMaterial @default(PEDIDO)
+  motivoRechazo    String?              @map("motivo_rechazo")
+  revisadoPor      String?              @map("revisado_por") @db.Uuid
+  revisadoEn       DateTime?            @map("revisado_en") @db.Timestamptz(3)
+  compraId         String?              @map("compra_id") @db.Uuid
+  cargadoPor       String               @map("cargado_por") @db.Uuid
+  version          Int                  @default(0)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  asignacion AsignacionTarea @relation(fields: [asignacionId], references: [id], onDelete: Restrict)
-  tarea      Tarea           @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  asignacion AsignacionTarea         @relation(fields: [asignacionId], references: [id], onDelete: Restrict)
+  tarea      Tarea                   @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  obra       Obra                    @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  compra     CompraMaterial?         @relation(fields: [compraId], references: [id], onDelete: Restrict)
+  entregas   EntregaMaterialPedido[]
+  cambios    CambioEstadoPedido[]
 
-  @@index([tareaId])
+  @@index([tareaId, estado])
+  @@index([obraId, estado])
+  @@index([compraId])
   @@map("pedidos_material_tarea")
 }
 
@@ -1948,4 +1972,208 @@ model ReaperturaDiseno {
 
   @@index([ambienteId])
   @@map("reaperturas_diseno")
+}
+
+// ---------------------------------------------------------------------------
+// Spec 009: materiales y entregas
+// ---------------------------------------------------------------------------
+
+enum EstadoPedidoMaterial {
+  PEDIDO
+  APROBADO
+  RECHAZADO
+  COMPRADO
+  ENTREGADO
+
+  @@map("estado_pedido_material")
+}
+
+enum EstadoEntrega {
+  EN_TRANSITO
+  RECIBIDO
+  CON_FALTANTES
+  CANCELADA
+
+  @@map("estado_entrega")
+}
+
+enum TipoEntrega {
+  COMPRA
+  REPOSICION
+  DIRECTA
+
+  @@map("tipo_entrega")
+}
+
+enum PagaCompra {
+  ESTUDIO
+  CLIENTE
+
+  @@map("paga_compra")
+}
+
+enum ReceptorEntrega {
+  CONTRATISTA
+  ENCARGADO
+  CLIENTE
+  ARQUITECTA
+
+  @@map("receptor_entrega")
+}
+
+/// Compra de materiales de una sola obra (009 RF-3). Monto, moneda y quién paga no se editan.
+model CompraMaterial {
+  id                   String     @id @default(uuid(7)) @db.Uuid
+  obraId               String     @map("obra_id") @db.Uuid
+  proveedor            String     @db.VarChar(200)
+  monto                Decimal    @db.Decimal(14, 2)
+  moneda               Moneda
+  paga                 PagaCompra
+  comprobanteArchivoId String?    @unique @map("comprobante_archivo_id") @db.Uuid
+  registradaPor        String     @map("registrada_por") @db.Uuid
+  registradaEn         DateTime   @default(now()) @map("registrada_en") @db.Timestamptz(3)
+  version              Int        @default(0)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra        Obra                  @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  comprobante Archivo?              @relation("compra_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  pedidos     PedidoMaterialTarea[]
+  entregas    EntregaMaterial[]
+
+  @@index([obraId, registradaEn])
+  @@map("compras_material")
+}
+
+/// Entrega de materiales (009 RF-4 a RF-7): de una compra, reposición de faltantes o compra directa del cliente.
+model EntregaMaterial {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  obraId                String          @map("obra_id") @db.Uuid
+  tipo                  TipoEntrega
+  compraId              String?         @map("compra_id") @db.Uuid
+  origenEntregaId       String?         @map("origen_entrega_id") @db.Uuid
+  fecha                 DateTime?       @db.Date
+  franjaDesde           String?         @map("franja_desde") @db.VarChar(5)
+  franjaHasta           String?         @map("franja_hasta") @db.VarChar(5)
+  fueraReglamento       Boolean         @default(false) @map("fuera_reglamento")
+  motivoFueraReglamento String?         @map("motivo_fuera_reglamento")
+  recibe                ReceptorEntrega
+  receptorUsuarioId     String?         @map("receptor_usuario_id") @db.Uuid
+  contactoExternoId     String?         @map("contacto_externo_id") @db.Uuid
+  /// Solo en compras directas del cliente (RF-7).
+  proveedor             String?         @db.VarChar(200)
+  descripcion           String?         @db.VarChar(1000)
+  facturaArchivoId      String?         @unique @map("factura_archivo_id") @db.Uuid
+  estado                EstadoEntrega   @default(EN_TRANSITO)
+  recibidaPor           String?         @map("recibida_por") @db.Uuid
+  recibidaEn            DateTime?       @map("recibida_en") @db.Timestamptz(3)
+  motivoCancelacion     String?         @map("motivo_cancelacion")
+  /// Faltantes de una compra directa, en texto libre (no tiene pedidos; T029).
+  faltantesDetalle      String?         @map("faltantes_detalle") @db.VarChar(2000)
+  googleEventId         String?         @map("google_event_id")
+  registradaPor         String          @map("registrada_por") @db.Uuid
+  version               Int             @default(0)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra            Obra                      @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  compra          CompraMaterial?           @relation(fields: [compraId], references: [id], onDelete: Restrict)
+  origen          EntregaMaterial?          @relation("entrega_reposicion", fields: [origenEntregaId], references: [id], onDelete: Restrict)
+  reposiciones    EntregaMaterial[]         @relation("entrega_reposicion")
+  contactoExterno ContactoExterno?          @relation(fields: [contactoExternoId], references: [id], onDelete: Restrict)
+  factura         Archivo?                  @relation("entrega_factura", fields: [facturaArchivoId], references: [id], onDelete: Restrict)
+  pedidos         EntregaMaterialPedido[]
+  fotos           FotoEntrega[]
+  habilitaciones  HabilitacionInicioTarea[]
+  cambios         CambioEstadoEntrega[]
+
+  @@index([fecha])
+  @@index([obraId, estado])
+  @@index([receptorUsuarioId])
+  @@index([compraId])
+  @@index([origenEntregaId])
+  @@map("entregas_material")
+}
+
+/// Pedidos que viajan en una entrega; un pedido puede estar en su entrega y en una reposición (CA-4.3).
+model EntregaMaterialPedido {
+  entregaId String  @map("entrega_id") @db.Uuid
+  pedidoId  String  @map("pedido_id") @db.Uuid
+  /// Detalle del faltante (CON_FALTANTES).
+  faltante  String?
+  devolver  Boolean @default(false)
+
+  entrega EntregaMaterial     @relation(fields: [entregaId], references: [id], onDelete: Restrict)
+  pedido  PedidoMaterialTarea @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+
+  @@id([entregaId, pedidoId])
+  @@index([pedidoId])
+  @@map("entregas_material_pedidos")
+}
+
+/// Foto de la recepción, sin ubicación (CA-4.1).
+model FotoEntrega {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  entregaId String   @map("entrega_id") @db.Uuid
+  archivoId String   @unique @map("archivo_id") @db.Uuid
+  subidaPor String   @map("subida_por") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  entrega EntregaMaterial @relation(fields: [entregaId], references: [id], onDelete: Restrict)
+  archivo Archivo         @relation(fields: [archivoId], references: [id], onDelete: Restrict)
+
+  @@index([entregaId])
+  @@map("fotos_entrega")
+}
+
+/// "Puede iniciar igual" ante una entrega con faltantes (CA-4.4). No se borra.
+model HabilitacionInicioTarea {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tareaId   String   @map("tarea_id") @db.Uuid
+  entregaId String   @map("entrega_id") @db.Uuid
+  motivo    String
+  usuarioId String   @map("usuario_id") @db.Uuid
+  fecha     DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tarea   Tarea           @relation(fields: [tareaId], references: [id], onDelete: Restrict)
+  entrega EntregaMaterial @relation(fields: [entregaId], references: [id], onDelete: Restrict)
+
+  @@unique([tareaId, entregaId])
+  @@map("habilitaciones_inicio_tarea")
+}
+
+model CambioEstadoPedido {
+  id        String                @id @default(uuid(7)) @db.Uuid
+  pedidoId  String                @map("pedido_id") @db.Uuid
+  de        EstadoPedidoMaterial?
+  a         EstadoPedidoMaterial
+  motivo    String?
+  usuarioId String?               @map("usuario_id") @db.Uuid
+  fecha     DateTime              @default(now()) @db.Timestamptz(3)
+
+  pedido PedidoMaterialTarea @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+
+  @@index([pedidoId, fecha])
+  @@map("cambios_estado_pedido")
+}
+
+/// También registra las reprogramaciones (de = a, con fecha anterior y nueva).
+model CambioEstadoEntrega {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  entregaId     String         @map("entrega_id") @db.Uuid
+  de            EstadoEntrega?
+  a             EstadoEntrega
+  motivo        String?
+  usuarioId     String?        @map("usuario_id") @db.Uuid
+  fecha         DateTime       @default(now()) @db.Timestamptz(3)
+  fechaAnterior DateTime?      @map("fecha_anterior") @db.Date
+  fechaNueva    DateTime?      @map("fecha_nueva") @db.Date
+
+  entrega EntregaMaterial @relation(fields: [entregaId], references: [id], onDelete: Restrict)
+
+  @@index([entregaId, fecha])
+  @@map("cambios_estado_entrega")
 }

@@ -26,6 +26,14 @@ import {
   CALENDARIO_GOOGLE,
   type CalendarioGooglePort,
 } from './calendario-google.js';
+import {
+  EVENTOS_MATERIALES,
+  type EventoEntrega,
+} from '../materiales/eventos.js';
+
+/** Fecha y franja "HH:MM" de la entrega, en hora argentina (UTC-3). */
+const enArgentina = (dia: Date, hora: string) =>
+  new Date(`${dia.toISOString().slice(0, 10)}T${hora}:00-03:00`);
 
 type Tx = Prisma.TransactionClient;
 const CONECTADO = 'google-calendar.conectado';
@@ -139,6 +147,15 @@ export class GoogleCalendarService implements OcupadosPort {
           where: {
             estado: 'AGENDADA',
             inicio: { gt: this.reloj.ahora() },
+            googleEventId: { not: null },
+          },
+          data: { googleEventId: null },
+        });
+      if (motivo === 'TRANSFERENCIA')
+        await t.entregaMaterial.updateMany({
+          where: {
+            estado: 'EN_TRANSITO',
+            fecha: { gte: this.reloj.ahora() },
             googleEventId: { not: null },
           },
           data: { googleEventId: null },
@@ -357,5 +374,86 @@ export class GoogleCalendarService implements OcupadosPort {
       orderBy: { inicio: 'asc' },
     });
     for (const { id } of pendientes) await this.publicar(id);
+    const entregas = await this.prisma.entregaMaterial.findMany({
+      where: {
+        estado: 'EN_TRANSITO',
+        googleEventId: null,
+        fecha: { gte: this.reloj.ahora() },
+      },
+      select: { id: true },
+      orderBy: { fecha: 'asc' },
+    });
+    for (const { id } of entregas) await this.publicarEntrega(id);
+  }
+
+  // 009 H9 (D-007): las entregas de materiales, en el calendario de la Arquitecta.
+
+  private async entrega(id: string) {
+    return this.prisma.entregaMaterial.findUnique({
+      where: { id },
+      include: { obra: { select: { nombre: true } } },
+    });
+  }
+
+  private async publicarEntrega(id: string): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.entrega(id);
+    if (!e || e.estado !== 'EN_TRANSITO' || !e.fecha || e.googleEventId) return;
+    const { fecha, franjaDesde, franjaHasta } = e;
+    const { id: eventoId } = await this.conGoogle(conexion, () =>
+      this.google.crearEvento(conexion.token, {
+        titulo: `Entrega de materiales: ${e.obra.nombre}`,
+        inicio: enArgentina(fecha, franjaDesde!),
+        fin: enArgentina(fecha, franjaHasta!),
+      }),
+    );
+    await this.prisma.entregaMaterial.updateMany({
+      where: { id, googleEventId: null },
+      data: { googleEventId: eventoId },
+    });
+  }
+
+  @OnOutboxMessage(
+    [
+      EVENTOS_MATERIALES.entregaProgramada,
+      EVENTOS_MATERIALES.compraDirectaRegistrada,
+    ],
+    { consumer: 'google-calendar' },
+  )
+  async alProgramarEntrega({ entregaId }: EventoEntrega): Promise<void> {
+    await this.publicarEntrega(entregaId);
+  }
+
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaReprogramada, {
+    consumer: 'google-calendar',
+  })
+  async alReprogramarEntrega({ entregaId }: EventoEntrega): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.entrega(entregaId);
+    if (!e?.fecha) return;
+    if (!e.googleEventId) return this.publicarEntrega(entregaId);
+    const { fecha, franjaDesde, franjaHasta, googleEventId } = e;
+    await this.conGoogle(conexion, () =>
+      this.google.moverEvento(conexion.token, googleEventId, {
+        inicio: enArgentina(fecha, franjaDesde!),
+        fin: enArgentina(fecha, franjaHasta!),
+      }),
+    );
+  }
+
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaCancelada, {
+    consumer: 'google-calendar',
+  })
+  async alCancelarEntrega({ entregaId }: EventoEntrega): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.entrega(entregaId);
+    if (!e?.googleEventId) return;
+    const eventoId = e.googleEventId;
+    await this.conGoogle(conexion, () =>
+      this.google.cancelarEvento(conexion.token, eventoId),
+    );
   }
 }

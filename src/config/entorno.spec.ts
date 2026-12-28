@@ -158,6 +158,15 @@ describe('validarEntorno', () => {
     ).toThrow(/DISENO_DIAS_RECORDATORIO/);
   });
 
+  it('parámetros de materiales con valores por defecto y rango (009)', () => {
+    const e = validarEntorno(base);
+    expect(e.MATERIALES_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    expect(e.MATERIALES_FOTOS_POR_RECEPCION).toBe(10);
+    expect(() =>
+      validarEntorno({ ...base, MATERIALES_FOTOS_POR_RECEPCION: 0 }),
+    ).toThrow(/MATERIALES_FOTOS_POR_RECEPCION/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

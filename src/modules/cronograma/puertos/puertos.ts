@@ -17,12 +17,22 @@ export type Dia = string;
 export interface EntregasTareaPort {
   /** Fecha de entrega de los materiales de cada tarea; sin entrada = sin restricción. */
   fechaEntrega(tareaIds: string[]): Promise<Map<string, Dia>>;
-  /** Entregas de la semana, para el calendario de la Arquitecta (CA-6.5). */
-  entregasEntre(
-    desde: Dia,
-    hasta: Dia,
-  ): Promise<{ obraId: string; fecha: Dia; descripcion: string }[]>;
+  /** Entregas de la semana, para el calendario de la Arquitecta (CA-6.5; 009 CA-6.1). */
+  entregasEntre(desde: Dia, hasta: Dia): Promise<EntregaDeSemana[]>;
 }
+
+/** Una entrega en la semana de la Arquitecta (009 CA-6.1). */
+export type EntregaDeSemana = {
+  entregaId: string;
+  obraId: string;
+  obra: string;
+  fecha: Dia;
+  desde: string | null;
+  hasta: string | null;
+  estado: 'EN_TRANSITO' | 'RECIBIDO' | 'CON_FALTANTES';
+  recibe: 'CONTRATISTA' | 'ENCARGADO' | 'CLIENTE' | 'ARQUITECTA';
+  descripcion: string;
+};
 
 /** Disponibilidad y legajo de contratistas (spec 010; RF-5). */
 export interface DisponibilidadContratistaPort {
@@ -49,9 +59,7 @@ export class EntregasTareaNulo implements EntregasTareaPort {
   fechaEntrega(): Promise<Map<string, Dia>> {
     return Promise.resolve(new Map());
   }
-  entregasEntre(): Promise<
-    { obraId: string; fecha: Dia; descripcion: string }[]
-  > {
+  entregasEntre(): Promise<EntregaDeSemana[]> {
     return Promise.resolve([]);
   }
 }
@@ -81,9 +89,8 @@ export class EjecucionTareasNulo implements EjecucionTareasPort {
   }
 }
 
-/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule). */
+/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule) y ENTREGAS_TAREA la 009 (MaterialesPuertosModule). */
 export const PUERTOS_CRONOGRAMA = [
-  { provide: ENTREGAS_TAREA, useClass: EntregasTareaNulo },
   {
     provide: DISPONIBILIDAD_CONTRATISTA,
     useClass: DisponibilidadContratistaNulo,

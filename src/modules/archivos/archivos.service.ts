@@ -116,6 +116,24 @@ export class ArchivosService {
       });
       if (v) return v.obra.clienteId;
     }
+    // Spec 009: comprobantes y facturas de la obra; fotos de la recepción de una entrega.
+    if (
+      uuid &&
+      (entidad === 'compra-comprobante' || entidad === 'compra-directa-factura')
+    ) {
+      const o = await this.prisma.obra.findUnique({
+        where: { id: entidadId },
+        select: { clienteId: true },
+      });
+      if (o) return o.clienteId;
+    }
+    if (uuid && entidad === 'entrega-foto') {
+      const e = await this.prisma.entregaMaterial.findUnique({
+        where: { id: entidadId },
+        select: { obra: { select: { clienteId: true } } },
+      });
+      if (e) return e.obra.clienteId;
+    }
     if (uuid && (entidad === 'tarea' || entidad === 'tarea-plano')) {
       const t = await this.prisma.tarea.findUnique({
         where: { id: entidadId },

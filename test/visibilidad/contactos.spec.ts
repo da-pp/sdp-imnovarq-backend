@@ -40,6 +40,7 @@ describe('Contactos adicionales (RF-8)', () => {
       ['comprobantes-recibos', 'EDITAR'], // pagar: subir comprobantes
       ['checklist-cliente', 'EDITAR'],
       ['reclamos-cliente', 'EDITAR'],
+      ['entregas', 'EDITAR'], // 009: compras directas
     ] as const)('no puede %s · %s', (recurso, accion) => {
       expect(matrizCliente(recurso, accion)).toBe(true); // el cliente sí puede
       expect(puede('SOLO_LECTURA', recurso, accion)).toBe(false);
@@ -52,6 +53,7 @@ describe('Contactos adicionales (RF-8)', () => {
       ['diseno', 'APROBAR'],
       ['gastos-cliente', 'APROBAR'],
       ['comprobantes-recibos', 'EDITAR'],
+      ['entregas', 'EDITAR'], // 009: registra y recibe sus compras directas
     ] as const)(
       'puede además aprobar y subir comprobantes: %s · %s',
       (recurso, accion) => {

@@ -62,7 +62,8 @@ export const MATRIZ_BASE = {
   },
   legajos: {
     nombre: 'Legajos (contratistas, diseñadores)',
-    niveles: ['L', '—', '—', 'E', 'P', '—'],
+    // Arq lee sin datos sensibles; Dis lee el suyo (spec 010).
+    niveles: ['P', 'P', '—', 'E', 'P', '—'],
     // Cont edita teléfono, nombre de fantasía y CBU (el CBU queda pendiente de Adm).
     parcial: { CONTRATISTA: ['EDITAR'] },
   },
@@ -142,8 +143,8 @@ export const MATRIZ_BASE = {
   entregas: {
     nombre: 'Entregas',
     niveles: ['E', '—', 'P', 'L', 'P', '—'],
-    // Cli registra sus compras directas.
-    parcial: { CLIENTE: ['EDITAR'] },
+    // Cli registra sus compras directas y recibe; Cont recibe las de sus tareas (009 H1).
+    parcial: { CLIENTE: ['EDITAR'], CONTRATISTA: ['EDITAR'] },
   },
   'pagos-contratistas': {
     nombre: 'Pagos a contratistas y anticipos',
@@ -151,7 +152,8 @@ export const MATRIZ_BASE = {
   },
   'caja-chica': {
     nombre: 'Caja chica',
-    niveles: ['A', '—', '—', 'E', '—', '—'],
+    // Dis carga gastos del fondo del que es responsable (spec 011).
+    niveles: ['A', 'P', '—', 'E', '—', '—'],
   },
   'gastos-cliente': {
     nombre: 'Gastos del cliente (cuenta corriente / fondo)',
@@ -159,11 +161,17 @@ export const MATRIZ_BASE = {
   },
   'catalogo-estudio-ventas': {
     nombre: 'Catálogo del estudio y ventas',
-    niveles: ['E', '—', 'P', 'L', '—', '—'],
+    // Dis ve las selecciones de sus obras, sin precios (spec 013).
+    niveles: ['E', 'P', 'P', 'L', '—', '—'],
   },
   'encargos-terceros': {
     nombre: 'Encargos a terceros',
-    niveles: ['E', 'P', 'A', 'L', 'P', '—'],
+    // Adm registra pagos sin ver costo ni margen (spec 014).
+    niveles: ['E', 'P', 'A', 'P', 'P', '—'],
+  },
+  proveedores: {
+    nombre: 'Proveedores (encargos)',
+    niveles: ['E', '—', '—', 'E', '—', '—'],
   },
   adicionales: {
     nombre: 'Adicionales',
@@ -171,7 +179,8 @@ export const MATRIZ_BASE = {
   },
   'incidencias-internas': {
     nombre: 'Incidencias internas',
-    niveles: ['E', '—', '—', 'P', 'P', '—'],
+    // Cli ve las visibles con la vista reducida (spec 015).
+    niveles: ['E', '—', 'P', 'P', 'P', '—'],
     // Adm y Cont abren incidencias y gestionan las asignadas.
     parcial: { ADMINISTRACION: ['EDITAR'], CONTRATISTA: ['EDITAR'] },
   },

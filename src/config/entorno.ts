@@ -157,6 +157,19 @@ const esquema = z
       .max(200)
       .default(30),
     DISENO_DIAS_RECORDATORIO: z.coerce.number().int().min(1).max(30).default(3),
+    // Spec 009: límites de fotos y comprobantes de materiales. Pasan a la 020.
+    MATERIALES_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    MATERIALES_FOTOS_POR_RECEPCION: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(10),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

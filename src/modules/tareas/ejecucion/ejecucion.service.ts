@@ -1,4 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import {
+  datosPedido,
+  eventoPedidosCargados,
+} from '../../materiales/pedidos/pedidos.service.js';
 import { Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
@@ -118,18 +123,26 @@ export class EjecucionTareas {
             sinMateriales,
           },
         });
-        if (!sinMateriales)
-          await tx.pedidoMaterialTarea.createMany({
-            data: pedido.pedidos.map((p) => ({
-              ...(p.id && { id: p.id }),
-              asignacionId: a.id,
-              tareaId,
-              material: p.material,
-              cantidad: p.cantidad,
-              unidad: p.unidad ?? null,
-              fechaNecesaria: new Date(`${p.fechaNecesaria}T00:00:00Z`),
-            })),
+        if (!sinMateriales) {
+          // 009 RF-1: quedan en Pedido y le llegan a la Arquitecta (CA-1.2).
+          const base = {
+            asignacionId: a.id,
+            tareaId,
+            obraId: t.obraId,
+            usuarioId: u.id,
+          };
+          const filas = pedido.pedidos.map((p) => ({
+            ...datosPedido(p, base),
+            id: p.id ?? randomUUID(),
+          }));
+          await tx.pedidoMaterialTarea.createMany({ data: filas });
+          await eventoPedidosCargados(this.outbox, tx, {
+            obraId: t.obraId,
+            tareaId,
+            pedidoIds: filas.map((f) => f.id),
+            usuarioId: u.id,
           });
+        }
         return { evento: 'aceptada', usuarioId: u.id };
       },
     );
@@ -160,14 +173,15 @@ export class EjecucionTareas {
   /** CA-4.1 y CA-4.2: con la obra en curso y los materiales entregados (009). */
   async iniciar(u: UsuarioActual, tareaId: string, pedido: SoloVersion) {
     await this.acceso.delContratista(u, tareaId);
-    if (!(await this.materiales.entregados(tareaId)))
-      throw new ErrorNegocio('MATERIALES_NO_ENTREGADOS');
     return this.transicion(
       tareaId,
       'INICIAR',
       pedido.version,
       async (tx, t) => {
         await this.vigente(tx, t, u);
+        // 009 regla 2, dentro de la transacción: no se cruza con una recepción (R1).
+        if (!(await this.materiales.entregados(tareaId, tx)))
+          throw new ErrorNegocio('MATERIALES_NO_ENTREGADOS');
         return { usuarioId: u.id, extra: { inicioReal: this.reloj.ahora() } };
       },
     );

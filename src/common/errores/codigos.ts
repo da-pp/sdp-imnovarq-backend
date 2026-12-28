@@ -262,6 +262,27 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'Los materiales de la tarea todavía no se entregaron',
   },
+  // Spec 009
+  PEDIDO_MODIFICADO: {
+    status: 409,
+    titulo: 'El pedido cambió mientras lo mirabas; recargalo',
+  },
+  ENTREGA_MODIFICADA: {
+    status: 409,
+    titulo: 'La entrega cambió mientras la mirabas; recargala',
+  },
+  PEDIDOS_DE_OTRA_OBRA: {
+    status: 422,
+    titulo: 'Una compra junta pedidos de una sola obra',
+  },
+  FRANJA_FUERA_DE_REGLAMENTO: {
+    status: 422,
+    titulo: 'La franja está fuera de los horarios permitidos; indicá el motivo',
+  },
+  COMPROBANTE_INVALIDO: {
+    status: 422,
+    titulo: 'El comprobante no corresponde a esta obra',
+  },
   CANTIDADES_NO_CUADRAN: {
     status: 422,
     titulo: 'Las cantidades repartidas no suman lo que tenía la tarea',
