@@ -2,6 +2,7 @@
 // el legajo completo y vigente para que la habilitación real no cambie los e2e
 // de la 006 a la 009; los e2e de legajos arman los casos con estos helpers.
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import type { TipoDocumentoLegajo } from '../../../src/generated/prisma/enums.js';
 import type { Contexto } from './app-de-prueba.js';
 
@@ -207,4 +208,160 @@ export async function legajoCompleto(
     });
   }
   return legajo;
+}
+
+const API = '/api/v1';
+const TUS = { 'Tus-Resumable': '1.0.0' };
+const b64 = (v: string) => Buffer.from(v).toString('base64');
+const rutaTus = (location: string) =>
+  location.slice(location.indexOf('/api/v1/'));
+
+/** PDF mínimo para documentos (CA-1.2). */
+export const PDF = Buffer.from(
+  '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n',
+);
+
+/** Día de hoy en Argentina, "AAAA-MM-DD", corrido `dias` días. */
+export function diaArgentina(dias = 0): string {
+  const hoy = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(new Date());
+  const d = new Date(`${hoy}T00:00:00Z`);
+  return new Date(d.getTime() + dias * 86_400_000).toISOString().slice(0, 10);
+}
+
+type SesionMinima = { auth: { Authorization: string } };
+
+/** Acciones de los e2e de legajos por la API (spec 010). */
+export function apiLegajos(ctx: Contexto) {
+  const get = (ruta: string, s: SesionMinima) =>
+    ctx.http().get(`${API}${ruta}`).set(s.auth);
+  const post = (ruta: string, cuerpo: object, s: SesionMinima) =>
+    ctx.http().post(`${API}${ruta}`).set(s.auth).send(cuerpo);
+  const patch = (ruta: string, cuerpo: object, s: SesionMinima) =>
+    ctx.http().patch(`${API}${ruta}`).set(s.auth).send(cuerpo);
+
+  const legajoDe = (usuarioId: string) =>
+    ctx.prisma.legajo.findUniqueOrThrow({ where: { usuarioId } });
+  const versionLegajo = async (legajoId: string) =>
+    (await ctx.prisma.legajo.findUniqueOrThrow({ where: { id: legajoId } }))
+      .version;
+  const versionAyudante = async (ayudanteId: string) =>
+    (await ctx.prisma.ayudante.findUniqueOrThrow({ where: { id: ayudanteId } }))
+      .version;
+
+  /** PATCH /legajos/:id con la versión vigente. */
+  const editar = async (legajoId: string, cuerpo: object, s: SesionMinima) =>
+    patch(
+      `/legajos/${legajoId}`,
+      { version: await versionLegajo(legajoId), ...cuerpo },
+      s,
+    );
+
+  /** Sube un archivo entero por tus; devuelve la respuesta final y el id. */
+  async function subir(
+    entidad: string,
+    entidadId: string,
+    s: SesionMinima,
+    contenido: Buffer,
+    meta: { nombre: string; tipo: string },
+  ) {
+    const archivoId = randomUUID();
+    const m = { entidad, entidadId, archivoId, ...meta };
+    const ini = await ctx
+      .http()
+      .post(`${API}/archivos/subidas`)
+      .set(s.auth)
+      .set(TUS)
+      .set('Upload-Length', String(contenido.length))
+      .set(
+        'Upload-Metadata',
+        Object.entries(m)
+          .map(([k, v]) => `${k} ${b64(v)}`)
+          .join(','),
+      );
+    if (ini.status !== 201) return { res: ini, archivoId };
+    const res = await ctx
+      .http()
+      .patch(rutaTus(ini.headers.location))
+      .set(s.auth)
+      .set(TUS)
+      .set('Upload-Offset', '0')
+      .set('Content-Type', 'application/offset+octet-stream')
+      .send(contenido);
+    return { res, archivoId };
+  }
+
+  const jpeg = () =>
+    sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#808080' },
+    })
+      .jpeg()
+      .toBuffer();
+
+  /** Foto del legajo por tus (devuelve el id del archivo). */
+  async function subirFoto(legajoId: string, s: SesionMinima) {
+    const { res, archivoId } = await subir(
+      'legajo-foto',
+      legajoId,
+      s,
+      await jpeg(),
+      { nombre: 'foto.jpg', tipo: 'image/jpeg' },
+    );
+    if (res.status !== 204) throw new Error(`foto: ${res.status} ${res.text}`);
+    return archivoId;
+  }
+
+  /** Documento PDF por tus (devuelve el id del archivo). */
+  async function subirDocumento(legajoId: string, s: SesionMinima) {
+    const { res, archivoId } = await subir(
+      'legajo-documento',
+      legajoId,
+      s,
+      PDF,
+      { nombre: 'art.pdf', tipo: 'application/pdf' },
+    );
+    if (res.status !== 204)
+      throw new Error(`documento: ${res.status} ${res.text}`);
+    return archivoId;
+  }
+
+  /** Sube y registra un documento; devuelve la respuesta del POST. */
+  async function cargarDocumento(
+    legajoId: string,
+    s: SesionMinima,
+    datos: {
+      tipo: TipoDocumentoLegajo;
+      vencimiento?: string;
+      ayudanteId?: string;
+    },
+  ) {
+    const archivoId = await subirDocumento(legajoId, s);
+    return post(
+      `/legajos/${legajoId}/documentos`,
+      {
+        id: randomUUID(),
+        tipo: datos.tipo,
+        archivoId,
+        vencimiento: datos.vencimiento ?? VENCIMIENTO_LEJANO,
+        ...(datos.ayudanteId && { ayudanteId: datos.ayudanteId }),
+      },
+      s,
+    );
+  }
+
+  return {
+    get,
+    post,
+    patch,
+    legajoDe,
+    versionLegajo,
+    versionAyudante,
+    editar,
+    subir,
+    jpeg,
+    subirFoto,
+    subirDocumento,
+    cargarDocumento,
+  };
 }
