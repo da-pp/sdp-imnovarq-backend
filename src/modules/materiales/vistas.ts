@@ -26,6 +26,8 @@ export function pedidoVista(p: PedidoMaterialTarea) {
     nota: p.nota,
     estado: p.estado,
     motivoRechazo: p.motivoRechazo,
+    /** Quien lo pidió: el contratista que recibe por defecto (CA-3.2). */
+    cargadoPor: p.cargadoPor,
     version: p.version,
   };
 }

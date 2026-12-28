@@ -23,6 +23,7 @@ const pedidoBase = z.strictObject({
   nota: z.string().nullable(),
   estado: estadoPedido,
   motivoRechazo: z.string().nullable(),
+  cargadoPor: z.uuid(),
   version: z.number().int(),
 });
 
