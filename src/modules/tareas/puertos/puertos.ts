@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../../generated/prisma/client.js';
 
 // Spec 007 (T002): lo que la ejecución de tareas necesita de specs que todavía
 // no existen (spec §9). Cada puerto tiene una implementación nula que no
@@ -22,8 +23,8 @@ export interface HabilitacionContratistaPort {
 
 /** Pedidos y entregas de materiales (CA-3.2, CA-4.1): spec 009. */
 export interface MaterialesTareaPort {
-  /** Sin la 009 no se exige entrega: siempre true. */
-  entregados(tareaId: string): Promise<boolean>;
+  /** Desde la 009, regla 2. `tx`: dentro de la transición del inicio (R1). */
+  entregados(tareaId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
 }
 
 /** Incidencias de bloqueo (CA-8.1, CA-8.2): spec 015. Hasta entonces, bloqueo manual (CA-8.3). */

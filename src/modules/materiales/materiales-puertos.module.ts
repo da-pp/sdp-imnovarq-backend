@@ -3,15 +3,13 @@ import {
   ENTREGAS_TAREA,
   EntregasTareaNulo,
 } from '../cronograma/puertos/puertos.js';
-import {
-  MATERIALES_TAREA,
-  MaterialesTareaNulo,
-} from '../tareas/puertos/puertos.js';
+import { MATERIALES_TAREA } from '../tareas/puertos/puertos.js';
+import { MaterialesTareaReal } from './puertos/implementaciones.js';
 
 // T003: los puertos que la 009 cumple para la 007 y la 006 se proveen desde acá.
-// Arrancan con las nulas; T012 y T016 ponen las reales.
+// ENTREGAS_TAREA sigue con la nula hasta T016.
 const PROVIDERS = [
-  { provide: MATERIALES_TAREA, useClass: MaterialesTareaNulo },
+  { provide: MATERIALES_TAREA, useClass: MaterialesTareaReal },
   { provide: ENTREGAS_TAREA, useClass: EntregasTareaNulo },
 ];
 

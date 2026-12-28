@@ -245,13 +245,17 @@ describe('OpenAPI (e2e)', () => {
     it('documenta las rutas de obras de la spec 005 (T028)', () => {
       const obras = Object.entries(doc.paths).filter(
         // Las del cronograma son de la 006; tareas y galería, de la 007; el
-        // diseño, de la 008 (etiquetas propias).
+        // diseño, de la 008; materiales, compras y entregas, de la 009
+        // (etiquetas propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
             !p.includes('/tareas') &&
             !p.includes('/galeria') &&
-            !p.includes('/diseno')) ||
+            !p.includes('/diseno') &&
+            !p.includes('/materiales') &&
+            !p.includes('/compras') &&
+            !p.includes('/contactos-entrega')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
