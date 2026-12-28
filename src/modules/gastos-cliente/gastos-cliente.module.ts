@@ -8,6 +8,10 @@ import { RegistroArchivosGastosCliente } from './archivos/registro.js';
 import { AvisosGastosCliente } from './avisos/avisos.service.js';
 import { CuentasController } from './cuentas/cuentas.controller.js';
 import { CuentasService } from './cuentas/cuentas.service.js';
+import { GastosController } from './gastos/gastos.controller.js';
+import { GastosService } from './gastos/gastos.service.js';
+import { SolicitudesController } from './solicitudes/solicitudes.controller.js';
+import { SolicitudesService } from './solicitudes/solicitudes.service.js';
 import { GastosClientePuertosModule } from './gastos-cliente-puertos.module.js';
 
 /**
@@ -23,9 +27,11 @@ import { GastosClientePuertosModule } from './gastos-cliente-puertos.module.js';
     ArchivosModule,
     ClientesModule,
   ],
-  controllers: [CuentasController],
+  controllers: [CuentasController, SolicitudesController, GastosController],
   providers: [
     CuentasService,
+    SolicitudesService,
+    GastosService,
     AccesoCobros,
     AccesoGastosCliente,
     RegistroArchivosGastosCliente,

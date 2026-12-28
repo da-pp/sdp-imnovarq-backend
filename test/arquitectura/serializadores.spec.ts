@@ -62,9 +62,9 @@ describe('Regla de serializadores (D-015)', () => {
   // devuelve entidades ni Decimal sin convertir.
   it('ningún controlador de gastos del cliente devuelve entidades', () => {
     const archivos = controladores(raiz, ['src/modules/gastos-cliente']);
-    expect(archivos.length).toBeGreaterThanOrEqual(1);
+    expect(archivos.length).toBeGreaterThanOrEqual(3);
     const resultado = entidadesCrudas(raiz, archivos);
-    expect(resultado.revisados).toBeGreaterThanOrEqual(3);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(9);
     const hallazgos = resultado.map(
       (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
     );
