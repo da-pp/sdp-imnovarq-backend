@@ -163,6 +163,9 @@ export const MATRIZ_BASE = {
     nombre: 'Catálogo del estudio y ventas',
     // Dis ve las selecciones de sus obras, sin precios (spec 013).
     niveles: ['E', 'P', 'P', 'L', '—', '—'],
+    // Cli (y el contacto Completo) elige y comenta terminaciones (spec 013, N-060);
+    // pagar la venta usa comprobantes-recibos.
+    parcial: { CLIENTE: ['APROBAR'] },
   },
   'encargos-terceros': {
     nombre: 'Encargos a terceros',
