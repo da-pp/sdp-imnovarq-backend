@@ -234,7 +234,7 @@ export class UsuariosService {
         }
         // 010 CA-7.2: la baja revoca su credencial QR y las de sus ayudantes.
         if (t.hacia === 'BAJA' && usuario.perfil === 'CONTRATISTA')
-          await this.legajos.alDarDeBaja(id, tx);
+          await this.legajos.alDarDeBaja(id, tx, porId);
         return u;
       })
       .catch(siOtraArquitectaActiva);

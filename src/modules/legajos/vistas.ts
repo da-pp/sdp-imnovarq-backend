@@ -83,7 +83,7 @@ export const perfilDe = (l: LegajoConRelaciones): PerfilLegajo =>
   l.usuario.perfil === 'DISENADOR' ? 'DISENADOR' : 'CONTRATISTA';
 
 /** Datos planos para el dominio; el teléfono es el de la cuenta (H1). */
-function plano(
+export function plano(
   l: LegajoConRelaciones,
 ): Omit<LegajoParaCompletitud, 'documentos'> {
   return {

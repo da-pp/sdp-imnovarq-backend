@@ -197,8 +197,15 @@ export interface ObrasDeClientePort {
 export interface LegajosPort {
   /** Legajo vacío al dar el alta (contratista y diseñador); idempotente. */
   crearVacio(usuarioId: string): Promise<void>;
-  /** En la transacción de la baja: revoca su credencial y las de sus ayudantes. */
-  alDarDeBaja(usuarioId: string, tx: Prisma.TransactionClient): Promise<void>;
+  /**
+   * En la transacción de la baja: revoca su credencial y las de sus ayudantes,
+   * auditado a nombre de `autorId` (quien da la baja).
+   */
+  alDarDeBaja(
+    usuarioId: string,
+    tx: Prisma.TransactionClient,
+    autorId?: string,
+  ): Promise<void>;
 }
 
 export type TareaAbierta = { id: string; titulo: string; estado: string };

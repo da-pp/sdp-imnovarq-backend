@@ -14,6 +14,7 @@ import type {
   EdicionAyudante,
   NuevoAyudante,
 } from '../esquemas.js';
+import { revocarCredenciales } from '../credenciales/revocacion.js';
 import { LegajosService } from '../legajos/legajos.service.js';
 import {
   bloquearAyudante,
@@ -165,12 +166,18 @@ export class AyudantesService {
         transicionAyudante('DAR_DE_BAJA', estadoAyudante(a.bajaEn), 'ADM'),
         'dar de baja al ayudante',
       );
+      const ahora = new Date();
       await tx.ayudante.update({
         where: { id: aid },
-        data: { bajaEn: new Date(), bajaPor: u.id, version: { increment: 1 } },
+        data: { bajaEn: ahora, bajaPor: u.id, version: { increment: 1 } },
       });
-      // T020 (CA-7.2): acá, en la misma transacción, se revoca la credencial
-      // activa del ayudante (motivo "Baja del ayudante").
+      // CA-7.2: en la misma transacción se revoca su credencial activa.
+      await revocarCredenciales(
+        tx,
+        this.auditoria,
+        { ayudanteId: aid },
+        { motivo: 'Baja del ayudante', autorId: u.id, ahora, contexto },
+      );
       await this.auditoria.registrar(
         {
           accion: 'AYUDANTE_BAJA',

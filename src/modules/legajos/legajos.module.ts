@@ -7,6 +7,10 @@ import { AyudantesController } from './ayudantes/ayudantes.controller.js';
 import { AyudantesService } from './ayudantes/ayudantes.service.js';
 import { CambiosCbuController } from './cbu/cambios-cbu.controller.js';
 import { CambiosCbuService } from './cbu/cambios-cbu.service.js';
+import { CredencialesController } from './credenciales/credenciales.controller.js';
+import { CredencialesService } from './credenciales/credenciales.service.js';
+import { MiCredencialController } from './credenciales/mi-credencial.controller.js';
+import { PublicoCredencialesController } from './credenciales/publico.controller.js';
 import { LegajosPuertosModule } from './legajos-puertos.module.js';
 import { LegajosController } from './legajos/legajos.controller.js';
 import { LegajosService } from './legajos/legajos.service.js';
@@ -25,6 +29,9 @@ import { ParametrosLegajos } from './parametros.js';
     CambiosCbuController,
     LegajosController,
     AyudantesController,
+    MiCredencialController,
+    CredencialesController,
+    PublicoCredencialesController,
   ],
   providers: [
     ParametrosLegajos,
@@ -34,6 +41,7 @@ import { ParametrosLegajos } from './parametros.js';
     AyudantesService,
     MiLegajoService,
     CambiosCbuService,
+    CredencialesService,
     AvisosCbuSinConsumidor,
   ],
   exports: [ParametrosLegajos],

@@ -9,8 +9,10 @@ import {
 } from '../../../common/puertos.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { aDia, aDiaONull } from '../../cronograma/dias.js';
 import type { HabilitacionContratistaPort } from '../../tareas/puertos/puertos.js';
+import { revocarCredenciales } from '../credenciales/revocacion.js';
 import { type Habilitacion, habilitacion } from '../dominio/habilitacion.js';
 import { hoyDe } from '../vistas.js';
 
@@ -117,6 +119,7 @@ export class HabilitacionContratistaReal implements HabilitacionContratistaPort 
 export class LegajosReal implements LegajosPort {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly auditoria: AuditoriaService,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
@@ -131,23 +134,24 @@ export class LegajosReal implements LegajosPort {
 
   /**
    * CA-7.2: en la transacción de la baja se revocan la credencial activa del
-   * contratista y las de sus ayudantes. La T020 suma la auditoría de las
-   * credenciales al emitirlas y revocarlas a mano.
+   * contratista y las de sus ayudantes, cada una auditada.
    */
   async alDarDeBaja(
     usuarioId: string,
     tx: Prisma.TransactionClient,
+    autorId?: string,
   ): Promise<void> {
-    await tx.credencial.updateMany({
-      where: {
-        estado: 'ACTIVA',
+    await revocarCredenciales(
+      tx,
+      this.auditoria,
+      {
         OR: [{ usuarioId }, { ayudante: { contratistaLegajo: { usuarioId } } }],
       },
-      data: {
-        estado: 'REVOCADA',
-        revocadaEn: this.reloj.ahora(),
-        motivoRevocacion: 'Baja del contratista',
+      {
+        motivo: 'Baja del contratista',
+        autorId: autorId ?? null,
+        ahora: this.reloj.ahora(),
       },
-    });
+    );
   }
 }
