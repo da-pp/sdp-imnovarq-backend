@@ -223,6 +223,22 @@ const esquema = z
       .min(100_000)
       .max(100 * 1024 * 1024)
       .default(10 * 1024 * 1024),
+    // Spec 013 (N-063): días antes de la fecha límite en que se recuerda la
+    // selección al cliente (H12) y tamaño de fotos de productos y opciones,
+    // comprobantes y recibos de ventas. Las usan catalogo-estudio y
+    // terminaciones. Pasan a la 020.
+    TERMINACIONES_DIAS_RECORDATORIO: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(30)
+      .default(2),
+    TERMINACIONES_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

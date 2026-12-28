@@ -371,6 +371,39 @@ export const CATALOGO_ERRORES = {
     status: 422,
     titulo: 'La devolución no puede superar el saldo a favor del cliente',
   },
+  // Spec 013
+  SELECCION_MODIFICADA: {
+    status: 409,
+    titulo: 'La selección cambió mientras la mirabas; recargala',
+  },
+  PRODUCTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El producto cambió mientras lo mirabas; recargalo',
+  },
+  PAGO_VENTA_MODIFICADO: {
+    status: 409,
+    titulo: 'El pago cambió mientras lo mirabas; recargalo',
+  },
+  VISITA_MODIFICADA: {
+    status: 409,
+    titulo: 'La visita cambió mientras la mirabas; recargala',
+  },
+  OPCION_INVALIDA: {
+    status: 422,
+    titulo: 'La opción no es de esta selección',
+  },
+  PRODUCTO_INACTIVO: {
+    status: 422,
+    titulo: 'Ese producto no está disponible en el catálogo',
+  },
+  PAGO_VENTA_EN_CURSO: {
+    status: 409,
+    titulo: 'Ya hay un pago de esta compra en revisión o validado',
+  },
+  VENTA_CON_COBRO: {
+    status: 409,
+    titulo: 'No se puede reabrir: la compra del catálogo ya tiene un pago',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

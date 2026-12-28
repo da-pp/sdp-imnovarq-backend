@@ -227,6 +227,27 @@ describe('validarEntorno', () => {
     ).toThrow(/GASTOS_CLIENTE_ARCHIVO_MAX_BYTES/);
   });
 
+  it('parámetros de terminaciones y catálogo con valores por defecto y rango (013, N-063)', () => {
+    const e = validarEntorno(base);
+    expect(e.TERMINACIONES_DIAS_RECORDATORIO).toBe(2);
+    expect(e.TERMINACIONES_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    const otro = validarEntorno({
+      ...base,
+      TERMINACIONES_DIAS_RECORDATORIO: '5',
+      TERMINACIONES_ARCHIVO_MAX_BYTES: '2000000',
+    });
+    expect(otro.TERMINACIONES_DIAS_RECORDATORIO).toBe(5);
+    expect(otro.TERMINACIONES_ARCHIVO_MAX_BYTES).toBe(2_000_000);
+    for (const malo of ['0', '31', '1.5', 'dos']) {
+      expect(() =>
+        validarEntorno({ ...base, TERMINACIONES_DIAS_RECORDATORIO: malo }),
+      ).toThrow(/TERMINACIONES_DIAS_RECORDATORIO/);
+    }
+    expect(() =>
+      validarEntorno({ ...base, TERMINACIONES_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/TERMINACIONES_ARCHIVO_MAX_BYTES/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

@@ -636,3 +636,193 @@ describe('plantillas de gastos del cliente (012, plan §6.8)', () => {
     expect(negativo.texto).not.toContain('-2500');
   });
 });
+
+describe('plantillas de terminaciones y catálogo del estudio (013, plan §6.8)', () => {
+  const generar = (tipo: Mensaje['tipo'], datos: Record<string, unknown>) =>
+    plantilla({ tipo, para: 'a@a.test', datos }, WEB);
+  const sinHuecos = (e: { asunto: string; texto: string; html: string }) => {
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).not.toMatch(/undefined|null|NaN|object Object/);
+    expect(e.html).not.toMatch(/undefined|null|NaN|object Object/);
+  };
+  const PORTAL = `${WEB}/mi-obra/terminaciones`;
+  const OBRA = `${WEB}/obras/o-1/terminaciones`;
+
+  it('la selección enviada lleva título, ubicación, fecha límite y el portal (CA-1.2)', () => {
+    const e = generar('SELECCION_ENVIADA', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      titulo: 'Grifería baño principal',
+      ubicacion: 'Baño principal',
+      fechaLimite: '2031-01-15',
+    });
+    sinHuecos(e);
+    expect(e.asunto).toContain('15/01/2031');
+    expect(e.texto).toContain('Grifería baño principal');
+    expect(e.texto).toContain('Baño principal');
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain(PORTAL);
+  });
+
+  it('el recordatorio al cliente y la vencida a la Arquitecta llevan la fecha límite (CA-2.2)', () => {
+    const datos = {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      obraId: 'o-1',
+      titulo: 'Grifería',
+      fechaLimite: '2031-01-15',
+    };
+    const r = generar('SELECCION_RECORDATORIO', datos);
+    sinHuecos(r);
+    expect(r.texto).toContain('15/01/2031');
+    expect(r.texto).toContain(PORTAL);
+    const v = generar('SELECCION_VENCIDA', { ...datos, destinatario: 'Dana' });
+    sinHuecos(v);
+    expect(v.texto).toContain('15/01/2031');
+    expect(v.texto).toContain(OBRA);
+  });
+
+  it('la elección va a la Arquitecta con cliente y opción', () => {
+    const e = generar('SELECCION_ELEGIDA', {
+      destinatario: 'Dana',
+      cliente: 'Ana Pérez',
+      obra: 'Casa Belgrano',
+      obraId: 'o-1',
+      titulo: 'Grifería',
+      opcion: 'Monocomando FV',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Ana Pérez');
+    expect(e.texto).toContain('Monocomando FV');
+    expect(e.texto).toContain(OBRA);
+  });
+
+  it('la reapertura lleva el motivo', () => {
+    const e = generar('SELECCION_REABIERTA', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      titulo: 'Grifería',
+      motivo: 'Sin stock',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Motivo: Sin stock');
+    expect(e.texto).toContain(PORTAL);
+  });
+
+  it.each([
+    ['CLIENTE', PORTAL],
+    ['ESTUDIO', OBRA],
+  ])('el comentario para %s enlaza a su pantalla (H16)', (destino, url) => {
+    const e = generar('COMENTARIO_SELECCION', {
+      destinatario: 'Ana',
+      autor: 'Dana',
+      obra: 'Casa Belgrano',
+      obraId: 'o-1',
+      titulo: 'Grifería',
+      texto: '¿Hay en negro?',
+      destino,
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('¿Hay en negro?');
+    expect(e.texto).toContain(url);
+  });
+
+  it.each([
+    ['VISITA_COMPRAS_AGENDADA', 'Visita de compras'],
+    ['VISITA_COMPRAS_MODIFICADA', 'Cambió'],
+    ['VISITA_COMPRAS_RECORDATORIO', 'Mañana'],
+  ] as const)('%s lleva fecha, lugar y lista (CA-5.1b)', (tipo, asunto) => {
+    const e = generar(tipo, {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      inicio: '2031-01-15T13:00:00.000Z',
+      lugar: 'Sanitarios Norte, Av. Cabildo 100',
+      lista: ['Inodoro', 'Bacha'],
+    });
+    sinHuecos(e);
+    expect(e.asunto).toContain(asunto);
+    expect(e.texto).toMatch(/15\/01\/2031,? 10:00/);
+    expect(e.texto).toContain('Sanitarios Norte');
+    expect(e.texto).toContain('Inodoro; Bacha');
+    expect(e.texto).toContain(PORTAL);
+  });
+
+  it('la visita cancelada lleva el motivo y sin lista no deja huecos', () => {
+    const e = generar('VISITA_COMPRAS_CANCELADA', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      inicio: '2031-01-15T13:00:00.000Z',
+      lugar: 'Sanitarios Norte',
+      motivo: 'Lluvia',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Motivo: Lluvia');
+    const sinLista = generar('VISITA_COMPRAS_AGENDADA', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      inicio: '2031-01-15T13:00:00.000Z',
+      lugar: 'Sanitarios Norte',
+    });
+    sinHuecos(sinLista);
+    expect(sinLista.texto).not.toContain('Para comprar');
+  });
+
+  it('la venta para pagar lleva producto y total en pesos (CA-4.2)', () => {
+    const e = generar('VENTA_PARA_PAGAR', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      descripcion: 'Grifería FV',
+      total: '250000.5',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Grifería FV');
+    expect(e.texto).toContain('$ 250.000,50');
+    expect(e.texto).toContain(PORTAL);
+  });
+
+  it('el comprobante subido va a Administración con cliente, producto y total', () => {
+    const e = generar('COMPROBANTE_VENTA_SUBIDO', {
+      cliente: 'Ana Pérez',
+      obra: 'Casa Belgrano',
+      descripcion: 'Grifería FV',
+      total: '250000',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Ana Pérez');
+    expect(e.texto).toContain('$ 250.000,00');
+    expect(e.texto).toContain(`${WEB}/administracion/cobros`);
+  });
+
+  it('el rechazo lleva motivo y el pago validado, el recibo REC', () => {
+    const r = generar('COMPROBANTE_VENTA_RECHAZADO', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      descripcion: 'Grifería FV',
+      total: '250000',
+      motivo: 'No se ve el monto',
+    });
+    sinHuecos(r);
+    expect(r.texto).toContain('Motivo: No se ve el monto');
+    const v = generar('PAGO_VENTA_VALIDADO', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      descripcion: 'Grifería FV',
+      total: '250000',
+      recibo: 'REC-2031-0007',
+    });
+    sinHuecos(v);
+    expect(v.texto).toContain('REC-2031-0007');
+    expect(v.texto).toContain('Venta del estudio');
+    expect(v.texto).toContain('$ 250.000,00');
+  });
+
+  it('no muestra costo, margen ni proveedor (regla 1)', () => {
+    const e = generar('VENTA_PARA_PAGAR', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      descripcion: 'Grifería FV',
+      total: '250000',
+    });
+    expect(e.texto).not.toMatch(/costo|margen|proveedor/i);
+  });
+});
