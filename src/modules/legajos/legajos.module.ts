@@ -1,8 +1,9 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { AccesoLegajos } from './acceso.js';
 import { RegistroArchivosLegajos } from './archivos/registro.js';
-import { AvisosCbuSinConsumidor } from './avisos/sin-consumidor.js';
+import { AvisosLegajos } from './avisos/avisos.service.js';
 import { AyudantesController } from './ayudantes/ayudantes.controller.js';
 import { AyudantesService } from './ayudantes/ayudantes.service.js';
 import { CambiosCbuController } from './cbu/cambios-cbu.controller.js';
@@ -17,13 +18,22 @@ import { LegajosService } from './legajos/legajos.service.js';
 import { MiLegajoController } from './mi-legajo/mi-legajo.controller.js';
 import { MiLegajoService } from './mi-legajo/mi-legajo.service.js';
 import { ParametrosLegajos } from './parametros.js';
+import {
+  BarridoLegajos,
+  COLA_LEGAJOS,
+  TrabajosLegajos,
+} from './vencimientos/barrido.js';
 
 /**
  * Spec 010, grupos A y B (plan §4): legajos, documentación, ayudantes, cambios
  * de CBU, vencimientos y credenciales QR con su página pública.
  */
 @Module({
-  imports: [LegajosPuertosModule, ArchivosModule],
+  imports: [
+    LegajosPuertosModule,
+    ArchivosModule,
+    BullModule.registerQueue({ name: COLA_LEGAJOS }),
+  ],
   controllers: [
     MiLegajoController,
     CambiosCbuController,
@@ -42,7 +52,9 @@ import { ParametrosLegajos } from './parametros.js';
     MiLegajoService,
     CambiosCbuService,
     CredencialesService,
-    AvisosCbuSinConsumidor,
+    AvisosLegajos,
+    BarridoLegajos,
+    TrabajosLegajos,
   ],
   exports: [ParametrosLegajos],
 })

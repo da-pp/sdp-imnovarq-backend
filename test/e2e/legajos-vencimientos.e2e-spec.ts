@@ -173,9 +173,7 @@ describe('Vencimientos de la documentación (RF-3)', () => {
 
     // A 10 días, sin avisos previos: solo el de 15 días.
     await barrerEl(masDias(vence, -10), [id]);
-    await esperarA(async () =>
-      avisos(id).find((m) => m.para === arq.email),
-    );
+    await esperarA(async () => avisos(id).find((m) => m.para === arq.email));
     expect(await marcas(c.art.id)).toEqual({
       d30: true,
       d15: true,
@@ -263,7 +261,7 @@ describe('Vencimientos de la documentación (RF-3)', () => {
       },
     });
     const vence = diaArgentina(1);
-    const art = await documento(ctx, legajo.id, {
+    const seguro = await documento(ctx, legajo.id, {
       tipo: 'SEGURO_RC',
       vencimiento: vence,
       cargadoPor: adm.usuarioId,
@@ -294,7 +292,7 @@ describe('Vencimientos de la documentación (RF-3)', () => {
       tareas: [{ obra: o.obra.nombre, tarea: antes.titulo, inicio: LUNES }],
     });
     expect(avisos(legajo.id, 'CONTRATISTA_NO_HABILITADO')).toHaveLength(1);
-    expect((await marcas(art.id)).vencido).toBe(true);
+    expect((await marcas(seguro.id)).vencido).toBe(true);
     expect((await marcas(artAyudante.id)).vencido).toBe(true);
     await barrerEl(despues, [legajo.id]);
     await new Promise((ok) => setTimeout(ok, 300));

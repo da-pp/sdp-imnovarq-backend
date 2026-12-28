@@ -94,6 +94,13 @@ export type TipoMensaje =
   | 'ENTREGA_CON_FALTANTES' // a la Arquitecta
   | 'ENTREGA_CANCELADA'
   | 'COMPRA_DIRECTA_REGISTRADA' // a la Arquitecta
+  // Spec 010 (datos sin DNI, CUIT ni CBU; el CBU nuevo, enmascarado)
+  | 'DOCUMENTO_POR_VENCER' // a Adm y Arq: documento, persona, vencimiento, dias, legajoId
+  | 'DOCUMENTO_VENCE_HOY' // a Adm y Arq: documento, persona, vencimiento, legajoId
+  | 'CONTRATISTA_NO_HABILITADO' // a la Arquitecta: contratista, documento, legajoId, tareas[{obra, tarea, inicio}]
+  | 'CAMBIO_CBU_PENDIENTE' // a Adm: titular, cuentaNueva (enmascarada), legajoId, cambioId
+  | 'CAMBIO_CBU_CONFIRMADO' // al titular: legajoId, cambioId
+  | 'CAMBIO_CBU_RECHAZADO' // al titular: legajoId, cambioId, motivo
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
