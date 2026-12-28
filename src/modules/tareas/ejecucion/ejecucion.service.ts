@@ -124,6 +124,8 @@ export class EjecucionTareas {
               ...(p.id && { id: p.id }),
               asignacionId: a.id,
               tareaId,
+              obraId: t.obraId,
+              cargadoPor: u.id,
               material: p.material,
               cantidad: p.cantidad,
               unidad: p.unidad ?? null,
