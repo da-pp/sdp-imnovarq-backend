@@ -75,9 +75,9 @@ describe('Regla de serializadores (D-015)', () => {
   // ventas y pagos) tampoco devuelve entidades ni Decimal sin convertir.
   it('ningún controlador del catálogo del estudio devuelve entidades', () => {
     const archivos = controladores(raiz, ['src/modules/catalogo-estudio']);
-    expect(archivos.length).toBeGreaterThanOrEqual(1);
+    expect(archivos.length).toBeGreaterThanOrEqual(3);
     const resultado = entidadesCrudas(raiz, archivos);
-    expect(resultado.revisados).toBeGreaterThanOrEqual(5);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(14);
     const hallazgos = resultado.map(
       (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
     );

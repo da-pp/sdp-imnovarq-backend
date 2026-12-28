@@ -81,3 +81,59 @@ export const filtroFoto = z.strictObject({
     .describe('La miniatura WebP (404 mientras se genera)'),
 });
 export type FiltroFoto = z.infer<typeof filtroFoto>;
+
+// ── Ventas y pagos (plan §6.4) ───────────────────────────────────────────────
+
+const dia = z.iso.date();
+const motivo = z.string().trim().min(1).max(2000);
+const estadoVenta = z.enum(['POR_COBRAR', 'COBRADA', 'ANULADA']);
+
+/** GET /catalogo-estudio/ventas?obraId&estado&desde&hasta (CA-4.3). */
+export const filtroVentas = z.strictObject({
+  obraId: id.optional(),
+  estado: estadoVenta.optional(),
+  desde: dia.optional().describe('Creadas desde ese día (Argentina)'),
+  hasta: dia.optional().describe('Creadas hasta ese día inclusive (Argentina)'),
+});
+export type FiltroVentas = z.infer<typeof filtroVentas>;
+
+/** POST /catalogo-estudio/ventas/:id/pagos (CA-4.2): pago único por el total. */
+export const nuevoPagoVenta = z.strictObject({
+  id: idDelCliente,
+  fecha: dia.describe('Fecha de la transferencia (no futura)'),
+  comprobanteId: id.describe(
+    'Comprobante subido por tus (catalogo-venta-comprobante, entidadId = obra) por quien paga',
+  ),
+});
+export type NuevoPagoVenta = z.infer<typeof nuevoPagoVenta>;
+
+/** GET /catalogo-estudio/pagos?estado=SUBIDO. */
+export const filtroPagosVenta = z.strictObject({
+  estado: z
+    .enum(['SUBIDO', 'VALIDADO', 'RECHAZADO'])
+    .default('SUBIDO')
+    .describe('Estado de los pagos; por defecto, los subidos'),
+});
+export type FiltroPagosVenta = z.infer<typeof filtroPagosVenta>;
+
+/** POST /catalogo-estudio/pagos/:id/validar. */
+export const validacionPagoVenta = z.strictObject({
+  version,
+  fechaAcreditacion: dia,
+});
+export type ValidacionPagoVenta = z.infer<typeof validacionPagoVenta>;
+
+/** POST /catalogo-estudio/pagos/:id/rechazar: motivo obligatorio. */
+export const rechazoPagoVenta = z.strictObject({ version, motivo });
+export type RechazoPagoVenta = z.infer<typeof rechazoPagoVenta>;
+
+/** POST /catalogo-estudio/ventas/:id/pagos-manuales (H7). */
+export const nuevoPagoManualVenta = z.strictObject({
+  id: idDelCliente,
+  medio: z.enum(['TRANSFERENCIA', 'EFECTIVO']),
+  fechaAcreditacion: dia,
+  adjuntoId: id.describe(
+    'Recibo firmado o comprobante subido por tus (catalogo-venta-comprobante) por Administración',
+  ),
+});
+export type NuevoPagoManualVenta = z.infer<typeof nuevoPagoManualVenta>;
