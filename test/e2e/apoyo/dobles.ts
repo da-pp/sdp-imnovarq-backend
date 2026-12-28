@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 // cada puerto es su nombre; la implementación real se registra con ese token.
 
 import { randomUUID } from 'node:crypto';
+import { ArchivoAusente } from '../../../src/common/puertos.js';
 export const PUERTOS = {
   notificador: 'NotificadorPort',
   reloj: 'RelojPort',
@@ -263,7 +264,7 @@ export class AlmacenamientoEnMemoria {
 
   async descargar(key: string): Promise<Buffer> {
     const contenido = this.contenidos.get(key);
-    if (!contenido) throw new Error(`No existe ${key}`);
+    if (!contenido) throw new ArchivoAusente();
     return contenido;
   }
 

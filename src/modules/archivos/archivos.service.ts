@@ -5,6 +5,7 @@ import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import {
   ALMACENAMIENTO,
   type AlmacenamientoPort,
+  ArchivoAusente,
 } from '../../common/puertos.js';
 import type { Archivo } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
@@ -18,6 +19,16 @@ export const ENTIDADES = ['ambiente', 'relevamiento'] as const;
 export type Entidad = (typeof ENTIDADES)[number];
 /** En Drive, una subcarpeta por cliente: el original y su miniatura van juntos. */
 export const carpetaDeCliente = (clienteId: string) => `cliente-${clienteId}`;
+
+/** N-041: si el objeto ya no está en el almacenamiento, 404 en vez de 500. */
+async function delAlmacenamiento<T>(leer: Promise<T>): Promise<T> {
+  try {
+    return await leer;
+  } catch (e) {
+    if (e instanceof ArchivoAusente) throw new ErrorNegocio('NO_ENCONTRADO');
+    throw e;
+  }
+}
 
 export const archivoPublico = (a: Archivo) => ({
   id: a.id,
@@ -253,8 +264,10 @@ export class ArchivosService {
     if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
     if (miniatura && !archivo.miniaturaKey)
       throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
-    const stream = await this.almacenamiento.abrir(
-      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    const stream = await delAlmacenamiento(
+      this.almacenamiento.abrir(
+        miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+      ),
     );
     return { archivo, stream, mime: miniatura ? 'image/webp' : archivo.mime };
   }
@@ -269,8 +282,10 @@ export class ArchivosService {
     );
     if (miniatura && !archivo.miniaturaKey)
       throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
-    const contenido = await this.almacenamiento.descargar(
-      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    const contenido = await delAlmacenamiento(
+      this.almacenamiento.descargar(
+        miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+      ),
     );
     return {
       archivo,
@@ -293,8 +308,10 @@ export class ArchivosService {
     if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
     if (miniatura && !archivo.miniaturaKey)
       throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
-    const contenido = await this.almacenamiento.descargar(
-      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    const contenido = await delAlmacenamiento(
+      this.almacenamiento.descargar(
+        miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+      ),
     );
     return {
       archivo,

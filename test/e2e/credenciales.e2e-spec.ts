@@ -12,6 +12,7 @@ import { crearUsuario } from './apoyo/datos.js';
 import {
   ayudante,
   apiLegajos,
+  archivoDePrueba,
   DATOS_LEGAJO,
   VENCIMIENTO_LEJANO,
 } from './apoyo/legajos.js';
@@ -226,6 +227,32 @@ describe('Credencial digital QR (RF-6, RF-7)', () => {
     expect(foto.status).toBe(200);
     expect(foto.headers['content-type']).toMatch(/^image\//);
     expect(foto.headers['cache-control']).toBe('no-store');
+  });
+
+  it('si la foto no está en el almacenamiento, la pública y la del legajo dan 404, no 500 (N-041)', async () => {
+    const c = await contratista();
+    const archivo = await archivoDePrueba(ctx, {
+      entidad: 'legajo-foto',
+      entidadId: c.legajo.id,
+      subidoPorId: adm.usuarioId,
+      mime: 'image/jpeg',
+      nombre: 'foto.jpg',
+    });
+    await ctx.prisma.legajo.update({
+      where: { id: c.legajo.id },
+      data: { fotoArchivoId: archivo.id },
+    });
+    const token = tokenDe((await miCredencial(c.sesion)).titular.url!);
+    esProblema(
+      await ctx.http().get(`${API}/publico/credenciales/${token}/foto`),
+      404,
+      'NO_ENCONTRADO',
+    );
+    esProblema(
+      await api.get(`/legajos/${c.legajo.id}/foto`, adm),
+      404,
+      'NO_ENCONTRADO',
+    );
   });
 
   it('habilitado hoy: con turno hoy en una tarea suya abierta sí, sin turno no; el ayudante, según su ART (CA-7.1b, H8, H15)', async () => {

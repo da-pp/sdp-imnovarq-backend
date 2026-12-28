@@ -215,6 +215,14 @@ export interface TareasAbiertasPort {
   deContratista(usuarioId: string): Promise<TareaAbierta[]>;
 }
 
+/** N-041: `descargar` y `abrir` la tiran si la key ya no está en el almacenamiento. */
+export class ArchivoAusente extends Error {
+  constructor() {
+    super('El archivo no está en el almacenamiento');
+    this.name = 'ArchivoAusente';
+  }
+}
+
 /** Spec 002 (módulo común `almacenamiento`), Constitución IX. */
 export interface AlmacenamientoPort {
   /** `carpeta`: agrupa los archivos (en Drive, una carpeta por cliente u obra). */
@@ -224,6 +232,7 @@ export interface AlmacenamientoPort {
     contenido: Buffer;
     carpeta?: string;
   }): Promise<{ key: string }>;
+  /** Tira `ArchivoAusente` si no existe. */
   descargar(key: string): Promise<Buffer>;
   /** 008: guarda un archivo del disco sin cargarlo en memoria (modelos de 200 MB). */
   guardarDesdeRuta(archivo: {
@@ -232,7 +241,7 @@ export interface AlmacenamientoPort {
     ruta: string;
     carpeta?: string;
   }): Promise<{ key: string }>;
-  /** 008: lectura en stream para las descargas grandes. */
+  /** 008: lectura en stream para las descargas grandes; `ArchivoAusente` si no existe. */
   abrir(key: string): Promise<NodeJS.ReadableStream>;
   /** No falla si ya no existe. */
   borrar(key: string): Promise<void>;
