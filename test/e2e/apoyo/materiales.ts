@@ -98,19 +98,40 @@ export function apiMateriales(ctx: Contexto, arq: Sesion, adm: Sesion) {
     );
   }
 
+  /** Sube un archivo por tus con el id generado en el cliente y lo devuelve. */
+  async function subirArchivo(
+    entidad: string,
+    entidadId: string,
+    s: Sesion,
+    contenido: Buffer,
+    nombre: string,
+    tipo: string,
+  ) {
+    const archivoId = crypto.randomUUID();
+    await t.subirFoto(entidadId, s, contenido, {
+      entidad,
+      entidadId,
+      nombre,
+      tipo,
+      archivoId,
+    });
+    return archivoId;
+  }
+
   /** Sube una foto de recepción por tus y devuelve su id. */
   async function subirFotoEntrega(
     entregaId: string,
     s: Sesion,
     contenido?: Buffer,
   ) {
-    return t.subirFoto(entregaId, s, contenido ?? (await t.jpeg()), {
-      entidad: 'entrega-foto',
-      entidadId: entregaId,
-      nombre: 'recepcion.jpg',
-      tipo: 'image/jpeg',
-      archivoId: crypto.randomUUID(),
-    });
+    return subirArchivo(
+      'entrega-foto',
+      entregaId,
+      s,
+      contenido ?? (await t.jpeg()),
+      'recepcion.jpg',
+      'image/jpeg',
+    );
   }
 
   return {
@@ -126,6 +147,7 @@ export function apiMateriales(ctx: Contexto, arq: Sesion, adm: Sesion) {
     registrarCompra,
     obraConCompra,
     recibir,
+    subirArchivo,
     subirFotoEntrega,
   };
 }
