@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
+import { ClientesModule } from '../clientes/clientes.module.js';
 import { ObrasModule } from '../obras/obras.module.js';
+import { EntregasController } from './entregas/entregas.controller.js';
+import { EntregasMaterial } from './entregas/entregas.service.js';
 import { RegistroArchivosMateriales } from './archivos/registro.js';
 import { EventosMaterialesSinConsumidor } from './avisos/sin-consumidor.js';
 import { ComprasController } from './compras/compras.controller.js';
@@ -19,8 +22,18 @@ import { PUERTOS_MATERIALES } from './puertos/puertos.js';
 
 /** Spec 009: pedidos de material, compras, entregas y recepción (plan §4). */
 @Module({
-  imports: [MaterialesPuertosModule, ObrasModule, ArchivosModule],
-  controllers: [PedidosController, MaterialesObraController, ComprasController],
+  imports: [
+    MaterialesPuertosModule,
+    ObrasModule,
+    ArchivosModule,
+    ClientesModule,
+  ],
+  controllers: [
+    PedidosController,
+    MaterialesObraController,
+    ComprasController,
+    EntregasController,
+  ],
   providers: [
     AccesoTareas,
     AccesoMateriales,
@@ -30,6 +43,7 @@ import { PUERTOS_MATERIALES } from './puertos/puertos.js';
     ParametrosMateriales,
     RegistroArchivosMateriales,
     ComprasMaterial,
+    EntregasMaterial,
     ...PUERTOS_MATERIALES,
   ],
 })

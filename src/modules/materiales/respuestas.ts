@@ -145,3 +145,16 @@ export const compras = esquema(
   z.array(compraBase),
   'Compras de materiales en lectura (CA-3.5)',
 );
+
+export const contactosEntrega = esquema(
+  'ContactosEntrega',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      nombre: z.string(),
+      rol: z.string().nullable(),
+      telefono: z.string().nullable(),
+    }),
+  ),
+  'Contactos externos de la obra o de su cliente (CA-6.2)',
+);

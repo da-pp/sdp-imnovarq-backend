@@ -172,4 +172,58 @@ export class AvisosMateriales {
   alReprogramar(e: EventoEntrega): Promise<void> {
     return this.avisarEntrega(e.entregaId, 'ENTREGA_REPROGRAMADA');
   }
+
+  /** CA-4.3: una entrega con faltantes le avisa a la Arquitecta. */
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaRecibida, {
+    consumer: 'materiales-avisos',
+  })
+  async alRecibir(ev: EventoEntrega): Promise<void> {
+    const e = await this.prisma.entregaMaterial.findUniqueOrThrow({
+      where: { id: ev.entregaId },
+      include: {
+        obra: { select: { id: true, nombre: true } },
+        pedidos: {
+          where: { faltante: { not: null } },
+          select: { faltante: true, pedido: { select: { material: true } } },
+        },
+      },
+    });
+    if (e.estado !== 'CON_FALTANTES') return;
+    await this.enviar(await this.arquitecta(), {
+      tipo: 'ENTREGA_CON_FALTANTES',
+      datos: {
+        obra: e.obra.nombre,
+        obraId: e.obra.id,
+        faltantes: e.pedidos
+          .map((l) => `${l.pedido.material}: ${l.faltante}`)
+          .join('; '),
+      },
+    });
+  }
+
+  /** H5: avisa a quien recibe y a los contratistas de los pedidos. */
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaCancelada, {
+    consumer: 'materiales-avisos',
+  })
+  async alCancelar(ev: EventoEntrega): Promise<void> {
+    const { e, ids, datos } = await this.interesados(ev.entregaId);
+    if (ev.usuarioId) ids.delete(ev.usuarioId);
+    for (const [id, url] of ids)
+      await this.enviar(await this.usuario(id), {
+        tipo: 'ENTREGA_CANCELADA',
+        datos: { ...datos, motivo: e.motivoCancelacion ?? '', url },
+      });
+  }
+
+  /** CA-7.2: la compra directa del cliente le llega a la Arquitecta. */
+  @OnOutboxMessage(EVENTOS_MATERIALES.compraDirectaRegistrada, {
+    consumer: 'materiales-avisos',
+  })
+  async alCompraDirecta(ev: EventoEntrega): Promise<void> {
+    const { e, datos } = await this.interesados(ev.entregaId);
+    await this.enviar(await this.arquitecta(), {
+      tipo: 'COMPRA_DIRECTA_REGISTRADA',
+      datos: { ...datos, proveedor: e.proveedor ?? '' },
+    });
+  }
 }
