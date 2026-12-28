@@ -229,9 +229,14 @@ export const semanaObras = esquema(
     ),
     entregas: z.array(
       z.strictObject({
+        entregaId: z.uuid(),
         obraId: z.uuid(),
         obra: z.string().nullable(),
         fecha: dia,
+        desde: z.string().nullable(),
+        hasta: z.string().nullable(),
+        estado: z.enum(['EN_TRANSITO', 'RECIBIDO', 'CON_FALTANTES']),
+        recibe: z.enum(['CONTRATISTA', 'ENCARGADO', 'CLIENTE', 'ARQUITECTA']),
         descripcion: z.string(),
       }),
     ),

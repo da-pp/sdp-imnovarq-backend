@@ -1,16 +1,15 @@
 import { Module } from '@nestjs/common';
-import {
-  ENTREGAS_TAREA,
-  EntregasTareaNulo,
-} from '../cronograma/puertos/puertos.js';
+import { ENTREGAS_TAREA } from '../cronograma/puertos/puertos.js';
 import { MATERIALES_TAREA } from '../tareas/puertos/puertos.js';
-import { MaterialesTareaReal } from './puertos/implementaciones.js';
+import {
+  EntregasTareaReal,
+  MaterialesTareaReal,
+} from './puertos/implementaciones.js';
 
 // T003: los puertos que la 009 cumple para la 007 y la 006 se proveen desde acá.
-// ENTREGAS_TAREA sigue con la nula hasta T016.
 const PROVIDERS = [
   { provide: MATERIALES_TAREA, useClass: MaterialesTareaReal },
-  { provide: ENTREGAS_TAREA, useClass: EntregasTareaNulo },
+  { provide: ENTREGAS_TAREA, useClass: EntregasTareaReal },
 ];
 
 /**

@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { OnOutboxMessage } from '@nestjs/outbox';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
+import {
+  type EventoEntrega,
+  EVENTOS_QUE_RECALCULAN,
+} from '../../materiales/eventos.js';
 import { EVENTOS_OBRAS } from '../../obras/eventos.js';
 import { computarBloqueos } from '../../tareas/bloqueos.js';
 import { EVENTOS_TAREAS, type EventoTarea } from '../../tareas/eventos.js';
@@ -39,6 +43,17 @@ export class RecalculosExternos {
       MOTIVOS_CLIENTE.BLOQUEO,
       (tx) => computarBloqueos(tx, obraId, hoy).then(() => undefined),
     );
+    if (r) await this.alertas.avisarConflictos(obraId, r.resultado.conflictos);
+  }
+
+  /**
+   * 009 CA-5.1: una entrega programada, reprogramada, recibida o cancelada
+   * cambia el primer día posible de sus tareas; las sucesoras se corren y
+   * los avisos salen por tareas-movidas (007) y fin-cambiado (006).
+   */
+  @OnOutboxMessage([...EVENTOS_QUE_RECALCULAN], { consumer: 'cronograma' })
+  async alCambiarEntrega({ obraId }: EventoEntrega): Promise<void> {
+    const r = await this.cambios.recalcular(obraId, MOTIVOS_CLIENTE.ENTREGA);
     if (r) await this.alertas.avisarConflictos(obraId, r.resultado.conflictos);
   }
 
