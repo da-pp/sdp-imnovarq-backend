@@ -10,13 +10,21 @@ const TRABAJO = 'reconciliar-encargos';
 
 /** Ventana de las señas que se revisan (fallos transitorios recientes, no la historia). */
 const VENTANA_MS = 30 * 24 * 3_600_000;
+/** Las señas recién pagadas las activa el consumidor normal: no se compite con él. */
+const ESPERA_MS = 10 * 60_000;
+/**
+ * Máximo por pasada: cada activación publica `encargos.activado` y el
+ * cronograma puede recalcular la obra; un lote grande satura el outbox.
+ */
+const LOTE = 20;
 
 /**
  * T019 (R1): la activación no lanza errores (N-031) y un fallo transitorio
  * daría el mensaje por consumido sin encargo. Cada hora se buscan los
- * presupuestos ENCARGO con la seña pagada (en los últimos 30 días) y sin
- * encargo, y se llama a `activar()`, que es idempotente y deja en el log lo
- * que no aplica (obra cancelada, de otro cliente o inexistente). La obra es
+ * presupuestos ENCARGO con la seña pagada (en los últimos 30 días y hace más
+ * de 10 minutos) y sin encargo, de a LOTE, y se llama a `activar()`, que es
+ * idempotente y deja en el log lo que no aplica (obra cancelada, de otro
+ * cliente o inexistente). La obra es
  * la que nació del presupuesto (principal) o `presupuestos.obra_id` (adicional).
  */
 @Injectable()
@@ -40,21 +48,37 @@ export class ReconciliacionEncargos implements OnModuleInit {
 
   /** Cantidad de encargos creados. */
   async reconciliar(): Promise<number> {
-    const desde = new Date(this.reloj.ahora().getTime() - VENTANA_MS);
+    const ahora = this.reloj.ahora().getTime();
+    const desde = new Date(ahora - VENTANA_MS);
+    const hasta = new Date(ahora - ESPERA_MS);
     const pendientes = await this.prisma.presupuesto.findMany({
       where: {
         tipo: 'ENCARGO',
         encargo: { is: null },
         cuotasCobro: {
-          some: { esSena: true, estado: 'PAGADA', updatedAt: { gte: desde } },
+          some: {
+            esSena: true,
+            estado: 'PAGADA',
+            updatedAt: { gte: desde, lte: hasta },
+          },
         },
+        // Sin los que `activar()` descarta siempre (el principal sin obra
+        // todavía, que lo crea `obra.creada`, o con la obra cancelada): no
+        // ocupan el lote en cada pasada.
+        OR: [
+          { obraCreada: { is: { estado: { not: 'CANCELADA' } } } },
+          { obraCreada: { is: null }, obraId: { not: null } },
+        ],
       },
       select: {
         id: true,
         obraId: true,
         obraCreada: { select: { id: true } },
       },
-      take: 200,
+      // Los más nuevos primero: los que `activar()` descarta igual (p. ej. un
+      // adicional de obra cancelada) quedan atrás y no tapan a los nuevos.
+      orderBy: { id: 'desc' },
+      take: LOTE,
     });
     let creados = 0;
     for (const p of pendientes) {

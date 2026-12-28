@@ -8,6 +8,7 @@ import {
 } from '../../materiales/eventos.js';
 import {
   EVENTOS_ENCARGO_QUE_RECALCULAN,
+  EVENTOS_ENCARGOS,
   type EventoEncargo,
 } from '../../encargos/eventos.js';
 import { EVENTOS_OBRAS } from '../../obras/eventos.js';
@@ -15,6 +16,10 @@ import { computarBloqueos } from '../../tareas/bloqueos.js';
 import { EVENTOS_TAREAS, type EventoTarea } from '../../tareas/eventos.js';
 import { AlertasCronograma } from '../alertas/alertas.service.js';
 import { aDia } from '../dias.js';
+import {
+  ENTREGAS_ENCARGO,
+  type EntregasEncargoPort,
+} from '../puertos/puertos.js';
 import { CambiosCronograma, MOTIVOS_CLIENTE } from './cambios.service.js';
 
 /** Recálculos por causas fuera del Gantt (RF-2, CA-1.7). */
@@ -26,6 +31,7 @@ export class RecalculosExternos {
     private readonly cambios: CambiosCronograma,
     private readonly alertas: AlertasCronograma,
     @Inject(RELOJ) private readonly reloj: RelojPort,
+    @Inject(ENTREGAS_ENCARGO) private readonly encargos: EntregasEncargoPort,
   ) {}
 
   /** Horarios permitidos o franjas de ruido de la ficha (CA-2.3). */
@@ -69,14 +75,41 @@ export class RecalculosExternos {
   }
 
   /**
-   * 014 CA-3.3 y CA-3.4: activar un encargo, reprogramar o recibir su entrega
-   * o cambiar su instalación mueve el primer día de las tareas de instalación;
-   * las sucesoras se corren y los avisos salen como un atraso de la 009.
+   * 014 CA-3.3 y CA-3.4: activar un encargo o reprogramar o recibir su
+   * entrega mueve el primer día de sus tareas de instalación. Sin fecha
+   * vigente ("a confirmar"), sin tareas de instalación o sin cronograma no
+   * hay nada que mover y no se recalcula (T019: una ráfaga de activaciones
+   * no satura el outbox con recálculos vacíos).
    */
-  @OnOutboxMessage([...EVENTOS_ENCARGO_QUE_RECALCULAN], {
+  @OnOutboxMessage(
+    EVENTOS_ENCARGO_QUE_RECALCULAN.filter(
+      (t) => t !== EVENTOS_ENCARGOS.instalacionesCambiadas,
+    ),
+    { consumer: 'cronograma' },
+  )
+  async alCambiarEncargo(evento: EventoEncargo): Promise<void> {
+    if (!(await this.encargos.restringeCronograma(evento.encargoId))) {
+      this.logger.debug(
+        `Encargo ${evento.encargoId} sin instalación con fecha: sin recálculo`,
+      );
+      return;
+    }
+    await this.recalcularPorEncargo(evento);
+  }
+
+  /**
+   * 014 CA-3.4: cambiar la instalación siempre recalcula; una tarea
+   * desvinculada deja de esperar la entrega y puede adelantarse.
+   */
+  @OnOutboxMessage(EVENTOS_ENCARGOS.instalacionesCambiadas, {
     consumer: 'cronograma',
   })
-  async alCambiarEncargo({ obraId }: EventoEncargo): Promise<void> {
+  async alCambiarInstalaciones(evento: EventoEncargo): Promise<void> {
+    await this.recalcularPorEncargo(evento);
+  }
+
+  /** Las sucesoras se corren y los avisos salen como un atraso de la 009. */
+  private async recalcularPorEncargo({ obraId }: EventoEncargo): Promise<void> {
     const r = await this.cambios.recalcular(obraId, MOTIVOS_CLIENTE.ENCARGO);
     if (!r) {
       // Obra suspendida o sin cronograma todavía: la generación ya ve el puerto.

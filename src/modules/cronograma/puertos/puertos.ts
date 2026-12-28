@@ -66,6 +66,12 @@ export interface EntregasEncargoPort {
   hitos(obraId: string): Promise<HitoEntregaEncargo[]>;
   /** Entregas de encargo de la semana de la Arquitecta. */
   entregasEntre(desde: Dia, hasta: Dia): Promise<EntregaEncargoDeSemana[]>;
+  /**
+   * Si el encargo puede mover el cronograma: tiene fecha de entrega vigente
+   * (no "a confirmar"), su obra tiene cronograma y tiene tareas de
+   * instalación (de partida o manuales). Si no, no hay nada que recalcular.
+   */
+  restringeCronograma(encargoId: string): Promise<boolean>;
 }
 
 /** Disponibilidad y legajo de contratistas (spec 010; RF-5). */
@@ -108,6 +114,9 @@ export class EntregasEncargoNulo implements EntregasEncargoPort {
   }
   entregasEntre(): Promise<EntregaEncargoDeSemana[]> {
     return Promise.resolve([]);
+  }
+  restringeCronograma(): Promise<boolean> {
+    return Promise.resolve(false);
   }
 }
 

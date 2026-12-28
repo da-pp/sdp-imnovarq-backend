@@ -7,14 +7,21 @@
 //   cronograma.
 // - R6: con la obra cancelada no se activa; un plazo fijo ya pasado queda "a
 //   confirmar".
+// - R7: la reconciliación va de a lotes y no toma señas recién pagadas; una
+//   activación sin fecha de entrega no recalcula el cronograma.
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../src/generated/prisma/client.js';
 import {
   CUOTAS_PRESUPUESTO,
   type CuotasPresupuestoPort,
 } from '../../src/modules/cobros/puertos/cuotas-presupuesto.js';
+import { CambiosCronograma } from '../../src/modules/cronograma/cambios/cambios.service.js';
 import { GeneracionCronograma } from '../../src/modules/cronograma/generacion/generacion.service.js';
 import { ReconciliacionEncargos } from '../../src/modules/encargos/activacion/reconciliacion.service.js';
+import {
+  claveObraEncargos,
+  EVENTOS_ENCARGOS,
+} from '../../src/modules/encargos/eventos.js';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -83,6 +90,20 @@ describe('Encargos: correcciones de la verificación (T019)', () => {
     return { estado, restaurar: () => espia.mockRestore() };
   }
 
+  /**
+   * La reconciliación solo toma señas pagadas hace más de 10 minutos: corre
+   * con el RELOJ de prueba 11 minutos adelante y lo devuelve a su lugar.
+   */
+  async function reconciliarMasTarde(): Promise<number> {
+    const corrido = 11 * 60_000;
+    ctx.dobles.reloj.avanzar(corrido);
+    try {
+      return await reconciliacion.reconciliar();
+    } finally {
+      ctx.dobles.reloj.avanzar(-corrido);
+    }
+  }
+
   const encargos = (presupuestoId: string) =>
     ctx.prisma.encargo.count({ where: { presupuestoId } });
 
@@ -103,7 +124,10 @@ describe('Encargos: correcciones de la verificación (T019)', () => {
       // El consumidor no dejó el mensaje en dead letters (N-031).
       expect(await api.muertos('obra.creada', a.presupuesto.id)).toEqual([]);
 
-      expect(await reconciliacion.reconciliar()).toBeGreaterThanOrEqual(1);
+      // Recién pagada: la reconciliación no compite con el consumidor.
+      await reconciliacion.reconciliar();
+      expect(await encargos(a.presupuesto.id)).toBe(0);
+      expect(await reconciliarMasTarde()).toBeGreaterThanOrEqual(1);
       expect(await encargos(a.presupuesto.id)).toBe(1);
       const e = await ctx.prisma.encargo.findUniqueOrThrow({
         where: { presupuestoId: a.presupuesto.id },
@@ -115,7 +139,7 @@ describe('Encargos: correcciones de la verificación (T019)', () => {
       });
       expect(api.dia(e.fechaEstimada)).toBe('2026-12-18');
       // Idempotente: otra pasada no crea otro.
-      await reconciliacion.reconciliar();
+      await reconciliarMasTarde();
       expect(await encargos(a.presupuesto.id)).toBe(1);
       await esperarA(async () =>
         (await api.eventos('encargos.activado')).some(
@@ -140,12 +164,12 @@ describe('Encargos: correcciones de la verificación (T019)', () => {
         { timeoutMs: 10_000 },
       );
       expect(await encargos(a.presupuesto.id)).toBe(0);
-      await reconciliacion.reconciliar();
+      await reconciliarMasTarde();
       const e = await ctx.prisma.encargo.findUniqueOrThrow({
         where: { presupuestoId: a.presupuesto.id },
       });
       expect(e).toMatchObject({ obraId: base.obra.id, esAdicional: true });
-      await reconciliacion.reconciliar();
+      await reconciliarMasTarde();
       expect(await encargos(a.presupuesto.id)).toBe(1);
     } finally {
       falla.restaurar();
@@ -322,7 +346,7 @@ describe('Encargos: correcciones de la verificación (T019)', () => {
         { timeoutMs: 10_000 },
       );
       await api.forzarEstado(base.obra.id, 'CANCELADA');
-      await reconciliacion.reconciliar();
+      await reconciliarMasTarde();
       await api.republicar(
         'cobros.adicional-validado',
         `adicional-${a.presupuesto.id}`,
@@ -356,5 +380,53 @@ describe('Encargos: correcciones de la verificación (T019)', () => {
     });
     const v = await api.vista(e.encargo.id, e.cliente);
     expect(v).toMatchObject({ fechaEstimada: null, entrega: { fecha: null } });
+  });
+
+  // ---------------------------------------------------------------- R7
+
+  it('R7: activar un encargo sin fecha (a confirmar) no recalcula el cronograma; cambiar la instalación sí', async () => {
+    const e = await api.encargoPrincipal({ plazo: null });
+    expect(e.encargo.fechaEntrega).toBeNull();
+    const { tarea } = await api.conCronograma(e.obra.id);
+    expect(tarea(COCINA).id).toBeTruthy();
+    const clave = claveObraEncargos(e.obra.id);
+    await esperarA(async () => (await api.retenidos(clave)) === 0, {
+      timeoutMs: 10_000,
+    });
+    const version = async () =>
+      (
+        await ctx.prisma.cronograma.findUniqueOrThrow({
+          where: { obraId: e.obra.id },
+        })
+      ).version;
+    const antes = await version();
+    const cambios = ctx.app.get(CambiosCronograma);
+    const recalcular = vi.spyOn(cambios, 'recalcular');
+    const deLaObra = () =>
+      recalcular.mock.calls.filter(([obraId]) => obraId === e.obra.id).length;
+    const evento = {
+      obraId: e.obra.id,
+      encargoId: e.encargo.id,
+      usuarioId: null,
+    };
+    try {
+      await api.republicar(EVENTOS_ENCARGOS.activado, clave, evento);
+      await esperarA(async () => (await api.retenidos(clave)) === 0, {
+        timeoutMs: 10_000,
+      });
+      expect(deLaObra()).toBe(0);
+      expect(await version()).toBe(antes);
+
+      await api.republicar(EVENTOS_ENCARGOS.instalacionesCambiadas, clave, {
+        ...evento,
+        usuarioId: arq.usuarioId,
+      });
+      await esperarA(async () => (await api.retenidos(clave)) === 0, {
+        timeoutMs: 10_000,
+      });
+      expect(deLaObra()).toBe(1);
+    } finally {
+      recalcular.mockRestore();
+    }
   });
 });

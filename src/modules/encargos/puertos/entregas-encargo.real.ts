@@ -159,6 +159,20 @@ export class EntregasEncargoReal implements EntregasEncargoPort {
     });
   }
 
+  async restringeCronograma(encargoId: string): Promise<boolean> {
+    const e = await this.prisma.encargo.findUnique({
+      where: { id: encargoId },
+      select: {
+        ...SELECT_ENCARGO,
+        obra: { select: { cronograma: { select: { obraId: true } } } },
+      },
+    });
+    if (!e?.obra.cronograma || !fechaVigente(paraRestriccion(e, [])))
+      return false;
+    const tareas = await tareasDeInstalacion(this.prisma, [e]);
+    return (tareas.get(e.id)?.length ?? 0) > 0;
+  }
+
   async entregasEntre(
     desde: Dia,
     hasta: Dia,
