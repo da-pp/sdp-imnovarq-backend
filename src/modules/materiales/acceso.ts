@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import type { Obra } from '../../generated/prisma/client.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
+import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AccesoObras } from '../obras/acceso.js';
 import { AccesoTareas } from '../tareas/acceso.js';
 import type { RolMateriales } from './dominio/estados.js';
@@ -48,7 +49,52 @@ export class AccesoMateriales {
   constructor(
     private readonly obras: AccesoObras,
     private readonly tareas: AccesoTareas,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * CA-4.1 (T027): quién marca la recepción. La Arquitecta siempre; el
+   * contratista que recibe o que tiene tareas en la entrega; el cliente o su
+   * contacto si recibe el cliente o es su compra directa (la matriz recorta
+   * al contacto de Solo lectura). null: no puede.
+   */
+  async rolReceptor(
+    u: UsuarioActual,
+    e: {
+      id: string;
+      obraId: string;
+      tipo: string;
+      recibe: string;
+      receptorUsuarioId: string | null;
+    },
+  ): Promise<RolMateriales | null> {
+    if (u.perfil === 'ARQUITECTA') return 'ARQ';
+    if (u.perfil === 'CONTRATISTA') {
+      if (e.receptorUsuarioId === u.id) return 'CONT';
+      const suyas = await this.prisma.entregaMaterialPedido.count({
+        where: {
+          entregaId: e.id,
+          pedido: {
+            tarea: {
+              asignacionVigente: { contratistaId: u.id, cerradaEn: null },
+            },
+          },
+        },
+      });
+      return suyas > 0 ? 'CONT' : null;
+    }
+    if (
+      (u.perfil === 'CLIENTE' || u.perfil === 'CONTACTO') &&
+      (e.recibe === 'CLIENTE' || e.tipo === 'DIRECTA')
+    ) {
+      const ok = await this.obras.obra(u, e.obraId).then(
+        () => true,
+        () => false,
+      );
+      return ok ? 'CLI' : null;
+    }
+    return null;
+  }
 
   /** Obra para la Arquitecta. */
   async obraDeArquitecta(u: UsuarioActual, obraId: string) {

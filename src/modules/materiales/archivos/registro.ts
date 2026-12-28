@@ -76,7 +76,7 @@ export class RegistroArchivosMateriales implements OnModuleInit {
         })
       : null;
     if (!e) throw new ErrorNegocio('NO_ENCONTRADO');
-    if (u.perfil !== 'ARQUITECTA' && e.receptorUsuarioId !== u.id)
+    if (!(await this.acceso.rolReceptor(u, e)))
       throw new ErrorNegocio('NO_ENCONTRADO');
     if (e.estado !== 'EN_TRANSITO')
       throw new ErrorNegocio('TRANSICION_INVALIDA', 'La entrega ya se recibió');

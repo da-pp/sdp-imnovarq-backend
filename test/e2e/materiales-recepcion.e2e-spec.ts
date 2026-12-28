@@ -8,7 +8,8 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { apiMateriales } from './apoyo/materiales.js';
-import { type Sesion, sesionComo } from './apoyo/sesion.js';
+import { crearContacto } from './apoyo/presupuestos.js';
+import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 
 describe('Recepción de materiales (RF-4)', () => {
   let ctx: Contexto;
@@ -379,5 +380,44 @@ describe('Recepción de materiales (RF-4)', () => {
     expect((await api.accion(o.tareaId, 'iniciar', o.contratista)).status).toBe(
       200,
     );
+  });
+
+  it('el contratista de la tarea recibe aunque la entrega la reciba otro (CA-4.1, T027)', async () => {
+    const o = await api.obraConCompra({
+      entrega: {
+        fecha: '2027-01-04',
+        desde: '09:00',
+        hasta: '12:00',
+        recibe: 'ARQUITECTA',
+      },
+    });
+    const foto = await api.subirFotoEntrega(o.entregaId, o.contratista);
+    const r = await api.recibir(o.entregaId, o.contratista, {
+      resultado: 'RECIBIDO',
+      fotoIds: [foto],
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+  });
+
+  it('el contacto Completo recibe cuando recibe el cliente (CA-4.1, H15, T027)', async () => {
+    const o = await api.obraConCompra({
+      entrega: {
+        fecha: '2027-01-04',
+        desde: '09:00',
+        hasta: '12:00',
+        recibe: 'CLIENTE',
+      },
+    });
+    const contacto = await iniciarSesion(
+      ctx,
+      (await crearContacto(ctx, o.obra.clienteId, 'COMPLETO')).email,
+    );
+    const foto = await api.subirFotoEntrega(o.entregaId, contacto);
+    const r = await api.recibir(o.entregaId, contacto, {
+      resultado: 'RECIBIDO',
+      fotoIds: [foto],
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.estado).toBe('RECIBIDO');
   });
 });

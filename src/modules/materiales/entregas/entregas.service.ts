@@ -179,19 +179,6 @@ export class EntregasMaterial {
     return es.map((e) => entregaVista(e, mirada));
   }
 
-  /** Quien puede marcar la recepción: la Arquitecta, el usuario que recibe, o el cliente si recibe él. */
-  private rolReceptor(u: UsuarioActual, e: EntregaConObra): RolMateriales {
-    if (u.perfil === 'ARQUITECTA') return 'ARQ';
-    if (u.perfil === 'CONTRATISTA' && e.receptorUsuarioId === u.id)
-      return 'CONT';
-    if (
-      (u.perfil === 'CLIENTE' || u.perfil === 'CONTACTO') &&
-      e.recibe === 'CLIENTE'
-    )
-      return 'CLI';
-    throw new ErrorNegocio('SIN_PERMISO');
-  }
-
   private evento(tx: Tx, topico: string, e: EventoEntrega) {
     return this.outbox.add(tx, {
       topic: topico,
@@ -209,7 +196,8 @@ export class EntregasMaterial {
   ) {
     const inicial = await this.cargar(id);
     await this.alcance(u, inicial);
-    const rol = this.rolReceptor(u, inicial);
+    const rol = await this.acceso.rolReceptor(u, inicial);
+    if (!rol) throw new ErrorNegocio('SIN_PERMISO');
     await this.prisma.$transaction(async (tx) => {
       const e = await bloquearEntrega(tx, id, r.version);
       const a = exigir(
