@@ -930,6 +930,104 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         },
       );
     }
+    // Spec 012 (plan §6.8): avisos de la cuenta del cliente.
+    case 'SOLICITUD_GASTO_CLIENTE': {
+      const proveedor = txt(d.proveedor) ? ` en ${txt(d.proveedor)}` : '';
+      return email(
+        `Aprobación pedida: «${txt(d.concepto)}» en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta pide tu aprobación para comprar «${txt(d.concepto)}»${proveedor} por ${monto(d.montoEstimado, d.moneda)} (monto estimado) para «${txt(d.obra)}».`,
+          'Supera el umbral de la cuenta de gastos: sin tu aprobación no se compra.',
+        ],
+        { texto: 'Revisar', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    case 'GASTO_CLIENTE_POR_ACEPTAR':
+      return email(
+        `Un gasto sin ticket para revisar en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta cargó el gasto «${txt(d.concepto)}» de ${txt(d.proveedor)} por ${monto(d.monto, d.moneda)} en «${txt(d.obra)}», sin ticket.`,
+          'No se descuenta de tu cuenta hasta que lo aceptes.',
+        ],
+        { texto: 'Revisar', url: `${webUrl}/mi-obra/gastos` },
+      );
+    case 'RESPUESTA_GASTO_CLIENTE': {
+      const verbo = {
+        APROBADA: 'aprobó la solicitud',
+        RECHAZADA: 'rechazó la solicitud',
+        ACEPTADO: 'aceptó el gasto',
+        RECHAZADO: 'rechazó el gasto',
+      }[txt(d.resultado)];
+      return email(
+        `${txt(d.cliente)} ${verbo ?? 'respondió'} «${txt(d.concepto)}»`,
+        [
+          `${txt(d.cliente)} ${verbo ?? 'respondió'} «${txt(d.concepto)}» de ${monto(d.monto, d.moneda)} en «${txt(d.obra)}».`,
+          ...(txt(d.motivo) ? [`Motivo: ${txt(d.motivo)}`] : []),
+        ],
+        {
+          texto: 'Ver los gastos de la obra',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/gastos`,
+        },
+      );
+    }
+    case 'COMPROBANTE_CUENTA_SUBIDO': {
+      const que = d.tipo === 'DEPOSITO' ? 'un depósito al fondo' : 'un pago';
+      return email(
+        `Comprobante de ${txt(d.cliente)} para validar (gastos del cliente)`,
+        [
+          `${txt(d.cliente)} subió el comprobante de ${que} por ${monto(d.monto, d.moneda)} en la cuenta de gastos de «${txt(d.obra)}».`,
+          'Validalo con el monto acreditado o rechazalo con un motivo.',
+        ],
+        { texto: 'Ver comprobantes', url: `${webUrl}/administracion/cobros` },
+      );
+    }
+    case 'COMPROBANTE_CUENTA_RECHAZADO':
+      return email(
+        `Tu comprobante de gastos de «${txt(d.obra)}» fue rechazado`,
+        [
+          `Hola ${txt(d.destinatario)}, el comprobante por ${monto(d.monto, d.moneda)} de la cuenta de gastos de «${txt(d.obra)}» no se pudo validar.`,
+          `Motivo: ${txt(d.motivo)}`,
+          'Podés subir otro comprobante desde tu portal.',
+        ],
+        { texto: 'Ver mis gastos', url: `${webUrl}/mi-obra/gastos` },
+      );
+    case 'PAGO_CUENTA_VALIDADO': {
+      const que = d.tipo === 'DEPOSITO' ? 'depósito al fondo' : 'pago';
+      return email(
+        `Recibimos tu ${que} de ${monto(d.monto, d.moneda)}`,
+        [
+          `Hola ${txt(d.destinatario)}, se acreditó tu ${que} de ${monto(d.monto, d.moneda)} en la cuenta de gastos de «${txt(d.obra)}» (Gastos del cliente).`,
+          ...(txt(d.recibo)
+            ? [`Recibo interno ${txt(d.recibo)} (no válido como factura).`]
+            : []),
+        ],
+        { texto: 'Ver mis gastos', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    case 'DEVOLUCION_CUENTA_REGISTRADA': {
+      const medio = d.medio === 'EFECTIVO' ? 'efectivo' : 'transferencia';
+      return email(
+        `Te devolvimos ${monto(d.monto, d.moneda)} de la cuenta de gastos`,
+        [
+          `Hola ${txt(d.destinatario)}, el estudio te devolvió ${monto(d.monto, d.moneda)} por ${medio} el ${fechaDia(d.fecha)}: era saldo a tu favor en la cuenta de gastos de «${txt(d.obra)}».`,
+        ],
+        { texto: 'Ver mis gastos', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    case 'REPOSICION_FONDO_CLIENTE': {
+      const saldo = txt(d.saldo);
+      const estado = saldo.startsWith('-')
+        ? `está en descubierto por ${monto(saldo.slice(1), d.moneda)}`
+        : `quedó en ${monto(saldo, d.moneda)}`;
+      return email(
+        `Hay que reponer el fondo de gastos de «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el fondo para gastos de «${txt(d.obra)}» ${estado}, por debajo del mínimo de ${monto(d.minimo, d.moneda)}.`,
+          'Podés depositar desde tu portal.',
+        ],
+        { texto: 'Depositar', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

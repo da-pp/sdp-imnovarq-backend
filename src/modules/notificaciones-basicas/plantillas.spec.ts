@@ -1,3 +1,4 @@
+import type { Mensaje } from '../../common/puertos.js';
 import { plantilla } from './plantillas.js';
 
 const WEB = 'https://app.innovarq.test';
@@ -460,5 +461,178 @@ describe('plantillas de caja chica (011, H8)', () => {
     expect(e.texto).toContain('3 gastos');
     expect(e.texto).toContain(`${WEB}/caja-chica/o-1`);
     expect(e.texto).not.toMatch(/undefined/);
+  });
+});
+
+describe('plantillas de gastos del cliente (012, plan §6.8)', () => {
+  const generar = (tipo: Mensaje['tipo'], datos: Record<string, unknown>) =>
+    plantilla({ tipo, para: 'a@a.test', datos }, WEB);
+  const sinHuecos = (e: { asunto: string; texto: string; html: string }) => {
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).not.toMatch(/undefined|null|NaN/);
+    expect(e.html).not.toMatch(/undefined|null|NaN/);
+  };
+
+  it('la solicitud de aprobación lleva obra, concepto, monto estimado y el portal', () => {
+    const e = generar('SOLICITUD_GASTO_CLIENTE', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      concepto: 'Porcelanato',
+      proveedor: 'Corralón Sur',
+      montoEstimado: '120000',
+      moneda: 'ARS',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('Porcelanato');
+    expect(e.texto).toContain('Corralón Sur');
+    expect(e.texto).toContain('$ 120.000,00');
+    expect(e.texto).toContain(`${WEB}/mi-obra/gastos`);
+  });
+
+  it('la solicitud sin proveedor no deja huecos', () => {
+    const e = generar('SOLICITUD_GASTO_CLIENTE', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      concepto: 'Grifería',
+      montoEstimado: '150',
+      moneda: 'USD',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('US$ 150,00');
+    expect(e.texto).not.toContain('()');
+  });
+
+  it('el gasto por aceptar lleva concepto, proveedor y monto', () => {
+    const e = generar('GASTO_CLIENTE_POR_ACEPTAR', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      concepto: 'Flete',
+      proveedor: 'Fletes Ya',
+      monto: '8500.5',
+      moneda: 'ARS',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Flete');
+    expect(e.texto).toContain('Fletes Ya');
+    expect(e.texto).toContain('$ 8.500,50');
+    expect(e.texto).toContain(`${WEB}/mi-obra/gastos`);
+  });
+
+  it.each([
+    ['SOLICITUD', 'APROBADA', 'aprobó'],
+    ['SOLICITUD', 'RECHAZADA', 'rechazó'],
+    ['GASTO', 'ACEPTADO', 'aceptó'],
+    ['GASTO', 'RECHAZADO', 'rechazó'],
+  ])(
+    'la respuesta del cliente (%s %s) va a la Arquitecta con el enlace a la obra',
+    (tipo, resultado, verbo) => {
+      const e = generar('RESPUESTA_GASTO_CLIENTE', {
+        destinatario: 'Dana',
+        cliente: 'Ana Pérez',
+        obra: 'Casa Belgrano',
+        obraId: 'o-1',
+        tipo,
+        resultado,
+        concepto: 'Porcelanato',
+        monto: '120000',
+        moneda: 'ARS',
+        ...(resultado.startsWith('RECHAZ') ? { motivo: 'Muy caro' } : {}),
+      });
+      sinHuecos(e);
+      expect(e.texto).toContain('Ana Pérez');
+      expect(e.texto).toContain(verbo);
+      expect(e.texto).toContain('Porcelanato');
+      expect(e.texto).toContain(`${WEB}/obras/o-1/gastos`);
+      if (resultado.startsWith('RECHAZ'))
+        expect(e.texto).toContain('Motivo: Muy caro');
+      else expect(e.texto).not.toContain('Motivo');
+    },
+  );
+
+  it('el comprobante subido va a Administración con cliente, obra, monto y tipo', () => {
+    const e = generar('COMPROBANTE_CUENTA_SUBIDO', {
+      cliente: 'Ana Pérez',
+      obra: 'Casa Belgrano',
+      tipo: 'DEPOSITO',
+      monto: '100000',
+      moneda: 'ARS',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Ana Pérez');
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('depósito');
+    expect(e.texto).toContain('$ 100.000,00');
+    expect(e.texto).toContain(`${WEB}/administracion/cobros`);
+  });
+
+  it('el comprobante rechazado lleva el motivo', () => {
+    const e = generar('COMPROBANTE_CUENTA_RECHAZADO', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      tipo: 'PAGO_SALDO',
+      monto: '5000',
+      moneda: 'ARS',
+      motivo: 'No se lee el CBU',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('$ 5.000,00');
+    expect(e.texto).toContain('Motivo: No se lee el CBU');
+    expect(e.texto).toContain(`${WEB}/mi-obra/gastos`);
+  });
+
+  it('el pago validado lleva monto y número de recibo', () => {
+    const e = generar('PAGO_CUENTA_VALIDADO', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      tipo: 'PAGO_SALDO',
+      monto: '5000',
+      moneda: 'USD',
+      recibo: 'REC-2026-0042',
+    });
+    sinHuecos(e);
+    expect(e.asunto).toContain('US$ 5.000,00');
+    expect(e.texto).toContain('REC-2026-0042');
+    expect(e.texto).toContain('Gastos del cliente');
+    expect(e.texto).toContain(`${WEB}/mi-obra/gastos`);
+  });
+
+  it('la devolución lleva monto, medio y fecha', () => {
+    const e = generar('DEVOLUCION_CUENTA_REGISTRADA', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      monto: '12000',
+      moneda: 'ARS',
+      medio: 'TRANSFERENCIA',
+      fecha: '2031-03-10',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('$ 12.000,00');
+    expect(e.texto).toContain('transferencia');
+    expect(e.texto).toContain('10/03/2031');
+  });
+
+  it('el aviso de reposición lleva saldo y mínimo; con saldo negativo dice cuánto falta', () => {
+    const e = generar('REPOSICION_FONDO_CLIENTE', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      saldo: '15000.00',
+      minimo: '20000.00',
+      moneda: 'ARS',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('$ 15.000,00');
+    expect(e.texto).toContain('$ 20.000,00');
+    expect(e.texto).toContain(`${WEB}/mi-obra/gastos`);
+    const negativo = generar('REPOSICION_FONDO_CLIENTE', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      saldo: '-2500.00',
+      minimo: '20000.00',
+      moneda: 'ARS',
+    });
+    sinHuecos(negativo);
+    expect(negativo.texto).toContain('$ 2.500,00');
+    expect(negativo.texto).not.toContain('-2500');
   });
 });

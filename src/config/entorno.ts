@@ -25,6 +25,12 @@ const origenHttp = z.string().transform((valor, ctx) => {
 
 const texto = z.string().trim().min(1);
 const opcional = z.string().trim().min(1).optional();
+/** Monto positivo con hasta dos decimales, como texto (numeric(14,2)). */
+const montoPositivo = z
+  .string()
+  .trim()
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, 'monto con hasta dos decimales')
+  .refine((v) => /[1-9]/.test(v), 'debe ser mayor que cero');
 
 /** Claves que solo son opcionales fuera de producción. */
 const OBLIGATORIAS_EN_PRODUCCION = [
@@ -194,6 +200,24 @@ const esquema = z
       }),
     // Spec 011: tamaño de recibos y comprobantes de caja chica. Pasa a la 020.
     CAJA_CHICA_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    // Spec 012 (N-054, regla 6): umbral de aprobación previa por moneda (monto
+    // exacto como texto, se compara con decimal.ts), porcentaje del último
+    // depósito para el aviso de reposición y tamaño de tickets y comprobantes.
+    // El umbral y el mínimo por obra van en la cuenta. Pasan a la 020.
+    GASTOS_CLIENTE_UMBRAL_ARS: montoPositivo.default('100000'),
+    GASTOS_CLIENTE_UMBRAL_USD: montoPositivo.default('100'),
+    GASTOS_CLIENTE_REPOSICION_PCT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(20),
+    GASTOS_CLIENTE_ARCHIVO_MAX_BYTES: z.coerce
       .number()
       .int()
       .min(100_000)
