@@ -8,6 +8,12 @@ import {
   type RelojPort,
 } from '../../common/puertos.js';
 import type { Prisma, Presupuesto } from '../../generated/prisma/client.js';
+import { hoyEnArgentina } from '../cobros/disparadores/fechas.js';
+import {
+  PROVEEDORES,
+  type ProveedoresPort,
+} from '../proveedores/puertos/proveedores.js';
+import { planosDe } from './partidas/planos.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import { actor, type UsuarioActual } from '../auth/sesion-actual.js';
@@ -73,15 +79,25 @@ export class PresupuestosService implements PresupuestosDeClientePort {
     @Inject(AMBIENTES_PARA_PRESUPUESTO)
     private readonly relevados: AmbientesParaPresupuestoPort,
     private readonly enlaces: Enlaces,
+    @Inject(PROVEEDORES) private readonly proveedores: ProveedoresPort,
   ) {}
 
   ahora() {
     return this.reloj.ahora();
   }
 
+  /** Spec 014 (plan §6.3): `{id, nombre}` del proveedor del encargo, solo para la Arquitecta. */
+  private async proveedorDe(proveedorId: string | null) {
+    if (!proveedorId) return null;
+    const d = (await this.proveedores.nombres([proveedorId])).get(proveedorId);
+    return d ? { id: proveedorId, nombre: d.nombre } : null;
+  }
+
   /** Vista de la Arquitecta; las demás las arma el servicio de vistas (T023). */
   async vista(id: string, db: Prisma.TransactionClient = this.prisma) {
     const p = await cargar(db, id);
+    const proveedor = await this.proveedorDe(p.proveedorId);
+    const planos = await planosDe(db, p.partidas);
     const a = await db.apertura.aggregate({
       where: { presupuestoId: id },
       _min: { createdAt: true },
@@ -90,6 +106,8 @@ export class PresupuestosService implements PresupuestosDeClientePort {
     });
     return vistaArquitecta(p, {
       ahora: this.ahora(),
+      proveedor,
+      planos,
       link: this.enlaces.deCifrado(p.tokenCifrado),
       aperturas: a._count
         ? {
@@ -111,6 +129,7 @@ export class PresupuestosService implements PresupuestosDeClientePort {
       objeto: string;
       direccion: string;
       obraId?: string | null;
+      proveedorId?: string | null;
     }) => ({
       clienteId: x.clienteId,
       tipo: x.tipo,
@@ -118,11 +137,17 @@ export class PresupuestosService implements PresupuestosDeClientePort {
       objeto: x.objeto,
       direccion: x.direccion,
       obraId: x.obraId ?? null,
+      proveedorId: x.proveedorId ?? null,
     });
     return altaIdempotente({
       id: d.id,
       buscar: (id) => this.prisma.presupuesto.findUnique({ where: { id } }),
-      igual: (p) => mismoCuerpo(huella(d), huella(p)),
+      // Sin proveedorId en el pedido no se compara (el duplicado lo copia).
+      igual: (p) =>
+        mismoCuerpo(
+          huella(d),
+          huella({ ...p, proveedorId: d.proveedorId && p.proveedorId }),
+        ),
       publicar: (p) => this.vista(p.id),
       crear: () =>
         this.prisma.$transaction(async (tx) => {
@@ -162,6 +187,18 @@ export class PresupuestosService implements PresupuestosDeClientePort {
       relevamientoId = d.origen.relevamientoId;
     }
 
+    // Spec 014 (H2, plan §6.3): el proveedor elegido tiene que estar activo;
+    // el duplicado copia el del original solo si sigue activo (H14).
+    let proveedorId: string | null = null;
+    if (d.proveedorId)
+      proveedorId = (await this.proveedores.exigirActivo(tx, d.proveedorId)).id;
+    else if (duplicado?.proveedorId && d.tipo === 'ENCARGO') {
+      const x = (await this.proveedores.nombres([duplicado.proveedorId])).get(
+        duplicado.proveedorId,
+      );
+      if (x?.estado === 'ACTIVO') proveedorId = duplicado.proveedorId;
+    }
+
     const p = await tx.presupuesto.create({
       data: {
         id: d.id,
@@ -169,6 +206,7 @@ export class PresupuestosService implements PresupuestosDeClientePort {
         clienteId: d.clienteId,
         obraId: d.obraId,
         relevamientoId,
+        proveedorId,
         tipo: d.tipo,
         moneda: d.moneda ?? 'ARS',
         objeto: d.objeto,
@@ -242,8 +280,26 @@ export class PresupuestosService implements PresupuestosDeClientePort {
 
   async editar(id: string, c: EdicionPresupuesto) {
     return this.prisma.$transaction(async (tx) => {
-      await tomarBorrador(tx, id, c.actualizadoEn);
-      const { actualizadoEn: _, variables, ...datos } = c;
+      const { tipo } = await tomarBorrador(tx, id, c.actualizadoEn);
+      const { actualizadoEn: _, variables, proveedorId, ...datos } = c;
+      // Spec 014 (H2): solo un encargo lleva proveedor, y activo.
+      if (proveedorId !== undefined && tipo !== 'ENCARGO')
+        throw new ErrorNegocio(
+          'VALIDACION',
+          'proveedorId: solo un encargo lleva proveedor',
+        );
+      if (proveedorId) await this.proveedores.exigirActivo(tx, proveedorId);
+      // H3: un plazo fijo no puede ser pasado, y cargar uno borra el otro.
+      const hoy = hoyEnArgentina(this.ahora()).toISOString().slice(0, 10);
+      if (variables?.fecha_entrega && variables.fecha_entrega < hoy)
+        throw new ErrorNegocio(
+          'VALIDACION',
+          'fecha_entrega: no puede ser una fecha pasada',
+        );
+      const plazo = {
+        ...(variables?.fecha_entrega != null && { dias_entrega: null }),
+        ...(variables?.dias_entrega != null && { fecha_entrega: null }),
+      };
       const actual = await tx.presupuesto.findUniqueOrThrow({
         where: { id },
         select: { variables: true },
@@ -252,11 +308,13 @@ export class PresupuestosService implements PresupuestosDeClientePort {
         where: { id },
         data: {
           ...datos,
+          ...(proveedorId !== undefined && { proveedorId }),
           ...(variables
             ? {
                 variables: {
                   ...(actual.variables as object),
                   ...variables,
+                  ...plazo,
                 } as Prisma.InputJsonValue,
               }
             : {}),

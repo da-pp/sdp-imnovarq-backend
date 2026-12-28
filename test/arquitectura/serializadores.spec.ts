@@ -96,4 +96,17 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // Spec 014 (plan §6.8, Const. II y V): proveedores tampoco devuelve
+  // entidades ni Decimal sin convertir.
+  it('ningún controlador de proveedores devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/proveedores']);
+    expect(archivos.length).toBeGreaterThanOrEqual(1);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(4);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);

@@ -74,6 +74,14 @@ export const partida = esquema(
   }),
 );
 
+/** Spec 014 (N-072): la partida en las vistas, con su plano de referencia. */
+const partidaEnVista = partida.extend({
+  plano: z
+    .strictObject({ nombre: z.string(), mime: z.string() })
+    .nullable()
+    .describe('Plano de referencia (spec 014); se descarga en …/plano'),
+});
+
 export const cuota = esquema(
   'CuotaPlan',
   z.strictObject({
@@ -117,7 +125,17 @@ export const presupuesto = esquema(
     diasRestantes: z.number().int().nullable(),
     pctImprevistos: monto,
     discriminaIva: z.boolean(),
-    variables: z.record(z.string(), z.number().nullable()),
+    variables: z
+      .record(z.string(), z.union([z.number(), z.string()]).nullable())
+      .describe(
+        'dias_entrega y meses_garantia; fecha_entrega (AAAA-MM-DD) en encargos',
+      ),
+    proveedor: z
+      .strictObject({ id: z.uuid(), nombre: z.string() })
+      .nullable()
+      .describe(
+        'Spec 014 (H2): proveedor del encargo, solo para la Arquitecta',
+      ),
     ambientes: z.array(
       z.strictObject({
         id: z.uuid(),
@@ -126,7 +144,7 @@ export const presupuesto = esquema(
         items: z.array(itemEnVista),
       }),
     ),
-    partidas: z.array(partida),
+    partidas: z.array(partidaEnVista),
     cuotas: z.array(cuota),
     clausulas: z.array(
       z.strictObject({
@@ -238,7 +256,7 @@ export const presupuestoCliente = esquema(
         ),
       }),
     ),
-    partidas: z.array(partida.omit({ costo: true })),
+    partidas: z.array(partidaEnVista.omit({ costo: true })),
     renglones: z.strictObject({
       subtotal: monto,
       imprevistos: z.strictObject({ porcentaje: monto, monto }).nullable(),

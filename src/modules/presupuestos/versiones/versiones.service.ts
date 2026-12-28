@@ -101,6 +101,8 @@ export class VersionesService {
         clienteId: o.clienteId,
         obraId: o.obraId,
         relevamientoId: o.relevamientoId,
+        // Spec 014 (plan §6.3): la versión nueva y la regeneración conservan el proveedor.
+        proveedorId: o.proveedorId,
         tipo: o.tipo,
         moneda: o.moneda,
         objeto: o.objeto,

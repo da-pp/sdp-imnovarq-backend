@@ -26,11 +26,17 @@ export const altaPresupuesto = z
     objeto: texto(300),
     direccion: texto(300),
     obraId: z.uuid().optional(),
+    /** Spec 014 (H2): proveedor del encargo, activo; solo con tipo ENCARGO. */
+    proveedorId: z.uuid().optional(),
     origen,
   })
   .refine((d) => d.tipo === 'ENCARGO' || (d.moneda ?? 'ARS') === 'ARS', {
     path: ['moneda'],
     message: 'una obra se presupuesta en pesos',
+  })
+  .refine((d) => !d.proveedorId || d.tipo === 'ENCARGO', {
+    path: ['proveedorId'],
+    message: 'solo un encargo lleva proveedor',
   });
 
 /** Entero positivo, como número o texto ("25"); null borra el valor. */
@@ -40,13 +46,25 @@ const entero = (max: number) =>
     .pipe(z.number().int().min(1).max(max))
     .nullable();
 
-/** Valores de {dias_entrega} y {meses_garantia} (plan §6.1). */
+/**
+ * Valores de {dias_entrega} y {meses_garantia} (plan §6.1). Spec 014 (H3):
+ * el plazo de un encargo es relativo (`dias_entrega`) o fijo
+ * (`fecha_entrega`), nunca los dos; cargar uno borra el otro.
+ */
 const variables = z
   .strictObject({
     dias_entrega: entero(3650),
     meses_garantia: entero(600),
+    fecha_entrega: z.iso
+      .date()
+      .nullable()
+      .describe('Spec 014: plazo fijo del encargo (AAAA-MM-DD), no pasado'),
   })
-  .partial();
+  .partial()
+  .refine((v) => v.dias_entrega == null || v.fecha_entrega == null, {
+    path: ['fecha_entrega'],
+    message: 'el plazo es fijo o en días, no los dos',
+  });
 
 /** Edición del borrador; `actualizadoEn` es el control optimista (plan §4.5). */
 export const edicionPresupuesto = z
@@ -57,6 +75,8 @@ export const edicionPresupuesto = z
     pctImprevistos: porcentaje,
     discriminaIva: z.boolean(),
     variables,
+    /** Spec 014 (H2): proveedor activo del encargo; null lo quita. */
+    proveedorId: z.uuid().nullable(),
     actualizadoEn: z.iso.datetime({ offset: true }),
   })
   .partial()

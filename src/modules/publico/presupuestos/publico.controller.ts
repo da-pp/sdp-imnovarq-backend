@@ -8,6 +8,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { Contexto, type ContextoPeticion } from '../../../common/contexto.js';
 import {
   Binario,
@@ -21,7 +22,9 @@ import {
   type UsuarioActual,
 } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
+import { archivoEnLinea } from '../../legajos/descarga.js';
 import { PartidasPendientesService } from '../../presupuestos/partidas/partidas-pendientes.service.js';
+import { PlanosPartidaService } from '../../presupuestos/partidas/planos.service.js';
 import { AceptacionService } from './aceptacion.service.js';
 import * as e from './esquemas.js';
 import { PublicoService } from './publico.service.js';
@@ -34,6 +37,7 @@ export class PublicoPresupuestosController {
     private readonly publico: PublicoService,
     private readonly aceptacion: AceptacionService,
     private readonly pendientes: PartidasPendientesService,
+    private readonly planos: PlanosPartidaService,
   ) {}
 
   @Get(':token')
@@ -46,6 +50,27 @@ export class PublicoPresupuestosController {
   })
   ver(@Param('token') token: string, @Contexto() c: ContextoPeticion) {
     return this.publico.ver(token, c.ip);
+  }
+
+  @Get(':token/partidas/:partidaId/plano')
+  @Publico()
+  @Binario(
+    'application/octet-stream',
+    'Plano de la partida: imagen sin EXIF o PDF',
+  )
+  @Errores('NO_ENCONTRADO')
+  @ApiOperation({
+    summary:
+      'Plano de referencia de la partida por el link, sin cuenta (003 CA-7.1, spec 014 N-072)',
+  })
+  async plano(
+    @Param('token') token: string,
+    @Param('partidaId') partidaId: string,
+  ) {
+    const p = await this.publico.porToken(token);
+    if (!/^[0-9a-f-]{36}$/i.test(partidaId))
+      throw new ErrorNegocio('NO_ENCONTRADO');
+    return archivoEnLinea(await this.planos.abrir(p.id, partidaId));
   }
 
   @Post(':token/aceptar')

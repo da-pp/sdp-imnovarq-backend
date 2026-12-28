@@ -20,6 +20,7 @@ import { DocumentoService } from '../../presupuestos/envio/documento.service.js'
 import { Enlaces, hashDeToken } from '../../presupuestos/envio/enlace.js';
 import { EVENTOS_PRESUPUESTO } from '../../presupuestos/eventos.js';
 import { VigenciaService } from '../../presupuestos/jobs/vigencia.service.js';
+import { planosDe } from '../../presupuestos/partidas/planos.js';
 import { vistaCliente } from '../../presupuestos/vistas/cliente.js';
 
 type Tx = Prisma.TransactionClient;
@@ -103,7 +104,10 @@ export class PublicoService {
       select: { usuarioId: true },
     });
     const masNueva = await this.versionMasNueva(p);
-    const { id: _, ...vista } = vistaCliente(p, { ahora: this.reloj.ahora() });
+    const { id: _, ...vista } = vistaCliente(p, {
+      ahora: this.reloj.ahora(),
+      planos: await planosDe(this.prisma, p.partidas),
+    });
     const abierto = ABIERTOS.includes(p.estado) && !masNueva;
     return {
       ...vista,

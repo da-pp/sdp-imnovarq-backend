@@ -31,6 +31,10 @@ import { ContenidoService } from './contenido.service.js';
 import { EventosPresupuestoSinConsumidor } from './eventos-sin-consumidor.js';
 import { PresupuestosController } from './presupuestos.controller.js';
 import { PresupuestosService } from './presupuestos.service.js';
+import { ProveedoresPuertosModule } from '../proveedores/puertos/proveedores-puertos.module.js';
+import { EncargosPuertosModule } from '../encargos/puertos/encargos-puertos.module.js';
+import { RegistroArchivosPresupuestos } from './archivos/registro.js';
+import { PlanosPartidaService } from './partidas/planos.service.js';
 
 /**
  * Spec 003, RF-5 a RF-19. Provee PresupuestosDeClientePort a la ficha del
@@ -43,6 +47,9 @@ import { PresupuestosService } from './presupuestos.service.js';
     RelevamientosModule,
     ArchivosModule,
     PdfModule,
+    // Spec 014: el proveedor del encargo y el tamaño de los planos de partida.
+    ProveedoresPuertosModule,
+    EncargosPuertosModule,
     BullModule.registerQueue({ name: COLA_PRESUPUESTOS }),
   ],
   controllers: [
@@ -68,11 +75,14 @@ import { PresupuestosService } from './presupuestos.service.js';
     ProgramadorConstancia,
     VigenciaService,
     EventosPresupuestoSinConsumidor,
+    PlanosPartidaService,
+    RegistroArchivosPresupuestos,
     { provide: PRESUPUESTO_ACEPTADO, useClass: PresupuestoAceptadoReal },
     { provide: PRESUPUESTOS_DE_CLIENTE, useExisting: PresupuestosService },
   ],
   exports: [
     PresupuestosService,
+    PlanosPartidaService,
     EnvioService,
     DocumentoService,
     Enlaces,

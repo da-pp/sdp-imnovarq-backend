@@ -14,7 +14,10 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { responderAlta } from '../../common/idempotencia.js';
-import { Devuelve, Errores } from '../../common/openapi/documentar.js';
+import { Contexto, type ContextoPeticion } from '../../common/contexto.js';
+import { Binario, Devuelve, Errores } from '../../common/openapi/documentar.js';
+import { archivoEnLinea } from '../legajos/descarga.js';
+import { PlanosPartidaService } from './partidas/planos.service.js';
 import { IdPipe } from '../../common/validacion/id.js';
 import { Actual, type UsuarioActual } from '../auth/sesion-actual.js';
 import { Requiere } from '../permisos/requiere.js';
@@ -34,6 +37,7 @@ export class PresupuestosController {
     private readonly presupuestos: PresupuestosService,
     private readonly contenido: ContenidoService,
     private readonly vistas: VistasService,
+    private readonly planos: PlanosPartidaService,
   ) {}
 
   @Post()
@@ -243,5 +247,43 @@ export class PresupuestosController {
     @Param('partidaId', id) partidaId: string,
   ) {
     await this.contenido.borrarPartida(presupuestoId, partidaId);
+  }
+
+  @Get(':id/partidas/:partidaId/plano')
+  @Requiere('presupuesto-cliente', 'LEER')
+  @Binario(
+    'application/octet-stream',
+    'Plano de la partida: imagen sin EXIF o PDF',
+  )
+  @Errores('NO_ENCONTRADO')
+  @ApiOperation({
+    summary:
+      'Plano de referencia de la partida (inline), con el alcance del presupuesto (spec 014, N-072)',
+  })
+  async plano(
+    @Param('id', id) presupuestoId: string,
+    @Param('partidaId', id) partidaId: string,
+    @Actual() u: UsuarioActual,
+  ) {
+    return archivoEnLinea(
+      await this.planos.descargar(u, presupuestoId, partidaId),
+    );
+  }
+
+  @Delete(':id/partidas/:partidaId/plano')
+  @HttpCode(204)
+  @Requiere(COSTOS, 'EDITAR')
+  @Errores('NO_ENCONTRADO', 'PRESUPUESTO_NO_EDITABLE')
+  @ApiOperation({
+    summary:
+      'Quita el plano de la partida en Borrador; el archivo queda (spec 014, N-072)',
+  })
+  async quitarPlano(
+    @Param('id', id) presupuestoId: string,
+    @Param('partidaId', id) partidaId: string,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    await this.planos.quitar(u, presupuestoId, partidaId, contexto);
   }
 }
