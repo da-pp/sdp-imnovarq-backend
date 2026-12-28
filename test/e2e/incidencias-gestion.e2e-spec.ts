@@ -395,4 +395,28 @@ describe('Gestionar una incidencia (RF-3)', () => {
       );
     });
   });
+
+  it('un PATCH sin cambios reales no sube la versión ni deja un evento EDITAR (T016 R7)', async () => {
+    const o = await api.obraEnCurso();
+    const i = await api.incidencia(o.obra.id, { criticidad: 'MEDIA' });
+    const v = await api.version(i.id);
+    const r = await api.editar(i.id, {
+      criticidad: 'MEDIA',
+      visibleCliente: false,
+      contactoExternoIds: [],
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.version).toBe(v);
+    expect(await api.version(i.id)).toBe(v);
+    expect(
+      await ctx.prisma.eventoIncidencia.count({
+        where: { incidenciaId: i.id, accion: 'EDITAR' },
+      }),
+    ).toBe(0);
+    expect(
+      (await api.auditoria(i.id)).filter(
+        (a) => a.accion === 'INCIDENCIA_EDITADA',
+      ),
+    ).toHaveLength(0);
+  });
 });

@@ -25,7 +25,9 @@ const esUuid = (s: string) =>
  * EXIF ni ubicación (como la 007), en la carpeta del cliente de la obra:
  * - `incidencia-foto`: la Arquitecta, un contratista de la obra o
  *   Administración con una incidencia En gestión asignada en la obra, con la
- *   obra en cualquier estado salvo Cerrada (H9);
+ *   obra en cualquier estado salvo Cerrada (H9). Al contratista con una
+ *   asignada En gestión le alcanza eso, aunque no tenga alcance en la obra
+ *   (T016 R1);
  * - `reclamo-foto`: el titular o un contacto Completo, con la obra en un
  *   estado de apertura (regla 5).
  */
@@ -104,14 +106,21 @@ export class RegistroArchivosIncidencias implements OnModuleInit {
       u.perfil !== 'ADMINISTRACION'
     )
       throw new ErrorNegocio('SIN_PERMISO');
-    const obra = await this.obra(u, obraId);
-    if (u.perfil === 'ADMINISTRACION') {
-      // H2 y H18: Administración solo sube para resolver las suyas.
-      const asignadas = await this.prisma.incidencia.count({
+    if (!esUuid(obraId)) throw new ErrorNegocio('NO_ENCONTRADO');
+    const asignadas = () =>
+      this.prisma.incidencia.count({
         where: { obraId, responsableId: u.id, estado: 'EN_GESTION' },
       });
-      if (asignadas === 0) throw new ErrorNegocio('SIN_PERMISO');
-    }
+    let obra;
+    if (u.perfil === 'CONTRATISTA' && (await asignadas()) > 0)
+      // T016 R1: el responsable resuelve aunque no tenga alcance en la obra.
+      obra = await this.prisma.obra.findUniqueOrThrow({
+        where: { id: obraId },
+      });
+    else obra = await this.obra(u, obraId);
+    // H2 y H18: Administración solo sube para resolver las suyas.
+    if (u.perfil === 'ADMINISTRACION' && (await asignadas()) === 0)
+      throw new ErrorNegocio('SIN_PERMISO');
     if (!obraAdmiteGestion(obra.estado))
       throw new ErrorNegocio(
         'TRANSICION_INVALIDA',

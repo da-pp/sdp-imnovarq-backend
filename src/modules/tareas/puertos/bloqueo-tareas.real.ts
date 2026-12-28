@@ -9,6 +9,7 @@ import { Outbox } from '@nestjs/outbox';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
+import { obraPermite } from '../dominio/estados.js';
 import { EVENTOS_TAREAS, type EventoTarea } from '../eventos.js';
 import { aplicarTransicion, validarTransicion } from '../transiciones.js';
 import type { BloqueoTareasPort } from './puertos.js';
@@ -80,7 +81,10 @@ export class BloqueoTareasReal implements BloqueoTareasPort {
   /**
    * 015 CA-4.2 y H6: cierra el bloqueo abierto de esa incidencia y vuelve la
    * tarea a EN_CURSO. Si ya no hay bloqueo abierto o la tarea no está
-   * BLOQUEADA (se reasignó o se canceló), devuelve false sin error.
+   * BLOQUEADA (se reasignó o se canceló), devuelve false sin error. Si la
+   * obra ya no admite desbloquear (Finalizada, En garantía), cierra el
+   * bloqueo (deja de contar horas perdidas) sin mover la tarea y devuelve
+   * false: resolver no falla por el estado de la obra (T016 R4).
    */
   async desbloquear(
     tx: Tx,
@@ -100,22 +104,28 @@ export class BloqueoTareasReal implements BloqueoTareasPort {
     });
     const t = await tx.tarea.findUniqueOrThrow({
       where: { id: previo.tareaId },
-      select: { estado: true },
+      select: { estado: true, obra: { select: { estado: true } } },
     });
     if (!b || t.estado !== 'BLOQUEADA') return false;
+    const cerrarBloqueo = () =>
+      tx.bloqueoTarea.update({
+        where: { id: b.id },
+        data: {
+          desbloqueadaEn: this.reloj.ahora(),
+          desbloqueadaPor: d.usuarioId,
+          comentarioDesbloqueo: d.comentario,
+        },
+      });
+    if (!obraPermite(t.obra.estado, 'DESBLOQUEAR')) {
+      await cerrarBloqueo();
+      return false;
+    }
     const { tarea, destino } = await validarTransicion(
       tx,
       b.tareaId,
       'DESBLOQUEAR',
     );
-    await tx.bloqueoTarea.update({
-      where: { id: b.id },
-      data: {
-        desbloqueadaEn: this.reloj.ahora(),
-        desbloqueadaPor: d.usuarioId,
-        comentarioDesbloqueo: d.comentario,
-      },
-    });
+    await cerrarBloqueo();
     await aplicarTransicion(tx, tarea, destino, {
       usuarioId: d.usuarioId,
       contratistaId: tarea.contratistaPrevistoId,

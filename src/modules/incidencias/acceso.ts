@@ -1,6 +1,8 @@
-// Spec 015 (plan §4, §6.6, RF-6): quién ve y opera cada incidencia. El alcance
-// de la obra es el de la 005 (obra ajena = 404); encima, el rol en la
-// incidencia (visibilidad.ts): si no tiene ninguno, 404.
+// Spec 015 (plan §4, §6.6, RF-6): quién ve y opera cada incidencia. Primero
+// el rol en la incidencia (visibilidad.ts): si no tiene ninguno, 404. Después
+// el alcance de la obra de la 005 (obra ajena = 404), salvo para el
+// contratista: a él le alcanza con ser autor o responsable aunque ya no tenga
+// alcance en la obra (tarea todavía Asignada o reasignada, T016 R1).
 import { Injectable } from '@nestjs/common';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import type { Obra, Prisma } from '../../generated/prisma/client.js';
@@ -98,9 +100,22 @@ export class AccesoIncidencias {
     return this.obras.obra(u, obraId);
   }
 
-  /** Filtro de obras del alcance (bandeja). */
-  filtroObras(u: UsuarioActual) {
-    return this.obras.filtro(u);
+  /**
+   * Filtro de obras de la bandeja: el alcance de la 005, salvo el contratista,
+   * que ya queda acotado a las que abrió o tiene asignadas (T016 R1).
+   */
+  async filtroObras(u: UsuarioActual): Promise<Prisma.ObraWhereInput> {
+    return u.perfil === 'CONTRATISTA' ? {} : this.obras.filtro(u);
+  }
+
+  /**
+   * La obra de una incidencia en la que `u` ya tiene rol: el contratista no
+   * necesita el alcance de la 005 (T016 R1); el resto, sí.
+   */
+  obraDeIncidencia(u: UsuarioActual, obraId: string): Promise<Obra> {
+    return u.perfil === 'CONTRATISTA'
+      ? this.prisma.obra.findUniqueOrThrow({ where: { id: obraId } })
+      : this.obras.obra(u, obraId);
   }
 
   private async conRoles(u: UsuarioActual, id: string) {
@@ -109,9 +124,9 @@ export class AccesoIncidencias {
       select: SELECT_ACCESO,
     });
     if (!inc) throw new ErrorNegocio('NO_ENCONTRADO');
-    const obra = await this.obras.obra(u, inc.obraId);
     const roles: RolIncidencia[] = rolesEnIncidencia(u, inc);
     if (roles.length === 0) throw new ErrorNegocio('NO_ENCONTRADO');
+    const obra = await this.obraDeIncidencia(u, inc.obraId);
     return { incidenciaId: inc.id, obra, roles };
   }
 

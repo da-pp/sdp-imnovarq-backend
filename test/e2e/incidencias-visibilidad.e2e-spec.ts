@@ -332,6 +332,92 @@ describe('Visibilidad de incidencias y reclamos (RF-6)', () => {
     });
   });
 
+  describe('el rol en la incidencia alcanza sin alcance de obra (T016 R1)', () => {
+    it('un contratista con la tarea todavía Asignada, si es el responsable: ve el detalle y la bandeja, sube la foto y resuelve; no ve la obra ni otras', async () => {
+      const o = await api.tareas.obraAsignada();
+      expect((await api.tarea(o.tareaId)).estado).toBe('ASIGNADA');
+      const i = await api.incidencia(o.obra.id);
+      const otra = await api.incidencia(o.obra.id);
+      expect((await api.asignar(i.id, o.contratista.usuarioId)).status).toBe(
+        200,
+      );
+
+      const d = await api.detalle(i.id, o.contratista);
+      expect(d.status, JSON.stringify(d.body)).toBe(200);
+      expect((d.body as Incidencia).puedo?.resolver).toBe(true);
+      expect(
+        (await api.pendientes(o.obra.id, o.contratista)).incidencias.map(
+          (x) => x.id,
+        ),
+      ).toEqual([i.id]);
+      const b = await api.bandeja(`?obraId=${o.obra.id}`, o.contratista);
+      expect(b.status, JSON.stringify(b.body)).toBe(200);
+      expect(
+        (b.body as { incidencias: Incidencia[] }).incidencias.map((x) => x.id),
+      ).toEqual([i.id]);
+      const fotoIds = await api.fotos(o.obra.id, o.contratista);
+      const r = await api.resolver(i.id, o.contratista, { fotoIds });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect((r.body as Incidencia).estado).toBe('RESUELTA');
+      const [f] = (await api.vista(i.id)).fotos!.filter(
+        (x) => x.momento === 'RESOLUCION',
+      );
+      expect((await api.fotoIncidencia(i.id, f.id, o.contratista)).status).toBe(
+        200,
+      );
+
+      // Nada más: ni la obra, ni su lista, ni otra incidencia.
+      esProblema(
+        await api.detalle(otra.id, o.contratista),
+        404,
+        'NO_ENCONTRADO',
+      );
+      esProblema(
+        await api.lista(o.obra.id, o.contratista),
+        404,
+        'NO_ENCONTRADO',
+      );
+      esProblema(
+        await api.get(`/obras/${o.obra.id}`, o.contratista),
+        404,
+        'NO_ENCONTRADO',
+      );
+      // Ya resuelta, no tiene asignadas En gestión: no sube más fotos.
+      expect((await api.subirFoto(o.obra.id, o.contratista)).res.status).toBe(
+        404,
+      );
+    });
+
+    it('el autor de un bloqueo sigue viendo la incidencia si le reasignan la tarea; el nuevo contratista: 404', async () => {
+      const o = await api.obraEnCurso();
+      const i = await api.bloqueo(o.obra.id, o.tareaId, o.contratista);
+      expect((await api.asignar(i.id, adm.usuarioId)).status).toBe(200);
+      const nuevo = await sesionComo(ctx, 'CONTRATISTA');
+      const re = await api.tareas.accion(o.tareaId, 'reasignar', arq, {
+        contratistaId: nuevo.usuarioId,
+        motivo: 'Cambio de contratista',
+      });
+      expect(re.status, JSON.stringify(re.body)).toBe(200);
+      esProblema(
+        await api.get(`/obras/${o.obra.id}`, o.contratista),
+        404,
+        'NO_ENCONTRADO',
+      );
+      const d = await api.detalle(i.id, o.contratista);
+      expect(d.status, JSON.stringify(d.body)).toBe(200);
+      expect((d.body as Incidencia).puedo?.resolver).toBe(false);
+      const b = await api.bandeja(`?obraId=${o.obra.id}`, o.contratista);
+      expect(
+        (b.body as { incidencias: Incidencia[] }).incidencias.map((x) => x.id),
+      ).toEqual([i.id]);
+      esProblema(await api.detalle(i.id, nuevo), 404, 'NO_ENCONTRADO');
+      // El autor sin asignadas no sube fotos a esa obra.
+      expect((await api.subirFoto(o.obra.id, o.contratista)).res.status).toBe(
+        404,
+      );
+    });
+  });
+
   describe('perfiles sin acceso (regla 3, matriz)', () => {
     it('el Diseñador y Sis: 403 en los dos recursos; el cliente no entra a la ruta interna; el estudio no usa la de reclamos', async () => {
       const o = await api.obraEnCurso();

@@ -59628,12 +59628,17 @@
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "incidenciaVisible": {
+                "type": "boolean",
+                "description": "Si quien pide la tarea puede abrir esa incidencia: la Arquitecta, su autor o su responsable (015 RF-6)"
               }
             },
             "required": [
               "motivo",
               "desde",
-              "incidenciaId"
+              "incidenciaId",
+              "incidenciaVisible"
             ],
             "additionalProperties": false
           },

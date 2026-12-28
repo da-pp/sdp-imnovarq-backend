@@ -194,6 +194,11 @@ export const detalle = esquema(
           .uuid()
           .nullable()
           .describe('Incidencia Bloqueo de tarea que la frena (015)'),
+        incidenciaVisible: z
+          .boolean()
+          .describe(
+            'Si quien pide la tarea puede abrir esa incidencia: la Arquitecta, su autor o su responsable (015 RF-6)',
+          ),
       })
       .nullable()
       .optional(),

@@ -73,10 +73,14 @@ export class AvisosIncidencias {
     });
   }
 
-  /** El último comentario de una acción del historial (H11). */
-  private async ultimoEvento(incidenciaId: string, accion: AccionIncidencia) {
+  /** El último comentario de una acción del historial (H11), del responsable si viene. */
+  private async ultimoEvento(
+    incidenciaId: string,
+    accion: AccionIncidencia,
+    responsableId?: string | null,
+  ) {
     return this.prisma.eventoIncidencia.findFirst({
-      where: { incidenciaId, accion },
+      where: { incidenciaId, accion, ...(responsableId && { responsableId }) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: { comentario: true, comentarioVisible: true },
     });
@@ -140,10 +144,21 @@ export class AvisosIncidencias {
     };
   }
 
-  private responsable(
+  /**
+   * El responsable del evento (`responsableId`), no el de la fila al
+   * consumir: con dos reasignaciones seguidas cada asignado recibe el suyo
+   * (T016 R3). Sin `responsableId` (mensajes viejos), el de la fila.
+   */
+  private async responsable(
     i: NonNullable<Awaited<ReturnType<AvisosIncidencias['incidencia']>>>,
-  ): Destinatario[] {
-    const r = i.responsable;
+    e: EventoIncidencia,
+  ): Promise<Destinatario[]> {
+    const r = e.responsableId
+      ? await this.prisma.usuario.findUnique({
+          where: { id: e.responsableId },
+          select: { id: true, email: true, nombre: true },
+        })
+      : i.responsable;
     return r ? [{ usuarioId: r.id, email: r.email, nombre: r.nombre }] : [];
   }
 
@@ -177,10 +192,10 @@ export class AvisosIncidencias {
     return this.seguro('asignada', e, async () => {
       const i = await this.incidencia(e.incidenciaId);
       if (!i) return;
-      const ev = await this.ultimoEvento(i.id, 'ASIGNAR');
+      const ev = await this.ultimoEvento(i.id, 'ASIGNAR', e.responsableId);
       await this.enviar(
         'INCIDENCIA_ASIGNADA',
-        this.responsable(i),
+        await this.responsable(i, e),
         e.usuarioId,
         {
           ...this.base(i),
@@ -219,7 +234,7 @@ export class AvisosIncidencias {
       const ev = await this.ultimoEvento(i.id, 'REABRIR');
       await this.enviar(
         'INCIDENCIA_REABIERTA',
-        this.responsable(i),
+        await this.responsable(i, e),
         e.usuarioId,
         {
           ...this.base(i),

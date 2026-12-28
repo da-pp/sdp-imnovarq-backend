@@ -185,9 +185,11 @@ export const MATRIZ_BASE = {
   },
   'incidencias-internas': {
     nombre: 'Incidencias internas',
-    // Cli ve las visibles con la vista reducida (spec 015).
+    // Cli: P, pero la restricción dura le niega este recurso; ve las
+    // visibles por Reclamos del cliente, con la vista reducida (spec 015 H1).
     niveles: ['E', '—', 'P', 'P', 'P', '—'],
-    // Adm y Cont abren incidencias y gestionan las asignadas.
+    // Cont abre sobre su tarea y resuelve las que tiene asignadas; Adm no
+    // abre (spec 015 H2): su EDITAR es solo para resolver las asignadas.
     parcial: { ADMINISTRACION: ['EDITAR'], CONTRATISTA: ['EDITAR'] },
   },
   'reclamos-cliente': {

@@ -290,6 +290,60 @@ describe('Bloqueo de tarea por incidencia (RF-4)', () => {
     expect((await api.tarea(o.tareaId)).estado).toBe('CANCELADA');
   });
 
+  it('si la obra ya no admite desbloquear (Finalizada), resolver no falla: cierra el bloqueo y la tarea queda como estaba (T016 R4)', async () => {
+    const o = await api.obraEnCurso();
+    const i = await api.bloqueo(o.obra.id, o.tareaId, o.contratista);
+    expect((await api.asignar(i.id, adm.usuarioId)).status).toBe(200);
+    await api.forzarEstado(o.obra.id, 'FINALIZADA');
+    const r = await api.resolver(i.id, adm, { comentario: 'Ya no hace falta' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.estado).toBe('RESUELTA');
+    expect((await api.tarea(o.tareaId)).estado).toBe('BLOQUEADA');
+    const [b] = await api.bloqueos(o.tareaId);
+    expect(b).toMatchObject({
+      desbloqueadaPor: adm.usuarioId,
+      comentarioDesbloqueo: 'Ya no hace falta',
+    });
+    expect(b.desbloqueadaEn).not.toBeNull();
+    expect(
+      (await api.auditoria(i.id)).find(
+        (a) => a.accion === 'INCIDENCIA_RESUELTA',
+      )?.detalle,
+    ).toMatchObject({ desbloqueada: false });
+  });
+
+  it('el detalle de la tarea dice si quien lo pide puede ver la incidencia del bloqueo (T016 R6)', async () => {
+    const bloqueoDe = async (tareaId: string, s: Sesion) => {
+      const r = await api.get(`/tareas/${tareaId}`, s);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.bloqueo as {
+        incidenciaId: string | null;
+        incidenciaVisible: boolean;
+      };
+    };
+    // La abre el contratista: la ve.
+    const o = await api.obraEnCurso();
+    const i = await api.bloqueo(o.obra.id, o.tareaId, o.contratista);
+    expect(await bloqueoDe(o.tareaId, o.contratista)).toMatchObject({
+      incidenciaId: i.id,
+      incidenciaVisible: true,
+    });
+    // La abre la Arquitecta y la asigna a Administración: el contratista no la ve.
+    const p = await api.obraEnCurso();
+    const j = await api.bloqueo(p.obra.id, p.tareaId, arq);
+    expect((await api.asignar(j.id, adm.usuarioId)).status).toBe(200);
+    expect(await bloqueoDe(p.tareaId, p.contratista)).toMatchObject({
+      incidenciaId: j.id,
+      incidenciaVisible: false,
+    });
+    expect((await bloqueoDe(p.tareaId, arq)).incidenciaVisible).toBe(true);
+    // Si se la asignan, sí.
+    expect((await api.asignar(j.id, p.contratista.usuarioId)).status).toBe(200);
+    expect((await bloqueoDe(p.tareaId, p.contratista)).incidenciaVisible).toBe(
+      true,
+    );
+  });
+
   it('resolver mientras se reasigna la tarea: sin deadlock y estado coherente (plan §10)', async () => {
     const o = await api.obraEnCurso();
     const i = await api.bloqueo(o.obra.id, o.tareaId, o.contratista);

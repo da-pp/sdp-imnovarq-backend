@@ -154,9 +154,14 @@ export class AvisosTareas {
     });
   }
 
-  /** CA-8.3: el contratista puede seguir. */
+  /**
+   * CA-8.3: el contratista puede seguir. Si él mismo resolvió la incidencia
+   * que bloqueaba su tarea, no recibe su propio aviso (015 H12, T016 R2).
+   */
   @OnOutboxMessage(EVENTOS_TAREAS.desbloqueada, { consumer: 'tareas-avisos' })
   async alDesbloquear(e: EventoTarea): Promise<void> {
+    if (e.incidenciaId && e.usuarioId && e.usuarioId === e.contratistaId)
+      return;
     await this.alContratista('TAREA_DESBLOQUEADA', e);
   }
 

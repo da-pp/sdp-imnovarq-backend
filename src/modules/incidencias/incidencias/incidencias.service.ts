@@ -778,7 +778,8 @@ export class IncidenciasService {
   /**
    * PATCH /incidencias/:id (CA-1.5, CA-6.2, H16): criticidad, visibilidad y
    * contactos externos, solo la Arquitecta, sin cambiar el estado. Evento
-   * EDITAR y auditoría con antes y después; sin aviso.
+   * EDITAR y auditoría con antes y después; sin aviso. Sin cambios reales no
+   * escribe nada y responde la vista (T016 R7).
    */
   editar(
     u: UsuarioActual,
@@ -830,6 +831,8 @@ export class IncidenciasService {
           despues.contactoExternoIds = nuevos;
         }
       }
+      // T016 R7: sin cambios reales no se escribe (ni versión ni evento).
+      if (Object.keys(despues).length === 0) return;
       await tx.incidencia.update({
         where: { id },
         data: {

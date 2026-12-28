@@ -4,7 +4,11 @@
 // (H13). Media y Baja no mandan email: quedan en la bandeja de pendientes y en
 // el contador del tablero (CA-2.3, H14). Quien hizo la acción no recibe su
 // propio aviso (H12).
-import { type Contexto, crearAppDePrueba } from './apoyo/app-de-prueba.js';
+import {
+  type Contexto,
+  crearAppDePrueba,
+  esperarA,
+} from './apoyo/app-de-prueba.js';
 import { apiIncidencias } from './apoyo/incidencias.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 
@@ -171,5 +175,74 @@ describe('Avisos por criticidad (RF-2)', () => {
     expect(await contador()).toBe(antes + 2);
     expect((await api.cerrar(i.id)).status).toBe(200);
     expect(await contador()).toBe(antes + 1);
+  });
+});
+
+describe('Destinatarios de los avisos (T016 R2 y R3)', () => {
+  let ctx: Contexto;
+  let arq: Sesion;
+  let adm: Sesion;
+  let api: ReturnType<typeof apiIncidencias>;
+
+  beforeAll(async () => {
+    ctx = await crearAppDePrueba();
+    arq = await sesionComo(ctx, 'ARQUITECTA');
+    adm = await sesionComo(ctx, 'ADMINISTRACION');
+    api = apiIncidencias(ctx, arq, adm);
+  });
+  afterAll(() => ctx?.cerrar());
+
+  /** Espera a que el outbox entregue `n` mensajes del tópico sobre la incidencia. */
+  const entregados = (topic: string, incidenciaId: string, n: number) =>
+    esperarA(
+      async () =>
+        ctx.publicados.filter(
+          (m) =>
+            m.topic === topic &&
+            (m.payload as { incidenciaId?: string }).incidenciaId ===
+              incidenciaId,
+        ).length >= n,
+      { timeoutMs: 10_000 },
+    ).then(() => new Promise((ok) => setTimeout(ok, 300)));
+
+  it('el contratista responsable que resuelve su propio bloqueo no recibe TAREA_DESBLOQUEADA (R2)', async () => {
+    const o = await api.obraEnCurso();
+    const i = await api.bloqueo(o.obra.id, o.tareaId, o.contratista);
+    expect((await api.asignar(i.id, o.contratista.usuarioId)).status).toBe(200);
+    const r = await api.resolver(i.id, o.contratista);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect((await api.tarea(o.tareaId)).estado).toBe('EN_CURSO');
+    await api.entregado('tareas.desbloqueada', i.id);
+    expect(
+      ctx.dobles.notificador
+        .de(o.contratista.email, 'TAREA_DESBLOQUEADA')
+        .filter((m) => m.datos.tareaId === o.tareaId),
+    ).toHaveLength(0);
+  });
+
+  it('dos reasignaciones seguidas: cada asignado recibe su aviso (R3)', async () => {
+    const o = await api.obraEnCurso();
+    const i = await api.incidencia(o.obra.id);
+    expect((await api.asignar(i.id, o.contratista.usuarioId)).status).toBe(200);
+    expect((await api.asignar(i.id, adm.usuarioId)).status).toBe(200);
+    await entregados('incidencias.asignada', i.id, 2);
+    expect(
+      api.avisos(o.contratista.email, 'INCIDENCIA_ASIGNADA', i.id),
+    ).toHaveLength(1);
+    expect(api.avisos(adm.email, 'INCIDENCIA_ASIGNADA', i.id)).toHaveLength(1);
+  });
+
+  it('reabrir y reasignar enseguida: el aviso de reapertura va a quien era responsable al reabrir (R3)', async () => {
+    const o = await api.obraEnCurso();
+    const i = await api.resuelta(o.obra.id, o.contratista);
+    expect((await api.reabrir(i.id)).status).toBe(200);
+    expect((await api.asignar(i.id, adm.usuarioId)).status).toBe(200);
+    await entregados('incidencias.reabierta', i.id, 1);
+    await entregados('incidencias.asignada', i.id, 2);
+    expect(
+      api.avisos(o.contratista.email, 'INCIDENCIA_REABIERTA', i.id),
+    ).toHaveLength(1);
+    expect(api.avisos(adm.email, 'INCIDENCIA_REABIERTA', i.id)).toHaveLength(0);
+    expect(api.avisos(adm.email, 'INCIDENCIA_ASIGNADA', i.id)).toHaveLength(1);
   });
 });
