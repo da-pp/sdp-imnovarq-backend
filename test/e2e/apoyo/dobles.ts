@@ -86,6 +86,14 @@ export type TipoMensaje =
   | 'DISENO_CERRADO' // a Arq y Dis
   | 'DISENO_RECORDATORIO' // al cliente
   | 'DISENO_SIN_RESPUESTA' // a la Arquitecta
+  // Spec 009
+  | 'PEDIDOS_MATERIAL_NUEVOS' // a la Arquitecta, uno por lote
+  | 'PEDIDO_MATERIAL_RECHAZADO' // al contratista
+  | 'ENTREGA_PROGRAMADA' // al receptor y a los contratistas de los pedidos
+  | 'ENTREGA_REPROGRAMADA'
+  | 'ENTREGA_CON_FALTANTES' // a la Arquitecta
+  | 'ENTREGA_CANCELADA'
+  | 'COMPRA_DIRECTA_REGISTRADA' // a la Arquitecta
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

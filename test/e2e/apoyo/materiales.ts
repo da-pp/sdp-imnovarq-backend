@@ -1,0 +1,131 @@
+// Apoyo de los e2e de la spec 009: tareas aceptadas con pedidos, compras y entregas.
+import type { Contexto } from './app-de-prueba.js';
+import { type Sesion } from './sesion.js';
+import { apiTareas } from './tareas.js';
+
+const API = '/api/v1';
+
+export function apiMateriales(ctx: Contexto, arq: Sesion, adm: Sesion) {
+  const t = apiTareas(ctx, arq, adm);
+
+  const patch = (ruta: string, cuerpo: object, s: Sesion = arq) =>
+    ctx.http().patch(`${API}${ruta}`).set(s.auth).send(cuerpo);
+  const put = (ruta: string, cuerpo: object, s: Sesion = arq) =>
+    ctx.http().put(`${API}${ruta}`).set(s.auth).send(cuerpo);
+
+  const pedido = (material: string, extra: object = {}) => ({
+    id: crypto.randomUUID(),
+    material,
+    cantidad: '4',
+    unidad: 'latas',
+    fechaNecesaria: '2027-01-04',
+    ...extra,
+  });
+
+  /** Tarea aceptada con dos pedidos (Látex y Rodillos), en Pedido. */
+  async function obraConPedidos(
+    pedidos = [pedido('Látex', { nota: 'Blanco mate' }), pedido('Rodillos')],
+  ) {
+    const o = await t.obraAsignada();
+    const r = await t.accion(o.tareaId, 'aceptar', o.contratista, { pedidos });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return { ...o, pedidoIds: pedidos.map((p) => p.id) };
+  }
+
+  const versionPedido = async (id: string) =>
+    (await ctx.prisma.pedidoMaterialTarea.findUniqueOrThrow({ where: { id } }))
+      .version;
+  const versionEntrega = async (id: string) =>
+    (await ctx.prisma.entregaMaterial.findUniqueOrThrow({ where: { id } }))
+      .version;
+
+  async function aprobar(pedidoId: string, extra: object = {}) {
+    const r = await t.post(`/materiales/pedidos/${pedidoId}/aprobar`, {
+      version: await versionPedido(pedidoId),
+      ...extra,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return r.body;
+  }
+
+  /** Datos de la entrega por defecto: lunes 4/1/2027 de 9 a 12, recibe el contratista. */
+  const entrega = (receptorUsuarioId: string, extra: object = {}) => ({
+    fecha: '2027-01-04',
+    desde: '09:00',
+    hasta: '12:00',
+    recibe: 'CONTRATISTA',
+    receptorUsuarioId,
+    ...extra,
+  });
+
+  function registrarCompra(obraId: string, cuerpo: object, s: Sesion = arq) {
+    return t.post(
+      `/obras/${obraId}/compras`,
+      { id: crypto.randomUUID(), ...cuerpo },
+      s,
+    );
+  }
+
+  /** Pedidos aprobados y comprados en una entrega en tránsito. */
+  async function obraConCompra(
+    extraCompra: object = {},
+    pedidos?: ReturnType<typeof pedido>[],
+  ) {
+    const o = await obraConPedidos(pedidos);
+    for (const id of o.pedidoIds) await aprobar(id);
+    const r = await registrarCompra(o.obra.id, {
+      pedidoIds: o.pedidoIds,
+      proveedor: 'Pinturería Centro',
+      monto: '125000.50',
+      moneda: 'ARS',
+      paga: 'ESTUDIO',
+      entrega: entrega(o.contratista.usuarioId),
+      ...extraCompra,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    return {
+      ...o,
+      compraId: r.body.id as string,
+      entregaId: r.body.entrega.id as string,
+    };
+  }
+
+  async function recibir(entregaId: string, s: Sesion, cuerpo: object) {
+    return t.post(
+      `/materiales/entregas/${entregaId}/recibir`,
+      { version: await versionEntrega(entregaId), ...cuerpo },
+      s,
+    );
+  }
+
+  /** Sube una foto de recepción por tus y devuelve su id. */
+  async function subirFotoEntrega(
+    entregaId: string,
+    s: Sesion,
+    contenido?: Buffer,
+  ) {
+    return t.subirFoto(entregaId, s, contenido ?? (await t.jpeg()), {
+      entidad: 'entrega-foto',
+      entidadId: entregaId,
+      nombre: 'recepcion.jpg',
+      tipo: 'image/jpeg',
+      archivoId: crypto.randomUUID(),
+    });
+  }
+
+  return {
+    ...t,
+    patch,
+    put,
+    pedido,
+    obraConPedidos,
+    versionPedido,
+    versionEntrega,
+    aprobar,
+    entrega,
+    registrarCompra,
+    obraConCompra,
+    recibir,
+    subirFotoEntrega,
+  };
+}
