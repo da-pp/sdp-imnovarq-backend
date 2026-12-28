@@ -2,8 +2,11 @@ import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { AccesoLegajos } from './acceso.js';
 import { RegistroArchivosLegajos } from './archivos/registro.js';
+import { AvisosCbuSinConsumidor } from './avisos/sin-consumidor.js';
 import { AyudantesController } from './ayudantes/ayudantes.controller.js';
 import { AyudantesService } from './ayudantes/ayudantes.service.js';
+import { CambiosCbuController } from './cbu/cambios-cbu.controller.js';
+import { CambiosCbuService } from './cbu/cambios-cbu.service.js';
 import { LegajosPuertosModule } from './legajos-puertos.module.js';
 import { LegajosController } from './legajos/legajos.controller.js';
 import { LegajosService } from './legajos/legajos.service.js';
@@ -17,7 +20,12 @@ import { ParametrosLegajos } from './parametros.js';
  */
 @Module({
   imports: [LegajosPuertosModule, ArchivosModule],
-  controllers: [MiLegajoController, LegajosController, AyudantesController],
+  controllers: [
+    MiLegajoController,
+    CambiosCbuController,
+    LegajosController,
+    AyudantesController,
+  ],
   providers: [
     ParametrosLegajos,
     AccesoLegajos,
@@ -25,6 +33,8 @@ import { ParametrosLegajos } from './parametros.js';
     LegajosService,
     AyudantesService,
     MiLegajoService,
+    CambiosCbuService,
+    AvisosCbuSinConsumidor,
   ],
   exports: [ParametrosLegajos],
 })
