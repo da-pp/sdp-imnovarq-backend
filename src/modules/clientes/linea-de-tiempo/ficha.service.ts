@@ -38,7 +38,10 @@ export class FichaService {
     cursor?: string;
   }) {
     const texto = q.q?.trim();
-    const digitos = texto?.replace(/\D/g, '') ?? '';
+    // N-048: se busca por teléfono solo si lo escrito parece un teléfono
+    // (dígitos, espacios, +, -, paréntesis); "Calle 1234" no trae teléfonos.
+    const pareceTelefono = !!texto && /^[\d\s()+-]+$/.test(texto);
+    const digitos = pareceTelefono ? texto.replace(/\D/g, '') : '';
     const busqueda: Prisma.ClienteWhereInput[] = texto
       ? [
           { nombre: { contains: texto, mode: 'insensitive' } },
