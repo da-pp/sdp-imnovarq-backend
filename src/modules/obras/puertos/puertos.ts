@@ -13,6 +13,7 @@ export const CRONOGRAMA_ARMADO = 'CronogramaArmadoPort';
 export const TAREAS_ASIGNADAS = 'TareasAsignadasPort';
 export const DISENO_CERRADO = 'DisenoCerradoPort';
 export const COMPROMETIDO = 'ComprometidoPort';
+export const CUENTA_CLIENTE = 'CuentaClientePort';
 
 /** Documentos de la obra (spec 017; CA-1.2). */
 export interface DocumentosPort {
@@ -65,6 +66,18 @@ export type MontosObra = {
 
 export interface ComprometidoPort {
   montos(obraId: string, moneda: Moneda): Promise<MontosObra>;
+}
+
+/**
+ * Cuenta del cliente (spec 012, N-053): lo da GastosClientePuertosModule. La
+ * cancelación suma `aLiquidar` al campo `gastos` de cada moneda, también en
+ * las monedas que solo tienen cuenta (CA-7.2).
+ */
+export interface CuentaClientePort {
+  /** CA-7.2: positivo, el cliente debe; negativo, el estudio devuelve. Sin cuentas, {}. */
+  aLiquidar(obraId: string): Promise<Partial<Record<Moneda, string>>>;
+  /** CA-7.1 (019): saldo cero y nada pendiente en todas las monedas. */
+  liquidada(obraId: string): Promise<boolean>;
 }
 
 /** Sin módulo de documentos: no hay carpetas que crear todavía (N-014). */
@@ -139,7 +152,7 @@ export class ComprometidoNulo implements ComprometidoPort {
  * Providers por defecto, para el módulo de obras. DISENO_CERRADO lo da la 008
  * (DisenoPuertosModule); CRONOGRAMA_ARMADO y
  * TAREAS_ASIGNADAS los da la 006 (CronogramaPuertosModule); COMPROMETIDO, la
- * 007 (TareasPuertosModule).
+ * 007 (TareasPuertosModule); CUENTA_CLIENTE, la 012 (GastosClientePuertosModule).
  */
 export const PUERTOS_OBRAS = [
   { provide: DOCUMENTOS, useClass: DocumentosNulo },

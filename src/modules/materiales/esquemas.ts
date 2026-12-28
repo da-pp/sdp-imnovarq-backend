@@ -88,6 +88,11 @@ export const nuevaCompra = z.strictObject({
   moneda: z.enum(['ARS', 'USD']),
   paga: z.enum(['ESTUDIO', 'CLIENTE']),
   comprobanteId: id.optional(),
+  solicitudId: id
+    .optional()
+    .describe(
+      'Solicitud de aprobación del cliente, aprobada y sin usar (012 CA-2.4); solo si paga el cliente',
+    ),
   entrega: programacionEntrega,
 });
 export type NuevaCompra = z.infer<typeof nuevaCompra>;
