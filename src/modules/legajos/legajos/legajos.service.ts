@@ -57,6 +57,19 @@ export class LegajosService {
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
+  /**
+   * Gremios que se pueden asignar a un legajo (N-041): los rubros del catálogo
+   * (no tienen baja lógica), sin abrir `GET /rubros` a Administración.
+   */
+  async gremios(u: UsuarioActual) {
+    if (u.perfil !== 'ADMINISTRACION' && u.perfil !== 'ARQUITECTA')
+      throw new ErrorNegocio('SIN_PERMISO');
+    return this.prisma.rubro.findMany({
+      select: { id: true, nombre: true },
+      orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
+    });
+  }
+
   hoy() {
     return hoyDe(this.reloj);
   }

@@ -162,6 +162,12 @@ export const legajo = esquema(
   'Legajo según quién lo lee (plan 010 §6.5)',
 );
 
+export const gremios = esquema(
+  'GremiosLegajo',
+  z.array(gremio),
+  'Rubros del catálogo que se pueden elegir como gremios del legajo (N-041)',
+);
+
 export const resumenesLegajo = esquema(
   'ResumenesLegajo',
   z.array(

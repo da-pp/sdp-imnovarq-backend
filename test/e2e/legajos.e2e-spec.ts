@@ -474,4 +474,31 @@ describe('Legajos (RF-1)', () => {
     );
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
+
+  it('gremios: Administración y la Arquitecta leen id y nombre de los rubros; los demás 403 (N-041)', async () => {
+    const gremio = await gremioDePrueba(ctx);
+    const rubros = await ctx.prisma.rubro.findMany({
+      orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
+    });
+    for (const s of [adm, arq]) {
+      const r = await api.get('/legajos/gremios', s);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(r.body).toEqual(
+        rubros.map((x) => ({ id: x.id, nombre: x.nombre })),
+      );
+      expect(r.body).toContainEqual({ id: gremio.id, nombre: gremio.nombre });
+    }
+    // El catálogo sigue cerrado para Administración.
+    esProblema(await api.get('/rubros', adm), 403, 'SIN_PERMISO');
+    const contratista = await crearUsuario(ctx, { perfil: 'CONTRATISTA' });
+    const disenador = await crearUsuario(ctx, { perfil: 'DISENADOR' });
+    const otros = [
+      await iniciarSesion(ctx, contratista.email),
+      await iniciarSesion(ctx, disenador.email),
+      await sesionComo(ctx, 'SISTEMA'),
+      await sesionComo(ctx, 'CLIENTE'),
+    ];
+    for (const s of otros)
+      esProblema(await api.get('/legajos/gremios', s), 403, 'SIN_PERMISO');
+  });
 });

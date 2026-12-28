@@ -55,6 +55,18 @@ export class LegajosController {
     return this.legajos.listar(u, f);
   }
 
+  @Get('gremios')
+  @Requiere('legajos', 'LEER')
+  @Devuelve(r.gremios)
+  @Errores('SIN_PERMISO')
+  @ApiOperation({
+    summary:
+      'Gremios para el legajo: id y nombre de los rubros del catálogo, para Administración y la Arquitecta (N-041)',
+  })
+  gremios(@Actual() u: UsuarioActual) {
+    return this.legajos.gremios(u);
+  }
+
   @Get(':id')
   @Requiere('legajos', 'LEER')
   @Devuelve(r.legajo)
