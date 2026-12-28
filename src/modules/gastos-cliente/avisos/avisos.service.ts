@@ -3,9 +3,11 @@ import { OnOutboxMessage } from '@nestjs/outbox';
 import { NOTIFICADOR, type NotificadorPort } from '../../../common/puertos.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { nombreCliente } from '../../cobros/vistas.js';
+import { aDia } from '../../cronograma/dias.js';
 import {
   EVENTOS_GASTOS_CLIENTE,
   type EventoGastoPorAceptar,
+  type EventoMovimiento,
   type EventoReposicion,
   type EventoRespuestaCliente,
   type EventoSolicitudEnviada,
@@ -239,5 +241,158 @@ export class AvisosGastosCliente {
         obraId: r.cuenta.obra.id,
       },
     });
+  }
+
+  /** Movimiento con su cuenta, la obra, el titular y quien lo subió. */
+  private movimiento(id: string) {
+    return this.prisma.movimientoCuentaCliente.findUnique({
+      where: { id },
+      select: {
+        tipo: true,
+        montoDeclarado: true,
+        monto: true,
+        fecha: true,
+        medio: true,
+        motivoRechazo: true,
+        reciboNumero: true,
+        revisadoPor: true,
+        subidor: { select: PERSONA },
+        cuenta: { select: { id: true, ...CUENTA } },
+      },
+    });
+  }
+
+  /**
+   * H10: quien subió el comprobante y el titular, sin repetir el email y sin
+   * avisarle a quien hizo la acción.
+   */
+  private destinosDe(
+    m: NonNullable<Awaited<ReturnType<AvisosGastosCliente['movimiento']>>>,
+    conSubidor: boolean,
+  ) {
+    const lista = [
+      ...(conSubidor && m.subidor.email
+        ? [
+            {
+              id: m.subidor.id as string | null,
+              email: m.subidor.email,
+              nombre: m.subidor.nombre,
+            },
+          ]
+        : []),
+      ...[destinoTitular(m.cuenta.obra.cliente)].filter((d) => d !== null),
+    ];
+    const vistos = new Set<string>();
+    return lista.filter((d) => {
+      if (d.id !== null && d.id === m.revisadoPor) return false;
+      if (vistos.has(d.email)) return false;
+      vistos.add(d.email);
+      return true;
+    });
+  }
+
+  /** CA-4.3: COMPROBANTE_CUENTA_SUBIDO a cada persona de Administración activa. */
+  @OnOutboxMessage(EVENTOS_GASTOS_CLIENTE.comprobanteSubido, {
+    consumer: 'gastos-cliente-avisos',
+  })
+  async alSubirComprobante({ movimientoId }: EventoMovimiento): Promise<void> {
+    const m = await this.movimiento(movimientoId);
+    if (!m) return;
+    const admins = await this.prisma.usuario.findMany({
+      where: { perfil: 'ADMINISTRACION', estado: 'ACTIVA' },
+      select: { email: true },
+    });
+    for (const a of admins)
+      await this.notificador.enviar({
+        tipo: 'COMPROBANTE_CUENTA_SUBIDO',
+        para: a.email,
+        datos: {
+          movimientoId,
+          cuentaId: m.cuenta.id,
+          cliente: nombreCliente(m.cuenta.obra.cliente),
+          obra: m.cuenta.obra.nombre,
+          obraId: m.cuenta.obra.id,
+          tipo: m.tipo,
+          monto: monto(m.montoDeclarado),
+          moneda: m.cuenta.moneda,
+        },
+      });
+  }
+
+  /** CA-4.3: COMPROBANTE_CUENTA_RECHAZADO a quien lo subió y al titular, con el motivo. */
+  @OnOutboxMessage(EVENTOS_GASTOS_CLIENTE.comprobanteRechazado, {
+    consumer: 'gastos-cliente-avisos',
+  })
+  async alRechazarComprobante({
+    movimientoId,
+  }: EventoMovimiento): Promise<void> {
+    const m = await this.movimiento(movimientoId);
+    if (!m) return;
+    for (const para of this.destinosDe(m, true))
+      await this.notificador.enviar({
+        tipo: 'COMPROBANTE_CUENTA_RECHAZADO',
+        para: para.email,
+        datos: {
+          destinatario: para.nombre,
+          movimientoId,
+          obra: m.cuenta.obra.nombre,
+          obraId: m.cuenta.obra.id,
+          tipo: m.tipo,
+          monto: monto(m.montoDeclarado),
+          moneda: m.cuenta.moneda,
+          motivo: m.motivoRechazo,
+        },
+      });
+  }
+
+  /**
+   * CA-4.3, H13: PAGO_CUENTA_VALIDADO a quien lo subió y al titular, con el
+   * número de recibo (aviso de pago obligatorio).
+   */
+  @OnOutboxMessage(EVENTOS_GASTOS_CLIENTE.pagoValidado, {
+    consumer: 'gastos-cliente-avisos',
+  })
+  async alValidarPago({ movimientoId }: EventoMovimiento): Promise<void> {
+    const m = await this.movimiento(movimientoId);
+    if (!m) return;
+    for (const para of this.destinosDe(m, true))
+      await this.notificador.enviar({
+        tipo: 'PAGO_CUENTA_VALIDADO',
+        para: para.email,
+        datos: {
+          destinatario: para.nombre,
+          movimientoId,
+          obra: m.cuenta.obra.nombre,
+          obraId: m.cuenta.obra.id,
+          tipo: m.tipo,
+          monto: monto(m.monto ?? m.montoDeclarado),
+          moneda: m.cuenta.moneda,
+          recibo: m.reciboNumero,
+        },
+      });
+  }
+
+  /** H8: DEVOLUCION_CUENTA_REGISTRADA al titular. */
+  @OnOutboxMessage(EVENTOS_GASTOS_CLIENTE.devolucionRegistrada, {
+    consumer: 'gastos-cliente-avisos',
+  })
+  async alDevolver({ movimientoId }: EventoMovimiento): Promise<void> {
+    const m = await this.movimiento(movimientoId);
+    if (!m) return;
+    for (const para of this.destinosDe(m, false))
+      await this.notificador.enviar({
+        tipo: 'DEVOLUCION_CUENTA_REGISTRADA',
+        para: para.email,
+        datos: {
+          destinatario: para.nombre,
+          movimientoId,
+          obra: m.cuenta.obra.nombre,
+          obraId: m.cuenta.obra.id,
+          monto: monto(m.monto ?? m.montoDeclarado),
+          moneda: m.cuenta.moneda,
+          medio: m.medio,
+          fecha: aDia(m.fecha),
+        },
+      });
   }
 }

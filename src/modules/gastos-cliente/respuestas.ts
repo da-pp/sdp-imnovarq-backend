@@ -181,3 +181,23 @@ export const gastoConResumen = esquema(
   z.strictObject({ gasto: gastoBase, resumen: resumenCuenta }),
   'Gasto del cliente y resumen actualizado de la cuenta (RF-2)',
 );
+
+export const movimientoConResumen = esquema(
+  'MovimientoCuentaClienteConResumen',
+  z.strictObject({ movimiento: movimientoBase, resumen: resumenCuenta }),
+  'Pago, depósito o devolución y resumen actualizado de la cuenta (RF-4, RF-5)',
+);
+
+export const comprobantesCuenta = esquema(
+  'ComprobantesCuentaCliente',
+  z.array(
+    z.strictObject({
+      movimiento: movimientoBase,
+      cuenta: z.strictObject({ id: z.uuid(), moneda, modalidad }),
+      obra,
+      cliente: z.strictObject({ nombre: z.string() }),
+      resumen: resumenCuenta,
+    }),
+  ),
+  'Comprobantes de pagos y depósitos de la cuenta del cliente para Administración (plan §6.5)',
+);

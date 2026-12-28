@@ -94,3 +94,57 @@ export const filtroTicket = z.strictObject({
     ),
 });
 export type FiltroTicket = z.infer<typeof filtroTicket>;
+
+const medio = z.enum(['TRANSFERENCIA', 'EFECTIVO']);
+
+/** POST /cuentas-cliente/:cuentaId/pagos (CA-4.3, CA-5.1). */
+export const nuevoPago = z.strictObject({
+  id: idDelCliente,
+  monto: monto.describe('Monto transferido; cualquier monto positivo (H4)'),
+  fecha: dia.describe('Fecha de la transferencia'),
+  comprobanteId: id.describe(
+    'Comprobante subido por tus (gastos-cliente-comprobante, entidadId = obra) por quien paga',
+  ),
+});
+export type NuevoPago = z.infer<typeof nuevoPago>;
+
+/** POST /movimientos-cuenta/:id/validar (CA-4.3). */
+export const validacion = z.strictObject({
+  version,
+  montoAcreditado: monto,
+  fechaAcreditacion: dia,
+});
+export type Validacion = z.infer<typeof validacion>;
+
+/** POST /cuentas-cliente/:cuentaId/pagos-manuales (H13). */
+export const nuevoPagoManual = z.strictObject({
+  id: idDelCliente,
+  monto,
+  medio,
+  fechaAcreditacion: dia,
+  adjuntoId: id.describe(
+    'Recibo firmado o comprobante subido por tus (gastos-cliente-comprobante) por Administración',
+  ),
+});
+export type NuevoPagoManual = z.infer<typeof nuevoPagoManual>;
+
+/** POST /cuentas-cliente/:cuentaId/devoluciones (H8). */
+export const nuevaDevolucion = z.strictObject({
+  id: idDelCliente,
+  monto: monto.describe('Hasta el saldo a favor del cliente'),
+  medio,
+  fecha: dia,
+  comprobanteId: id.describe(
+    'Comprobante de la devolución subido por tus (gastos-cliente-comprobante) por Administración',
+  ),
+});
+export type NuevaDevolucion = z.infer<typeof nuevaDevolucion>;
+
+/** GET /gastos-cliente/comprobantes?estado=SUBIDO. */
+export const filtroComprobantes = z.strictObject({
+  estado: z
+    .enum(['SUBIDO', 'VALIDADO', 'RECHAZADO'])
+    .default('SUBIDO')
+    .describe('Estado de los movimientos; por defecto, los subidos'),
+});
+export type FiltroComprobantes = z.infer<typeof filtroComprobantes>;

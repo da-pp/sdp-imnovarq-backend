@@ -4,8 +4,9 @@
  * `cuenta-cliente-<cuentaId>` (N-022). Cada tópico se emite recién cuando
  * existe su consumidor, para que ninguno quede sin consumir (N-031):
  * `gastos-cliente-avisos` (avisos/avisos.service.ts) nace con la reposición en
- * T008 y suma los de solicitudes y gastos en T010; los de movimientos y
- * `gastos-cliente-recibos` llegan con T011.
+ * T008, suma los de solicitudes y gastos en T010 y los de movimientos en
+ * T011; `pago-validado` lo consume también `gastos-cliente-recibos`
+ * (movimientos/recibos.service.ts), que archiva el PDF del recibo.
  */
 export const EVENTOS_GASTOS_CLIENTE = {
   solicitudEnviada: 'gastos-cliente.solicitud-enviada',
