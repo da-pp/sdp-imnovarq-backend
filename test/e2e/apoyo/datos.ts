@@ -5,6 +5,7 @@ import type {
 } from '../../../src/generated/prisma/enums.js';
 import { hashContrasena } from '../../../src/modules/auth/contrasenas.js';
 import type { Contexto } from './app-de-prueba.js';
+import { legajoCompleto, legajoVacio } from './legajos.js';
 
 export const CLAVE = 'clave-de-prueba-123';
 
@@ -48,7 +49,11 @@ export async function crearClienteConCuenta(ctx: Contexto) {
   return { usuario, ficha };
 }
 
-/** Crea un usuario directo en la base (sin pasar por la API). */
+/**
+ * Crea un usuario directo en la base (sin pasar por la API). Spec 010 (H24):
+ * un CONTRATISTA nace con el legajo completo y vigente y un DISENADOR con el
+ * legajo vacío; `legajo` lo cambia (`'ninguno'`: sin fila en `legajos`).
+ */
 export async function crearUsuario(
   ctx: Contexto,
   datos: {
@@ -58,10 +63,11 @@ export async function crearUsuario(
     password?: string | null;
     dosfaEmail?: boolean;
     googleSub?: string;
+    legajo?: 'completo' | 'vacio' | 'ninguno';
   },
 ) {
   const password = datos.password === undefined ? CLAVE : datos.password;
-  return ctx.prisma.usuario.create({
+  const usuario = await ctx.prisma.usuario.create({
     data: {
       email: datos.email ?? emailUnico(datos.perfil.toLowerCase()),
       nombre: 'Nombre',
@@ -73,6 +79,20 @@ export async function crearUsuario(
       googleSub: datos.googleSub,
     },
   });
+  const legajo =
+    datos.legajo ??
+    (datos.perfil === 'CONTRATISTA'
+      ? 'completo'
+      : datos.perfil === 'DISENADOR'
+        ? 'vacio'
+        : 'ninguno');
+  if (legajo === 'vacio') await legajoVacio(ctx, usuario.id);
+  if (legajo !== 'completo') return usuario;
+  await legajoCompleto(ctx, usuario.id, {
+    perfil: datos.perfil === 'DISENADOR' ? 'DISENADOR' : 'CONTRATISTA',
+  });
+  // El teléfono del legajo vive en la cuenta (H1).
+  return ctx.prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } });
 }
 
 /**

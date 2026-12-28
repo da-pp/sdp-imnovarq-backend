@@ -1,23 +1,13 @@
-// Spec 007, T002: los puertos nulos no restringen nada hasta que existan 009, 010 y 015.
+// Spec 007, T002: los puertos nulos no restringen nada hasta que exista la 015.
+// La habilitación real (010) se prueba en legajos-habilitacion.e2e-spec.
 import {
-  HabilitacionContratistaNula,
   IncidenciasTareaNulas,
   MaterialesTareaNulo,
-  type HabilitacionContratistaPort,
   type IncidenciasTareaPort,
   type MaterialesTareaPort,
 } from './puertos.js';
 
 describe('Puertos nulos de la 007', () => {
-  it('habilitación (010): habilita a todos, sin verificar, y sin gremios', async () => {
-    const p: HabilitacionContratistaPort = new HabilitacionContratistaNula();
-    await expect(p.habilitado('u', '2027-01-04')).resolves.toEqual({
-      ok: true,
-      verificado: false,
-    });
-    await expect(p.delGremio('r')).resolves.toBeNull();
-  });
-
   it('materiales (009): siempre entregados (CA-4.1)', async () => {
     const p: MaterialesTareaPort = new MaterialesTareaNulo();
     await expect(p.entregados('t')).resolves.toBe(true);

@@ -814,6 +814,95 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
         },
       );
+    // Spec 010: sin datos sensibles (regla 5); el CBU llega ya enmascarado.
+    case 'DOCUMENTO_POR_VENCER':
+      return email(
+        `${txt(d.documento)} de ${txt(d.persona)} vence en ${txt(d.dias)} días`,
+        [
+          `Hola ${txt(d.destinatario)}, el documento «${txt(d.documento)}» de ${txt(d.persona)} vence el ${fechaDia(d.vencimiento)}. Cargá el nuevo antes de esa fecha para que siga habilitado.`,
+        ],
+        {
+          texto: 'Abrir el legajo',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    case 'DOCUMENTO_VENCE_HOY':
+      return email(
+        `${txt(d.documento)} de ${txt(d.persona)} vence hoy`,
+        [
+          `Hola ${txt(d.destinatario)}, el documento «${txt(d.documento)}» de ${txt(d.persona)} vence hoy. Desde mañana no se le pueden asignar tareas hasta que se cargue el nuevo.`,
+        ],
+        {
+          texto: 'Abrir el legajo',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    case 'CONTRATISTA_NO_HABILITADO': {
+      const tareas = (
+        Array.isArray(d.tareas)
+          ? (d.tareas as {
+              obra?: unknown;
+              tarea?: unknown;
+              inicio?: unknown;
+            }[])
+          : []
+      ).map(
+        (t) =>
+          `«${txt(t.tarea)}» en «${txt(t.obra)}», desde el ${fechaDia(t.inicio)}`,
+      );
+      return email(
+        `${txt(d.contratista)} no está habilitado`,
+        [
+          `Hola ${txt(d.destinatario)}, venció el documento «${txt(d.documento)}» de ${txt(d.contratista)} y quedó no habilitado. Tiene tareas por delante:`,
+          ...tareas,
+          'Podés reasignarlas o esperar a que renueve la documentación. El sistema no cambia nada solo.',
+        ],
+        {
+          texto: 'Abrir el legajo',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    }
+    case 'CAMBIO_CBU_PENDIENTE':
+      return email(
+        `${txt(d.titular)} pidió cambiar su cuenta bancaria`,
+        [
+          `Hola ${txt(d.destinatario)}, ${txt(d.titular)} pidió cambiar su CBU o alias por la cuenta terminada en ${txt(d.cuentaNueva)}. Hasta que lo confirmes, los pagos van a la cuenta anterior.`,
+        ],
+        {
+          texto: 'Revisar el pedido',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    case 'CAMBIO_CBU_CONFIRMADO':
+      return email(
+        'Se confirmó el cambio de tu cuenta bancaria',
+        [
+          `Hola ${txt(d.destinatario)}, Administración confirmó tu nuevo CBU o alias. Los próximos pagos van a esa cuenta.`,
+        ],
+        { texto: 'Ver mi legajo', url: `${webUrl}/mi-legajo` },
+      );
+    case 'CAMBIO_CBU_RECHAZADO':
+      return email(
+        'No se aceptó el cambio de tu cuenta bancaria',
+        [
+          `Hola ${txt(d.destinatario)}, Administración rechazó el cambio de CBU o alias. Motivo: ${txt(d.motivo)}`,
+          'Los pagos siguen yendo a tu cuenta anterior.',
+        ],
+        { texto: 'Ver mi legajo', url: `${webUrl}/mi-legajo` },
+      );
+    case 'PAGO_CONTRATISTA_REGISTRADO': {
+      const tareas = Array.isArray(d.tareas) ? d.tareas.map(txt) : [];
+      const medio = d.medio === 'EFECTIVO' ? 'efectivo' : 'transferencia';
+      return email(
+        `Te pagamos ${monto(d.monto, 'ARS')}`,
+        [
+          `Hola ${txt(d.destinatario)}, se registró un pago de ${monto(d.monto, 'ARS')} por ${medio} el ${fechaDia(d.fecha)}.`,
+          `Tareas: ${tareas.join(', ')}.`,
+        ],
+        { texto: 'Ver mis cobros', url: `${webUrl}/mis-cobros` },
+      );
+    }
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

@@ -226,7 +226,8 @@ export const CATALOGO_ERRORES = {
   // Spec 007
   CONTRATISTA_NO_HABILITADO: {
     status: 422,
-    titulo: 'El contratista no está habilitado (ART o seguro vencidos)',
+    titulo:
+      'El contratista no está habilitado (legajo incompleto o documentación vencida)',
   },
   REASIGNACION_REQUERIDA: {
     status: 409,
@@ -286,6 +287,32 @@ export const CATALOGO_ERRORES = {
   CANTIDADES_NO_CUADRAN: {
     status: 422,
     titulo: 'Las cantidades repartidas no suman lo que tenía la tarea',
+  },
+  // Spec 010
+  LEGAJO_MODIFICADO: {
+    status: 409,
+    titulo: 'El legajo cambió mientras lo mirabas; recargalo',
+  },
+  AYUDANTE_MODIFICADO: {
+    status: 409,
+    titulo: 'El ayudante cambió mientras lo mirabas; recargalo',
+  },
+  CAMBIO_CBU_PENDIENTE: {
+    status: 409,
+    titulo: 'Ya hay un cambio de CBU pendiente de confirmación',
+  },
+  TAREAS_DE_OTRO_CONTRATISTA: {
+    status: 422,
+    titulo: 'Un pago junta tareas de un solo contratista',
+  },
+  DESCUENTO_INVALIDO: {
+    status: 422,
+    titulo:
+      'El descuento supera el saldo del anticipo o el total de las tareas',
+  },
+  COMPROBANTE_REQUERIDO: {
+    status: 422,
+    titulo: 'Subí el comprobante de la transferencia o el recibo firmado',
   },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 

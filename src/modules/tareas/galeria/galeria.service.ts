@@ -20,7 +20,7 @@ const PERFILES = ['ARQUITECTA', 'CLIENTE', 'CONTACTO', 'DISENADOR'];
 /**
  * RF-10: fotos publicadas de la obra (CA-6.5), más recientes primero y
  * filtrables por etapa. Nunca la tarea, el monto ni la ubicación (CA-10.3); del
- * contratista, solo nombre y apellido (CA-10.2).
+ * contratista, solo nombre, apellido y si tiene foto (CA-10.2).
  */
 @Injectable()
 export class GaleriaObra {
@@ -87,9 +87,23 @@ export class GaleriaObra {
               ],
             },
           },
-          select: { id: true, nombre: true, apellido: true },
+          select: {
+            id: true,
+            nombre: true,
+            apellido: true,
+            // CA-10.2 y 010 CA-5.3: la foto de perfil del legajo.
+            legajo: { select: { fotoArchivoId: true } },
+          },
         })
-      ).map((c) => [c.id, c]),
+      ).map((c) => [
+        c.id,
+        {
+          id: c.id,
+          nombre: c.nombre,
+          apellido: c.apellido,
+          tieneFoto: c.legajo?.fotoArchivoId != null,
+        },
+      ]),
     );
     return fotos
       .map((f) => ({
@@ -100,11 +114,7 @@ export class GaleriaObra {
           : null,
         contratista:
           f.evidencia && contratistas.has(f.evidencia.contratistaId)
-            ? {
-                ...contratistas.get(f.evidencia.contratistaId)!,
-                // La foto de perfil llega con los legajos (010).
-                tieneFoto: false,
-              }
+            ? contratistas.get(f.evidencia.contratistaId)!
             : null,
         miniatura: Boolean(f.archivo.miniaturaKey),
       }))
@@ -139,16 +149,37 @@ export class GaleriaObra {
     return this.archivos.contenido(f.archivoId, miniatura);
   }
 
-  /** CA-10.2: foto de perfil del contratista; hasta los legajos (010) no hay. */
-  async fotoContratista(
-    u: UsuarioActual,
-    obraId: string,
-    _usuarioId: string,
-  ): Promise<never> {
+  /**
+   * CA-10.2 y 010 CA-5.3: foto de perfil del legajo, solo de un contratista
+   * con alguna foto publicada en esta obra (si no, 404). La miniatura si ya
+   * está; si no, la foto (sin EXIF desde la subida).
+   */
+  async fotoContratista(u: UsuarioActual, obraId: string, usuarioId: string) {
     await this.obra(u, obraId);
-    throw new ErrorNegocio(
-      'NO_ENCONTRADO',
-      'El contratista no tiene foto de perfil',
+    const enLaObra = await this.prisma.fotoTarea.findFirst({
+      where: {
+        publicada: true,
+        tarea: { obraId },
+        evidencia: { contratistaId: usuarioId },
+      },
+      select: { id: true },
+    });
+    const legajo = enLaObra
+      ? await this.prisma.legajo.findUnique({
+          where: { usuarioId },
+          select: {
+            foto: { select: { id: true, miniaturaKey: true } },
+          },
+        })
+      : null;
+    if (!legajo?.foto)
+      throw new ErrorNegocio(
+        'NO_ENCONTRADO',
+        'El contratista no tiene foto de perfil',
+      );
+    return this.archivos.contenido(
+      legajo.foto.id,
+      legajo.foto.miniaturaKey !== null,
     );
   }
 }

@@ -5,18 +5,30 @@ import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import {
   ALMACENAMIENTO,
   type AlmacenamientoPort,
+  ArchivoAusente,
 } from '../../common/puertos.js';
 import type { Archivo } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
 import { AlcanceClientes } from '../clientes/alcance.js';
 import { RASTER } from './imagenes.js';
+import { RegistroEntidadesArchivo } from './registro.js';
 
 export const COLA_ARCHIVOS = 'archivos';
 export const ENTIDADES = ['ambiente', 'relevamiento'] as const;
 export type Entidad = (typeof ENTIDADES)[number];
 /** En Drive, una subcarpeta por cliente: el original y su miniatura van juntos. */
 export const carpetaDeCliente = (clienteId: string) => `cliente-${clienteId}`;
+
+/** N-041: si el objeto ya no está en el almacenamiento, 404 en vez de 500. */
+async function delAlmacenamiento<T>(leer: Promise<T>): Promise<T> {
+  try {
+    return await leer;
+  } catch (e) {
+    if (e instanceof ArchivoAusente) throw new ErrorNegocio('NO_ENCONTRADO');
+    throw e;
+  }
+}
 
 export const archivoPublico = (a: Archivo) => ({
   id: a.id,
@@ -39,7 +51,18 @@ export class ArchivosService {
     private readonly alcance: AlcanceClientes,
     @Inject(ALMACENAMIENTO) private readonly almacenamiento: AlmacenamientoPort,
     @InjectQueue(COLA_ARCHIVOS) private readonly cola: Queue,
+    private readonly registro: RegistroEntidadesArchivo,
   ) {}
+
+  /**
+   * Carpeta del almacenamiento (010, H22): la que declara la entidad o, si no
+   * la declara, la del cliente dueño (002–009). 404 si la entidad no existe.
+   */
+  async carpetaDe(entidad: string, entidadId: string): Promise<string> {
+    const d = this.registro.de(entidad);
+    if (d?.carpeta) return d.carpeta(entidadId);
+    return carpetaDeCliente(await this.clienteDe(entidad, entidadId));
+  }
 
   /** Cliente dueño de la entidad; 404 si no existe. */
   async clienteDe(entidad: string, entidadId: string): Promise<string> {
@@ -159,12 +182,12 @@ export class ArchivosService {
     contenido: Buffer;
     subidoPorId: string;
   }): Promise<Archivo> {
-    const clienteId = await this.clienteDe(datos.entidad, datos.entidadId);
+    const carpeta = await this.carpetaDe(datos.entidad, datos.entidadId);
     const { key } = await this.almacenamiento.guardar({
       nombre: datos.nombre,
       tipo: datos.mime,
       contenido: datos.contenido,
-      carpeta: carpetaDeCliente(clienteId),
+      carpeta,
     });
     try {
       const archivo = await this.prisma.archivo.create({
@@ -241,8 +264,10 @@ export class ArchivosService {
     if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
     if (miniatura && !archivo.miniaturaKey)
       throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
-    const stream = await this.almacenamiento.abrir(
-      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    const stream = await delAlmacenamiento(
+      this.almacenamiento.abrir(
+        miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+      ),
     );
     return { archivo, stream, mime: miniatura ? 'image/webp' : archivo.mime };
   }
@@ -257,8 +282,10 @@ export class ArchivosService {
     );
     if (miniatura && !archivo.miniaturaKey)
       throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
-    const contenido = await this.almacenamiento.descargar(
-      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    const contenido = await delAlmacenamiento(
+      this.almacenamiento.descargar(
+        miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+      ),
     );
     return {
       archivo,
@@ -281,8 +308,10 @@ export class ArchivosService {
     if (!archivo) throw new ErrorNegocio('NO_ENCONTRADO');
     if (miniatura && !archivo.miniaturaKey)
       throw new ErrorNegocio('NO_ENCONTRADO', 'La miniatura todavía no está');
-    const contenido = await this.almacenamiento.descargar(
-      miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+    const contenido = await delAlmacenamiento(
+      this.almacenamiento.descargar(
+        miniatura ? archivo.miniaturaKey! : archivo.storageKey,
+      ),
     );
     return {
       archivo,

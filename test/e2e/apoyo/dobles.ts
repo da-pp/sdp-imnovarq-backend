@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 // cada puerto es su nombre; la implementación real se registra con ese token.
 
 import { randomUUID } from 'node:crypto';
+import { ArchivoAusente } from '../../../src/common/puertos.js';
 export const PUERTOS = {
   notificador: 'NotificadorPort',
   reloj: 'RelojPort',
@@ -94,6 +95,14 @@ export type TipoMensaje =
   | 'ENTREGA_CON_FALTANTES' // a la Arquitecta
   | 'ENTREGA_CANCELADA'
   | 'COMPRA_DIRECTA_REGISTRADA' // a la Arquitecta
+  // Spec 010 (datos sin DNI, CUIT ni CBU; el CBU nuevo, enmascarado)
+  | 'DOCUMENTO_POR_VENCER' // a Adm y Arq: documento, persona, vencimiento, dias, legajoId
+  | 'DOCUMENTO_VENCE_HOY' // a Adm y Arq: documento, persona, vencimiento, legajoId
+  | 'CONTRATISTA_NO_HABILITADO' // a la Arquitecta: contratista, documento, legajoId, tareas[{obra, tarea, inicio}]
+  | 'CAMBIO_CBU_PENDIENTE' // a Adm: titular, cuentaNueva (enmascarada), legajoId, cambioId
+  | 'CAMBIO_CBU_CONFIRMADO' // al titular: legajoId, cambioId
+  | 'CAMBIO_CBU_RECHAZADO' // al titular: legajoId, cambioId, motivo
+  | 'PAGO_CONTRATISTA_REGISTRADO' // al contratista: pagoId, monto, medio, fecha, tareas (sin CBU)
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
@@ -209,12 +218,17 @@ export class ClientesFalsos {
   }
 }
 
-/** LegajosPort (spec 010): `crearVacio(usuarioId)`. */
+/** LegajosPort (spec 010): `crearVacio(usuarioId)` y `alDarDeBaja(usuarioId, tx)`. */
 export class LegajosFalsos {
   creados: string[] = [];
+  bajas: string[] = [];
 
   async crearVacio(usuarioId: string): Promise<void> {
     this.creados.push(usuarioId);
+  }
+
+  async alDarDeBaja(usuarioId: string): Promise<void> {
+    this.bajas.push(usuarioId);
   }
 }
 
@@ -250,7 +264,7 @@ export class AlmacenamientoEnMemoria {
 
   async descargar(key: string): Promise<Buffer> {
     const contenido = this.contenidos.get(key);
-    if (!contenido) throw new Error(`No existe ${key}`);
+    if (!contenido) throw new ArchivoAusente();
     return contenido;
   }
 

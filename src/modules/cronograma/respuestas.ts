@@ -54,7 +54,26 @@ export const cronograma = esquema(
         modalidad,
         ruidosa: z.boolean(),
         contratista: z
-          .strictObject({ id: z.uuid(), nombre: z.string() })
+          .strictObject({
+            id: z.uuid(),
+            nombre: z.string(),
+            habilitado: z
+              .boolean()
+              .describe(
+                'Habilitado hoy: legajo completo y documentación vigente (010 CA-1.5)',
+              ),
+            motivo: z
+              .enum([
+                'LEGAJO_INCOMPLETO',
+                'ART_VENCIDA',
+                'SEGURO_VENCIDO',
+                'ANTECEDENTES_VENCIDOS',
+              ])
+              .nullable()
+              .describe(
+                'Aviso junto al contratista, p. ej. "Legajo incompleto"',
+              ),
+          })
           .nullable(),
         noAntesDe: dia.nullable(),
         inicio: dia.nullable(),

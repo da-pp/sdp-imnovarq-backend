@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConfigService } from '@nestjs/config';
+import { ArchivoAusente } from '../common/puertos.js';
 import { AlmacenamientoLocal } from './almacenamiento.js';
 
 describe('AlmacenamientoLocal', () => {
@@ -45,5 +46,14 @@ describe('AlmacenamientoLocal', () => {
     );
     const { key } = await nuevo('../../etc');
     expect(key.startsWith('______etc/')).toBe(true);
+  });
+
+  it('un archivo que no está da ArchivoAusente al descargar y al abrir (N-041)', async () => {
+    await expect(local.descargar('no-esta.jpg')).rejects.toBeInstanceOf(
+      ArchivoAusente,
+    );
+    await expect(local.abrir('no-esta.jpg')).rejects.toBeInstanceOf(
+      ArchivoAusente,
+    );
   });
 });
