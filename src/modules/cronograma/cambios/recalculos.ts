@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnOutboxMessage } from '@nestjs/outbox';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
@@ -16,6 +16,8 @@ import { CambiosCronograma, MOTIVOS_CLIENTE } from './cambios.service.js';
 /** Recálculos por causas fuera del Gantt (RF-2, CA-1.7). */
 @Injectable()
 export class RecalculosExternos {
+  private readonly logger = new Logger('RecalculosCronograma');
+
   constructor(
     private readonly cambios: CambiosCronograma,
     private readonly alertas: AlertasCronograma,
@@ -54,7 +56,12 @@ export class RecalculosExternos {
   @OnOutboxMessage([...EVENTOS_QUE_RECALCULAN], { consumer: 'cronograma' })
   async alCambiarEntrega({ obraId }: EventoEntrega): Promise<void> {
     const r = await this.cambios.recalcular(obraId, MOTIVOS_CLIENTE.ENTREGA);
-    if (r) await this.alertas.avisarConflictos(obraId, r.resultado.conflictos);
+    if (!r) {
+      // Obra suspendida o sin cronograma: no se recalcula (009 T030).
+      this.logger.warn(`Entrega sin recálculo: obra ${obraId} no recalculable`);
+      return;
+    }
+    await this.alertas.avisarConflictos(obraId, r.resultado.conflictos);
   }
 
   @OnOutboxMessage(EVENTOS_TAREAS.bloqueada, { consumer: 'cronograma' })

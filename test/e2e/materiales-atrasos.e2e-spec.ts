@@ -70,6 +70,12 @@ describe('Atrasos por entregas (RF-5)', () => {
       (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: o.tareaId } }))
         .estado,
     ).toBe('ACEPTADA');
+    // CA-5.2: el contratista recibe sus tareas con las fechas nuevas (007).
+    await esperarA(
+      async () =>
+        ctx.dobles.notificador.de(o.contratista.email, 'TAREAS_REPROGRAMADAS')
+          .length > 0,
+    );
   });
 
   it('reprogramar la entrega antes de la fecha necesaria devuelve la tarea a su lugar (CA-5.1)', async () => {

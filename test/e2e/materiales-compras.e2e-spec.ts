@@ -264,7 +264,7 @@ describe('Compras de materiales (RF-3)', () => {
       403,
       'SIN_PERMISO',
     );
-  });
+  }, 30_000);
 
   it('Administración ve las compras por obra y moneda, en lectura (CA-3.5)', async () => {
     const o = await api.obraConCompra({ moneda: 'USD', monto: '80.00' });

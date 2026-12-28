@@ -411,7 +411,12 @@ export class EntregasMaterial {
       const prog = await resolverProgramacion(
         tx,
         inicial.obra,
-        rol === 'CLI' ? { ...p, recibe: 'CLIENTE' } : p,
+        // El cliente no designa a la Arquitecta ni al contratista; conserva
+        // al encargado o a su contacto (T030).
+        rol === 'CLI' &&
+          (p.recibe === 'ARQUITECTA' || p.recibe === 'CONTRATISTA')
+          ? { ...p, recibe: 'CLIENTE' }
+          : p,
         u,
       );
       const primera = e.fecha === null;
