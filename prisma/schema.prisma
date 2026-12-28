@@ -105,34 +105,44 @@ model Usuario {
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdById  String?       @map("created_by") @db.Uuid
 
-  sesiones              Sesion[]
-  codigos               CodigoVerificacion[]
-  contactos             ContactoAdicional[]       @relation("contacto_usuario")
-  contactosRevocados    ContactoAdicional[]       @relation("contacto_revocado_por")
-  historial             HistorialDatoUsuario[]    @relation("historial_de")
-  cambiosHechos         HistorialDatoUsuario[]    @relation("historial_por")
-  solicitudesRecibidas  SolicitudSoporte[]        @relation("soporte_usuario")
-  solicitudesHechas     SolicitudSoporte[]        @relation("soporte_solicitante")
-  registrosAuditoria    RegistroAuditoria[]
-  preferencias          PreferenciaNotificacion[]
-  ficha                 Cliente?
-  conexionGoogle        ConexionGoogle?
+  sesiones                    Sesion[]
+  codigos                     CodigoVerificacion[]
+  contactos                   ContactoAdicional[]       @relation("contacto_usuario")
+  contactosRevocados          ContactoAdicional[]       @relation("contacto_revocado_por")
+  historial                   HistorialDatoUsuario[]    @relation("historial_de")
+  cambiosHechos               HistorialDatoUsuario[]    @relation("historial_por")
+  solicitudesRecibidas        SolicitudSoporte[]        @relation("soporte_usuario")
+  solicitudesHechas           SolicitudSoporte[]        @relation("soporte_solicitante")
+  registrosAuditoria          RegistroAuditoria[]
+  preferencias                PreferenciaNotificacion[]
+  ficha                       Cliente?
+  conexionGoogle              ConexionGoogle?
   /// Spec 005: obras donde es el diseñador asignado.
-  obrasDisenadas        Obra[]                    @relation("obra_disenador")
-  tareasPrevistas       Tarea[]                   @relation("tarea_contratista_previsto")
-  asignacionesTarea     AsignacionTarea[]         @relation("asignacion_contratista")
+  obrasDisenadas              Obra[]                    @relation("obra_disenador")
+  tareasPrevistas             Tarea[]                   @relation("tarea_contratista_previsto")
+  asignacionesTarea           AsignacionTarea[]         @relation("asignacion_contratista")
   /// Spec 010.
-  legajo                Legajo?
-  credenciales          Credencial[]              @relation("credencial_usuario")
-  pagosContratista      PagoContratista[]         @relation("pago_contratista")
-  anticipos             Anticipo[]                @relation("anticipo_contratista")
+  legajo                      Legajo?
+  credenciales                Credencial[]              @relation("credencial_usuario")
+  pagosContratista            PagoContratista[]         @relation("pago_contratista")
+  anticipos                   Anticipo[]                @relation("anticipo_contratista")
   /// Spec 011.
-  fondosResponsable     FondoCajaChica[]          @relation("fondo_caja_chica_responsable")
-  fondosAsignados       FondoCajaChica[]          @relation("fondo_caja_chica_asignado_por")
-  ampliacionesCajaChica AmpliacionCajaChica[]     @relation("ampliacion_caja_chica_registrada_por")
-  gastosCargados        GastoCajaChica[]          @relation("gasto_caja_chica_cargado_por")
-  gastosRevisados       GastoCajaChica[]          @relation("gasto_caja_chica_revisado_por")
-  reintegrosCajaChica   ReintegroCajaChica[]      @relation("reintegro_caja_chica_registrado_por")
+  fondosResponsable           FondoCajaChica[]          @relation("fondo_caja_chica_responsable")
+  fondosAsignados             FondoCajaChica[]          @relation("fondo_caja_chica_asignado_por")
+  ampliacionesCajaChica       AmpliacionCajaChica[]     @relation("ampliacion_caja_chica_registrada_por")
+  gastosCargados              GastoCajaChica[]          @relation("gasto_caja_chica_cargado_por")
+  gastosRevisados             GastoCajaChica[]          @relation("gasto_caja_chica_revisado_por")
+  reintegrosCajaChica         ReintegroCajaChica[]      @relation("reintegro_caja_chica_registrado_por")
+  /// Spec 012.
+  cuentasClienteCreadas       CuentaCliente[]           @relation("cuenta_cliente_creada_por")
+  cambiosCuentaCliente        CambioCuentaCliente[]     @relation("cambio_cuenta_cliente_usuario")
+  solicitudesGastoHechas      SolicitudGastoCliente[]   @relation("solicitud_gasto_cliente_solicitada_por")
+  solicitudesGastoRespondidas SolicitudGastoCliente[]   @relation("solicitud_gasto_cliente_respondida_por")
+  gastosClienteCargados       GastoCliente[]            @relation("gasto_cliente_cargado_por")
+  gastosClienteAceptados      GastoCliente[]            @relation("gasto_cliente_aceptado_por")
+  gastosClienteRechazados     GastoCliente[]            @relation("gasto_cliente_rechazado_por")
+  movimientosCuentaSubidos    MovimientoCuentaCliente[] @relation("movimiento_cuenta_cliente_subido_por")
+  movimientosCuentaRevisados  MovimientoCuentaCliente[] @relation("movimiento_cuenta_cliente_revisado_por")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -512,22 +522,25 @@ model Archivo {
   subidoPorId  String   @map("subido_por") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  fotoTarea            FotoTarea?
-  fotoEntrega          FotoEntrega?
-  compraComprobante    CompraMaterial?       @relation("compra_comprobante")
-  entregaFactura       EntregaMaterial?      @relation("entrega_factura")
-  archivoVersionDiseno ArchivoVersionDiseno?
-  mensajeMarcador      MensajeMarcador?
-  legajoFoto           Legajo?               @relation("legajo_foto")
-  ayudanteFoto         Ayudante?             @relation("ayudante_foto")
-  documentoLegajo      DocumentoLegajo?      @relation("documento_legajo_archivo")
-  pagoContratista      PagoContratista?      @relation("pago_contratista_comprobante")
-  anticipo             Anticipo?             @relation("anticipo_comprobante")
+  fotoTarea               FotoTarea?
+  fotoEntrega             FotoEntrega?
+  compraComprobante       CompraMaterial?          @relation("compra_comprobante")
+  entregaFactura          EntregaMaterial?         @relation("entrega_factura")
+  archivoVersionDiseno    ArchivoVersionDiseno?
+  mensajeMarcador         MensajeMarcador?
+  legajoFoto              Legajo?                  @relation("legajo_foto")
+  ayudanteFoto            Ayudante?                @relation("ayudante_foto")
+  documentoLegajo         DocumentoLegajo?         @relation("documento_legajo_archivo")
+  pagoContratista         PagoContratista?         @relation("pago_contratista_comprobante")
+  anticipo                Anticipo?                @relation("anticipo_comprobante")
   /// Spec 011.
-  fondoCajaChica       FondoCajaChica?       @relation("fondo_caja_chica_comprobante")
-  ampliacionCajaChica  AmpliacionCajaChica?  @relation("ampliacion_caja_chica_comprobante")
-  gastoCajaChica       GastoCajaChica?       @relation("gasto_caja_chica_recibo")
-  reintegroCajaChica   ReintegroCajaChica?   @relation("reintegro_caja_chica_comprobante")
+  fondoCajaChica          FondoCajaChica?          @relation("fondo_caja_chica_comprobante")
+  ampliacionCajaChica     AmpliacionCajaChica?     @relation("ampliacion_caja_chica_comprobante")
+  gastoCajaChica          GastoCajaChica?          @relation("gasto_caja_chica_recibo")
+  reintegroCajaChica      ReintegroCajaChica?      @relation("reintegro_caja_chica_comprobante")
+  /// Spec 012.
+  gastoCliente            GastoCliente?            @relation("gasto_cliente_ticket")
+  movimientoCuentaCliente MovimientoCuentaCliente? @relation("movimiento_cuenta_comprobante")
 
   @@index([entidad, entidadId])
   @@map("archivos")
@@ -1156,6 +1169,8 @@ model Obra {
   anticipos          Anticipo[]
   /// Spec 011: un fondo de caja chica por obra (regla 5).
   fondoCajaChica     FondoCajaChica?
+  /// Spec 012: una cuenta del cliente por moneda (CA-1.1).
+  cuentasCliente     CuentaCliente[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -2065,10 +2080,12 @@ model CompraMaterial {
   createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  obra        Obra                  @relation(fields: [obraId], references: [id], onDelete: Restrict)
-  comprobante Archivo?              @relation("compra_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
-  pedidos     PedidoMaterialTarea[]
-  entregas    EntregaMaterial[]
+  obra         Obra                  @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  comprobante  Archivo?              @relation("compra_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  pedidos      PedidoMaterialTarea[]
+  entregas     EntregaMaterial[]
+  /// Spec 012: gasto cargado en la cuenta del cliente cuando paga el cliente.
+  gastoCliente GastoCliente?
 
   @@index([obraId, registradaEn])
   @@map("compras_material")
@@ -2577,4 +2594,205 @@ model ReintegroCajaChica {
 
   @@index([fondoId, fecha])
   @@map("reintegros_caja_chica")
+}
+
+// ── Spec 012: gastos del cliente ─────────────────────────────────────────────
+
+enum ModalidadCuentaCliente {
+  CUENTA_CORRIENTE
+  FONDO_ANTICIPADO
+
+  @@map("modalidad_cuenta_cliente")
+}
+
+enum EstadoSolicitudGasto {
+  POR_APROBAR
+  APROBADA
+  RECHAZADA
+
+  @@map("estado_solicitud_gasto")
+}
+
+enum EstadoGastoCliente {
+  CARGADO
+  PENDIENTE_ACEPTACION
+  ACEPTADO
+  RECHAZADO
+  PAGADO
+
+  @@map("estado_gasto_cliente")
+}
+
+enum OrigenGastoCliente {
+  MANUAL
+  COMPRA_MATERIAL
+
+  @@map("origen_gasto_cliente")
+}
+
+enum ANombreDe {
+  CLIENTE
+  ESTUDIO
+
+  @@map("a_nombre_de")
+}
+
+enum TipoMovimientoCuenta {
+  PAGO_SALDO
+  DEPOSITO
+  DEVOLUCION
+
+  @@map("tipo_movimiento_cuenta")
+}
+
+enum EstadoMovimientoCuenta {
+  SUBIDO
+  VALIDADO
+  RECHAZADO
+
+  @@map("estado_movimiento_cuenta")
+}
+
+/// Cuenta del cliente de una obra en una moneda (RF-1). El saldo no se guarda: se calcula (H5).
+/// `umbral` nulo usa el global (regla 6); `minimoReposicion` nulo usa el % del último depósito (H7).
+model CuentaCliente {
+  id               String                 @id @default(uuid(7)) @db.Uuid
+  obraId           String                 @map("obra_id") @db.Uuid
+  moneda           Moneda
+  modalidad        ModalidadCuentaCliente
+  umbral           Decimal?               @db.Decimal(14, 2)
+  minimoReposicion Decimal?               @map("minimo_reposicion") @db.Decimal(14, 2)
+  creadaPor        String                 @map("creada_por") @db.Uuid
+  version          Int                    @default(0)
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra        Obra                      @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  creador     Usuario                   @relation("cuenta_cliente_creada_por", fields: [creadaPor], references: [id], onDelete: Restrict)
+  cambios     CambioCuentaCliente[]
+  solicitudes SolicitudGastoCliente[]
+  gastos      GastoCliente[]
+  movimientos MovimientoCuentaCliente[]
+
+  @@unique([obraId, moneda])
+  @@map("cuentas_cliente")
+}
+
+/// Historial de la cuenta (CA-1.2): `{modalidad?, umbral?, minimoReposicion?}`, cada uno `{de, a}`.
+model CambioCuentaCliente {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  cuentaId  String   @map("cuenta_id") @db.Uuid
+  detalle   Json
+  usuarioId String   @map("usuario_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cuenta  CuentaCliente @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  usuario Usuario       @relation("cambio_cuenta_cliente_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([cuentaId, createdAt])
+  @@map("cambios_cuenta_cliente")
+}
+
+/// Solicitud de aprobación previa de un gasto (RF-3). Se usa una vez: la referencia el gasto (UNIQUE allá).
+/// CHECK en la migración: POR_APROBAR ⇔ sin respuesta; RECHAZADA ⇒ motivo.
+model SolicitudGastoCliente {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  cuentaId      String               @map("cuenta_id") @db.Uuid
+  concepto      String               @db.VarChar(200)
+  proveedor     String?              @db.VarChar(200)
+  montoEstimado Decimal              @map("monto_estimado") @db.Decimal(14, 2)
+  nota          String?              @db.VarChar(500)
+  estado        EstadoSolicitudGasto @default(POR_APROBAR)
+  solicitadaPor String               @map("solicitada_por") @db.Uuid
+  respondidaPor String?              @map("respondida_por") @db.Uuid
+  respondidaEn  DateTime?            @map("respondida_en") @db.Timestamptz(3)
+  motivo        String?
+  version       Int                  @default(0)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cuenta      CuentaCliente @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  solicitante Usuario       @relation("solicitud_gasto_cliente_solicitada_por", fields: [solicitadaPor], references: [id], onDelete: Restrict)
+  respondedor Usuario?      @relation("solicitud_gasto_cliente_respondida_por", fields: [respondidaPor], references: [id], onDelete: Restrict)
+  gasto       GastoCliente?
+
+  @@index([cuentaId, estado])
+  @@map("solicitudes_gasto_cliente")
+}
+
+/// Gasto del cliente (RF-2): manual con o sin ticket, o de una compra de la 009 (H14).
+/// CHECK en la migración: origen y compra; a nombre de; pendiente sin ticket; computable; pagado; motivo.
+model GastoCliente {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  cuentaId        String             @map("cuenta_id") @db.Uuid
+  origen          OrigenGastoCliente
+  solicitudId     String?            @unique @map("solicitud_id") @db.Uuid
+  compraId        String?            @unique @map("compra_id") @db.Uuid
+  concepto        String             @db.VarChar(200)
+  proveedor       String             @db.VarChar(200)
+  monto           Decimal            @db.Decimal(14, 2)
+  fecha           DateTime           @db.Date
+  aNombreDe       ANombreDe?         @map("a_nombre_de")
+  ticketArchivoId String?            @unique @map("ticket_archivo_id") @db.Uuid
+  estado          EstadoGastoCliente
+  /// Desde cuándo suma al saldo; ordena la imputación (H4, H5).
+  computableEn    DateTime?          @map("computable_en") @db.Timestamptz(3)
+  cargadoPor      String             @map("cargado_por") @db.Uuid
+  aceptadoPor     String?            @map("aceptado_por") @db.Uuid
+  aceptadoEn      DateTime?          @map("aceptado_en") @db.Timestamptz(3)
+  rechazadoPor    String?            @map("rechazado_por") @db.Uuid
+  rechazadoEn     DateTime?          @map("rechazado_en") @db.Timestamptz(3)
+  motivoRechazo   String?            @map("motivo_rechazo")
+  pagadoEn        DateTime?          @map("pagado_en") @db.Timestamptz(3)
+  version         Int                @default(0)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cuenta     CuentaCliente          @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  solicitud  SolicitudGastoCliente? @relation(fields: [solicitudId], references: [id], onDelete: Restrict)
+  compra     CompraMaterial?        @relation(fields: [compraId], references: [id], onDelete: Restrict)
+  ticket     Archivo?               @relation("gasto_cliente_ticket", fields: [ticketArchivoId], references: [id], onDelete: Restrict)
+  cargador   Usuario                @relation("gasto_cliente_cargado_por", fields: [cargadoPor], references: [id], onDelete: Restrict)
+  aceptador  Usuario?               @relation("gasto_cliente_aceptado_por", fields: [aceptadoPor], references: [id], onDelete: Restrict)
+  rechazador Usuario?               @relation("gasto_cliente_rechazado_por", fields: [rechazadoPor], references: [id], onDelete: Restrict)
+
+  @@index([cuentaId, estado])
+  @@index([cuentaId, computableEn, id])
+  @@map("gastos_cliente")
+}
+
+/// Pago del saldo, depósito al fondo o devolución (RF-4, RF-5, H8): cobro propio de la cuenta (regla 5).
+/// CHECK en la migración: validado con monto y fecha; recibo REC solo en cobros validados; devolución validada sin recibo; motivo.
+model MovimientoCuentaCliente {
+  id                   String                 @id @default(uuid(7)) @db.Uuid
+  cuentaId             String                 @map("cuenta_id") @db.Uuid
+  tipo                 TipoMovimientoCuenta
+  estado               EstadoMovimientoCuenta
+  montoDeclarado       Decimal                @map("monto_declarado") @db.Decimal(14, 2)
+  /// Monto acreditado al validar.
+  monto                Decimal?               @db.Decimal(14, 2)
+  fecha                DateTime               @db.Date
+  fechaAcreditacion    DateTime?              @map("fecha_acreditacion") @db.Date
+  medio                MedioPago
+  comprobanteArchivoId String                 @unique @map("comprobante_archivo_id") @db.Uuid
+  subidoPor            String                 @map("subido_por") @db.Uuid
+  revisadoPor          String?                @map("revisado_por") @db.Uuid
+  revisadoEn           DateTime?              @map("revisado_en") @db.Timestamptz(3)
+  motivoRechazo        String?                @map("motivo_rechazo")
+  reciboNumero         String?                @unique @map("recibo_numero")
+  reciboPdfKey         String?                @map("recibo_pdf_key")
+  reciboEmitidoEn      DateTime?              @map("recibo_emitido_en") @db.Timestamptz(3)
+  version              Int                    @default(0)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cuenta      CuentaCliente @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  comprobante Archivo       @relation("movimiento_cuenta_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  subidor     Usuario       @relation("movimiento_cuenta_cliente_subido_por", fields: [subidoPor], references: [id], onDelete: Restrict)
+  revisor     Usuario?      @relation("movimiento_cuenta_cliente_revisado_por", fields: [revisadoPor], references: [id], onDelete: Restrict)
+
+  @@index([cuentaId, estado])
+  @@index([estado])
+  @@map("movimientos_cuenta_cliente")
 }
