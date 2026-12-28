@@ -244,8 +244,12 @@ export class PedidosMaterial {
     }));
   }
 
-  /** Pestaña Materiales: Arquitecta todo; Administración, compras y entregas (CA-3.5). */
+  /**
+   * Pestaña Materiales: Arquitecta todo; Administración, compras y entregas
+   * (CA-3.5); el contratista, lo de sus tareas sin dinero (regla 1).
+   */
   async vistaDeObra(u: UsuarioActual, obraId: string) {
+    if (u.perfil === 'CONTRATISTA') return this.vistaDelContratista(u, obraId);
     if (u.perfil !== 'ARQUITECTA' && u.perfil !== 'ADMINISTRACION')
       throw new ErrorNegocio('NO_ENCONTRADO');
     await this.acceso.obra(u, obraId);
@@ -267,6 +271,40 @@ export class PedidosMaterial {
       ...pedidos,
       compras: compras.map(compraVista),
       entregas: entregas.map((e) => entregaVista(e, arq ? 'ARQ' : 'ADM')),
+    };
+  }
+
+  private async vistaDelContratista(u: UsuarioActual, obraId: string) {
+    const suyas = { contratistaId: u.id, cerradaEn: null };
+    const tareas = await this.prisma.tarea.findMany({
+      where: { obraId, asignacionVigente: suyas },
+      select: { id: true },
+    });
+    if (tareas.length === 0) throw new ErrorNegocio('NO_ENCONTRADO');
+    const ids = tareas.map((t) => t.id);
+    const [pedidos, entregas] = await Promise.all([
+      this.prisma.pedidoMaterialTarea.findMany({
+        where: { tareaId: { in: ids } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.entregaMaterial.findMany({
+        where: {
+          obraId,
+          estado: { not: 'CANCELADA' },
+          OR: [
+            { receptorUsuarioId: u.id },
+            { pedidos: { some: { pedido: { tareaId: { in: ids } } } } },
+          ],
+        },
+        include: INCLUDE_ENTREGA,
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+    return {
+      pedidos: pedidos.map(pedidoVista),
+      listaCompras: [],
+      compras: [],
+      entregas: entregas.map((e) => entregaVista(e, 'CONT')),
     };
   }
 

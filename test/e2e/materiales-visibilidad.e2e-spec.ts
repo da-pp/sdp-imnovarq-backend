@@ -78,9 +78,20 @@ describe('Visibilidad de materiales por perfil (regla 1)', () => {
       o.contratista,
     );
     for (const c of DINERO) expect(claves(d.body).has(c), c).toBe(false);
-    expect([403, 404]).toContain(
-      (await api.get(`/obras/${o.obra.id}/materiales`, o.contratista)).status,
-    );
+    // Su pestaña Materiales: sus pedidos y entregas, sin compras ni dinero.
+    const tab = await api.get(`/obras/${o.obra.id}/materiales`, o.contratista);
+    expect(tab.status, JSON.stringify(tab.body)).toBe(200);
+    expect(tab.body.pedidos).toHaveLength(2);
+    expect(tab.body.compras).toEqual([]);
+    expect(tab.body.entregas.map((e: { id: string }) => e.id)).toEqual([
+      o.entregaId,
+    ]);
+    for (const c of DINERO.filter((x) => x !== 'compra'))
+      expect(claves(tab.body.entregas).has(c), c).toBe(false);
+    const ajeno = await sesionComo(ctx, 'CONTRATISTA');
+    expect(
+      (await api.get(`/obras/${o.obra.id}/materiales`, ajeno)).status,
+    ).toBe(404);
     expect((await api.get('/compras', o.contratista)).status).toBe(403);
     const comp = await ctx
       .http()
