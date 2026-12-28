@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
+import { AccesoLegajos } from './acceso.js';
+import { RegistroArchivosLegajos } from './archivos/registro.js';
 import { LegajosPuertosModule } from './legajos-puertos.module.js';
+import { LegajosController } from './legajos/legajos.controller.js';
+import { LegajosService } from './legajos/legajos.service.js';
 import { ParametrosLegajos } from './parametros.js';
 
 /**
@@ -9,7 +13,13 @@ import { ParametrosLegajos } from './parametros.js';
  */
 @Module({
   imports: [LegajosPuertosModule, ArchivosModule],
-  providers: [ParametrosLegajos],
+  controllers: [LegajosController],
+  providers: [
+    ParametrosLegajos,
+    AccesoLegajos,
+    RegistroArchivosLegajos,
+    LegajosService,
+  ],
   exports: [ParametrosLegajos],
 })
 export class LegajosModule {}
