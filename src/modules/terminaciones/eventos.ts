@@ -1,9 +1,8 @@
 /**
  * Eventos de terminaciones (plan 013 §6.8), por el outbox. Payload solo con
- * ids; clave `terminaciones-obra-<obraId>` (N-022). Solo se declaran: se
- * emiten recién con sus consumidores (`terminaciones-avisos` y los de
- * `google-calendar`, T010 y T011), para que ningún tópico quede sin
- * consumidor (N-031).
+ * ids; clave `terminaciones-obra-<obraId>` (N-022). Cada tópico tiene su
+ * consumidor (N-031): `terminaciones-avisos` para todos y `google-calendar`
+ * para los de visitas.
  */
 export const EVENTOS_TERMINACIONES = {
   seleccionEnviada: 'terminaciones.seleccion-enviada',
@@ -25,3 +24,6 @@ export type EventoComentario = { comentarioId: string };
 
 /** visita-agendada, visita-modificada y visita-cancelada. */
 export type EventoVisita = { visitaId: string };
+
+/** Cola BullMQ del barrido horario de recordatorios (CA-2.2, CA-5.1b). */
+export const COLA_TERMINACIONES = 'terminaciones';

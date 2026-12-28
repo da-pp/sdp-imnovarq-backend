@@ -98,3 +98,57 @@ export const filtroFoto = z.strictObject({
     .describe('La miniatura WebP (404 mientras se genera)'),
 });
 export type FiltroFoto = z.infer<typeof filtroFoto>;
+
+// ── Visitas de compras (plan §6.5, H13) ──────────────────────────────────────
+
+const inicio = z.iso
+  .datetime({ offset: true })
+  .transform((v) => new Date(v))
+  .describe('Inicio (futuro)');
+const duracionMin = z
+  .number()
+  .int()
+  .min(15)
+  .max(480)
+  .describe('Minutos, de 15 a 480 (120 por defecto)');
+const lugar = texto(300);
+const lista = z
+  .array(texto(200))
+  .min(1)
+  .max(30)
+  .describe('De 1 a 30 líneas de hasta 200 caracteres');
+
+/** POST /obras/:obraId/visitas-compras (CA-5.1). */
+export const nuevaVisita = z.strictObject({
+  id: idDelCliente,
+  inicio,
+  duracionMin: duracionMin.optional(),
+  lugar,
+  lista,
+});
+export type NuevaVisita = z.infer<typeof nuevaVisita>;
+
+/** PATCH /visitas-compras/:id: renueva la programación y el recordatorio. */
+export const edicionVisita = z.strictObject({
+  version,
+  inicio: inicio.optional(),
+  duracionMin: duracionMin.optional(),
+  lugar: lugar.optional(),
+  lista: lista.optional(),
+});
+export type EdicionVisita = z.infer<typeof edicionVisita>;
+
+const DIA_MS = 86_400_000;
+
+/** GET /visitas-compras?desde&hasta: el rango de `/agenda` (hasta 62 días, N-062). */
+export const rangoVisitas = z
+  .strictObject({
+    desde: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
+    hasta: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
+  })
+  .refine(
+    (r) =>
+      r.hasta > r.desde && r.hasta.getTime() - r.desde.getTime() <= 62 * DIA_MS,
+    'el rango va de desde a hasta y abarca hasta 62 días',
+  );
+export type RangoVisitas = z.infer<typeof rangoVisitas>;

@@ -197,3 +197,19 @@ export const terminacionesObra = esquema(
   ]),
   'Selecciones y visitas de la obra con la proyección del rol; el Diseñador no recibe visitas (plan §6.3)',
 );
+
+export const visitasAgenda = esquema(
+  'VisitasComprasAgenda',
+  z.array(
+    z.strictObject({
+      id: z.uuid(),
+      obra: z.strictObject({ id: z.uuid(), nombre: z.string() }),
+      inicio: instante,
+      fin: instante,
+      lugar: z.string(),
+      lista: z.array(z.string()),
+      estado: z.enum(['AGENDADA', 'CANCELADA']),
+    }),
+  ),
+  'Visitas de compras agendadas del rango, para la agenda de la Arquitecta (N-062)',
+);

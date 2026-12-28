@@ -3,6 +3,7 @@
 // compra, visitas de compras y lista de compras), todo por la API. Reutiliza
 // las obras, contactos, descargas, auditoría y emails del apoyo de la 012.
 import { randomUUID } from 'node:crypto';
+import { BarridoTerminaciones } from '../../../src/modules/terminaciones/avisos/barrido.js';
 import type { Contexto } from './app-de-prueba.js';
 import { apiGastosCliente } from './gastos-cliente.js';
 import { apiLegajos, PDF } from './legajos.js';
@@ -21,14 +22,6 @@ export const nroRecibo = (numero: string) => Number(numero.split('-')[2]);
 
 const HORA = 3_600_000;
 export const DIA = 24 * HORA;
-
-/**
- * El barrido horario de terminaciones (T011) todavía no existe: se importa en
- * tiempo de ejecución para que el apoyo compile. T011 puede pasarlo a un
- * import estático de `BarridoTerminaciones`.
- */
-const RUTA_BARRIDO = '../../../src/modules/terminaciones/avisos/barrido.js';
-type Barrido = { recordatorios(): Promise<unknown> };
 
 export type Categoria =
   'BANO' | 'COCINA' | 'ILUMINACION' | 'ACCESORIOS' | 'REVESTIMIENTOS';
@@ -597,10 +590,7 @@ export function apiTerminaciones(ctx: Contexto, arq: Sesion, adm: Sesion) {
 
   /** Corre el barrido de recordatorios (selecciones y visitas) una vez. */
   async function barrido() {
-    const m = (await import(/* @vite-ignore */ RUTA_BARRIDO)) as {
-      BarridoTerminaciones: abstract new (...a: never[]) => Barrido;
-    };
-    await ctx.app.get(m.BarridoTerminaciones).recordatorios();
+    await ctx.app.get(BarridoTerminaciones).recordatorios();
   }
 
   return {

@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { CatalogoEstudioPuertosModule } from '../catalogo-estudio/catalogo-estudio-puertos.module.js';
@@ -7,9 +8,16 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { AccesoTerminaciones } from './acceso.js';
 import { RegistroArchivosTerminaciones } from './archivos/registro.js';
 import { AvisosTerminaciones } from './avisos/avisos.service.js';
+import {
+  BarridoTerminaciones,
+  TrabajosTerminaciones,
+} from './avisos/barrido.js';
+import { COLA_TERMINACIONES } from './eventos.js';
 import { ParametrosTerminaciones } from './parametros.js';
 import { SeleccionesTerminacionesController } from './selecciones/selecciones-terminaciones.controller.js';
 import { SeleccionesService } from './selecciones/selecciones.service.js';
+import { VisitasComprasController } from './visitas/visitas-compras.controller.js';
+import { VisitasService } from './visitas/visitas.service.js';
 
 /**
  * Spec 013 (plan §4): selecciones de terminaciones con opciones libres o del
@@ -24,8 +32,9 @@ import { SeleccionesService } from './selecciones/selecciones.service.js';
     ObrasModule,
     ArchivosModule,
     ClientesModule,
+    BullModule.registerQueue({ name: COLA_TERMINACIONES }),
   ],
-  controllers: [SeleccionesTerminacionesController],
+  controllers: [SeleccionesTerminacionesController, VisitasComprasController],
   providers: [
     ParametrosTerminaciones,
     AccesoCobros,
@@ -33,6 +42,9 @@ import { SeleccionesService } from './selecciones/selecciones.service.js';
     RegistroArchivosTerminaciones,
     SeleccionesService,
     AvisosTerminaciones,
+    VisitasService,
+    BarridoTerminaciones,
+    TrabajosTerminaciones,
   ],
 })
 export class TerminacionesModule {}

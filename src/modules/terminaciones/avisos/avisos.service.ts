@@ -9,6 +9,7 @@ import {
   EVENTOS_TERMINACIONES,
   type EventoComentario,
   type EventoSeleccion,
+  type EventoVisita,
 } from '../eventos.js';
 
 const PERSONA = { id: true, email: true, nombre: true } as const;
@@ -191,4 +192,71 @@ export class AvisosTerminaciones {
       },
     });
   }
+
+  /** CA-5.1b: VISITA_COMPRAS_* al titular, con fecha, lugar y lista. */
+  private async avisarVisita(
+    visitaId: string,
+    tipo:
+      | 'VISITA_COMPRAS_AGENDADA'
+      | 'VISITA_COMPRAS_MODIFICADA'
+      | 'VISITA_COMPRAS_CANCELADA',
+  ) {
+    const v = await this.prisma.visitaCompras.findUnique({
+      where: { id: visitaId },
+      select: VISITA,
+    });
+    const para = v && destinoTitular(v.obra.cliente);
+    if (!v || !para) return;
+    await this.notificador.enviar({
+      tipo,
+      para: para.email,
+      datos: datosVisita(v, para),
+    });
+  }
+
+  @OnOutboxMessage(EVENTOS_TERMINACIONES.visitaAgendada, {
+    consumer: 'terminaciones-avisos',
+  })
+  alAgendarVisita({ visitaId }: EventoVisita): Promise<void> {
+    return this.avisarVisita(visitaId, 'VISITA_COMPRAS_AGENDADA');
+  }
+
+  @OnOutboxMessage(EVENTOS_TERMINACIONES.visitaModificada, {
+    consumer: 'terminaciones-avisos',
+  })
+  alModificarVisita({ visitaId }: EventoVisita): Promise<void> {
+    return this.avisarVisita(visitaId, 'VISITA_COMPRAS_MODIFICADA');
+  }
+
+  @OnOutboxMessage(EVENTOS_TERMINACIONES.visitaCancelada, {
+    consumer: 'terminaciones-avisos',
+  })
+  alCancelarVisita({ visitaId }: EventoVisita): Promise<void> {
+    return this.avisarVisita(visitaId, 'VISITA_COMPRAS_CANCELADA');
+  }
 }
+
+/** La visita con su obra y el titular (avisos y barrido). */
+export const VISITA = {
+  id: true,
+  inicio: true,
+  lugar: true,
+  lista: true,
+  motivoCancelacion: true,
+  obra: OBRA_CON_TITULAR,
+} satisfies Prisma.VisitaComprasSelect;
+
+/** Datos de los emails de la visita (las plantillas usan fecha, lugar y lista). */
+export const datosVisita = (
+  v: Prisma.VisitaComprasGetPayload<{ select: typeof VISITA }>,
+  para: Destino,
+) => ({
+  destinatario: para.nombre,
+  visitaId: v.id,
+  inicio: v.inicio.toISOString(),
+  lugar: v.lugar,
+  lista: v.lista,
+  motivo: v.motivoCancelacion,
+  obra: v.obra.nombre,
+  obraId: v.obra.id,
+});
