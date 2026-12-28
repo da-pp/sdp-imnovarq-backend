@@ -30,6 +30,7 @@ import { DisenoModule } from './modules/diseno/diseno.module.js';
 import { MaterialesModule } from './modules/materiales/materiales.module.js';
 import { LegajosModule } from './modules/legajos/legajos.module.js';
 import { PagosContratistasModule } from './modules/pagos-contratistas/pagos-contratistas.module.js';
+import { CajaChicaModule } from './modules/caja-chica/caja-chica.module.js';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { PagosContratistasModule } from './modules/pagos-contratistas/pagos-cont
     MaterialesModule,
     LegajosModule,
     PagosContratistasModule,
+    CajaChicaModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

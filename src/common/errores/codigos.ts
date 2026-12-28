@@ -314,6 +314,28 @@ export const CATALOGO_ERRORES = {
     status: 422,
     titulo: 'Subí el comprobante de la transferencia o el recibo firmado',
   },
+  // Spec 011
+  FONDO_EXISTENTE: {
+    status: 409,
+    titulo: 'Esta obra ya tiene un fondo; podés ampliarlo',
+  },
+  FONDO_MODIFICADO: {
+    status: 409,
+    titulo: 'El fondo cambió mientras lo mirabas; recargalo',
+  },
+  GASTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El gasto cambió mientras lo mirabas; recargalo',
+  },
+  RESPONSABLE_INVALIDO: {
+    status: 422,
+    titulo:
+      'El responsable tiene que ser Arquitecta, Administración o Diseñador con cuenta activa',
+  },
+  GASTOS_DE_OTRO_FONDO: {
+    status: 422,
+    titulo: 'Un reintegro junta gastos de un solo fondo',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;
