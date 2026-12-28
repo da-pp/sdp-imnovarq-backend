@@ -348,6 +348,38 @@ describe('Pagos a contratistas y anticipos (RF-8, RF-9)', () => {
     });
   });
 
+  it('una tarea sin monto al contratista no se paga como $0 (T033)', async () => {
+    const c = await contratista();
+    const t = await api.tareaAprobada(obraA.id, c.usuario.id, '0.00');
+    esProblema(
+      await api.post(
+        '/pagos-contratistas/propuesta',
+        {
+          contratistaId: c.usuario.id,
+          tareaIds: [t.id],
+        },
+        adm,
+      ),
+      400,
+      'VALIDACION',
+    );
+    esProblema(
+      await api.pagar(
+        api.cuerpoPago({
+          contratistaId: c.usuario.id,
+          tareaIds: [t.id],
+          medio: 'EFECTIVO',
+        }),
+      ),
+      400,
+      'VALIDACION',
+    );
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: t.id } }))
+        .estado,
+    ).toBe('APROBADA');
+  });
+
   it('pagar dos veces da 409; el reintento con el mismo id da 200; otro cuerpo con ese id, 409 ID_EN_USO (CA-8.4)', async () => {
     const c = await contratista();
     const t = await api.tareaAprobada(obraA.id, c.usuario.id, '250.00');

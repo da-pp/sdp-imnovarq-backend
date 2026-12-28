@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { aliasCbu, cbu } from '../../common/validacion/cbu.js';
 import { cuitValido, soloDigitos } from '../../common/validacion/documento.js';
+import { hoyEnArgentina } from '../cobros/disparadores/fechas.js';
 
 const id = z.uuid();
 const version = z
@@ -24,12 +25,11 @@ const cuit = z
   .transform(soloDigitos)
   .refine(cuitValido, 'el CUIT no es válido');
 
-const fechaPasada = z.iso
-  .date()
-  .refine(
-    (d) => d <= new Date().toISOString().slice(0, 10),
-    'no puede ser futura',
-  );
+const fechaPasada = z.iso.date().refine(
+  // T033: contra el día de Argentina, no la fecha UTC del servidor.
+  (d) => d <= hoyEnArgentina(new Date()).toISOString().slice(0, 10),
+  'no puede ser futura',
+);
 
 /** Monotributo o responsable inscripto (CA-1.1; CHECK de la tabla). */
 export const condicionIva = z.enum(['MONOTRIBUTO', 'RESPONSABLE_INSCRIPTO']);

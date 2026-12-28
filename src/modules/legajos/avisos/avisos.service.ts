@@ -47,8 +47,9 @@ export class AvisosLegajos {
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
-  private arquitecta(): Promise<Para | null> {
-    return this.prisma.usuario.findFirst({
+  /** Todas las Arquitectas activas (T033). */
+  private arquitectas(): Promise<Para[]> {
+    return this.prisma.usuario.findMany({
       where: { perfil: 'ARQUITECTA', estado: 'ACTIVA' },
       select: { email: true, nombre: true },
     });
@@ -116,20 +117,21 @@ export class AvisosLegajos {
       if (d.ayudante) return;
       const tareas = await this.tareasFuturas(d.legajo.usuarioId, hoy);
       if (!tareas.length) return;
-      await this.enviar(await this.arquitecta(), {
-        tipo: 'CONTRATISTA_NO_HABILITADO',
-        datos: {
-          contratista: persona,
-          documento,
-          legajoId: d.legajoId,
-          tareas,
-        },
-      });
+      for (const para of await this.arquitectas())
+        await this.enviar(para, {
+          tipo: 'CONTRATISTA_NO_HABILITADO',
+          datos: {
+            contratista: persona,
+            documento,
+            legajoId: d.legajoId,
+            tareas,
+          },
+        });
       return;
     }
     const destinatarios = [
       ...(await this.administracion()),
-      await this.arquitecta(),
+      ...(await this.arquitectas()),
     ];
     for (const para of destinatarios)
       await this.enviar(
@@ -152,7 +154,12 @@ export class AvisosLegajos {
       where: {
         contratistaPrevistoId: usuarioId,
         estado: { in: [...ABIERTAS] },
-        ocupaciones: { some: { fecha: { gte: aFecha(hoy) } } },
+        // T033: con turno desde hoy, o con inicio previsto desde hoy aunque
+        // todavía no tenga turnos calculados.
+        OR: [
+          { ocupaciones: { some: { fecha: { gte: aFecha(hoy) } } } },
+          { inicio: { gte: aFecha(hoy) } },
+        ],
       },
       select: {
         titulo: true,
@@ -170,7 +177,7 @@ export class AvisosLegajos {
       .map((t) => ({
         obra: t.obra.nombre,
         tarea: t.titulo,
-        inicio: aDiaONull(t.inicio) ?? aDia(t.ocupaciones[0].fecha),
+        inicio: aDiaONull(t.inicio) ?? aDia(t.ocupaciones[0]!.fecha),
       }))
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
   }

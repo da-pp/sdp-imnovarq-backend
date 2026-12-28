@@ -66,12 +66,21 @@ type TareaElegida = {
   aprobadaEn: Date | null;
 };
 
-const paraPago = (t: TareaElegida): TareaParaPago => ({
-  id: t.id,
-  obraId: t.obraId,
-  monto: pesos(t.montoContratista ?? '0'),
-  aprobadaEn: t.aprobadaEn?.toISOString() ?? '',
-});
+const paraPago = (t: TareaElegida): TareaParaPago => {
+  // T033: una tarea sin monto al contratista no se paga como $0.
+  if (t.montoContratista == null || Number(t.montoContratista.toString()) <= 0)
+    throw new ErrorNegocio(
+      'VALIDACION',
+      'La tarea no tiene monto para el contratista: cargalo en el cronograma',
+      { errores: [{ campo: 'tareaIds', mensaje: `tarea ${t.id} sin monto` }] },
+    );
+  return {
+    id: t.id,
+    obraId: t.obraId,
+    monto: pesos(t.montoContratista ?? '0'),
+    aprobadaEn: t.aprobadaEn?.toISOString() ?? '',
+  };
+};
 
 /** Suma los descuentos por anticipo, en el orden en que llegaron. */
 function agrupar(descuentos: readonly Descuento[]): Descuento[] {
