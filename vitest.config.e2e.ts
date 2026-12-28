@@ -10,6 +10,8 @@ export default defineConfig({
     globalSetup: ['./test/e2e/contenedores.ts'],
     setupFiles: ['./test/e2e/entorno.ts'],
     hookTimeout: 120_000,
+    // Con la suite completa en una sola base, algunos tests pasan de 5 s (T018 de la 011).
+    testTimeout: 20_000,
     // Una sola base compartida: los archivos corren de a uno.
     fileParallelism: false,
     env: {

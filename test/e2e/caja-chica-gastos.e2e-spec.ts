@@ -173,6 +173,35 @@ describe('Caja chica: gastos (RF-2)', () => {
     expect(rend.body.gastos.map((g: Gasto) => g.id)).toEqual([id]);
   });
 
+  it('el reintento de quien ya cargó el gasto lo recibe aunque cambie el responsable (T018, Const. VI)', async () => {
+    const { obra, d, fondoId } = await conFondo();
+    const reciboId = await api.subirRecibo(obra.id, d.sesion);
+    const cuerpo = {
+      id: randomUUID(),
+      concepto: 'Cinta',
+      monto: '100.00',
+      fecha: diaArgentina(-1),
+      proveedor: 'Ferretería',
+      reciboId,
+    };
+    const url = `/caja-chica/fondos/${fondoId}/gastos`;
+    expect((await api.post(url, cuerpo, d.sesion)).status).toBe(201);
+    const otro = await disenador();
+    expect(
+      (await api.cambiarResponsable(fondoId, otro.usuario.id)).status,
+    ).toBe(200);
+    const r = await api.post(url, cuerpo, d.sesion);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.gasto.id).toBe(cuerpo.id);
+    // Un gasto nuevo del responsable anterior ya no se acepta.
+    const nuevo = await api.post(
+      url,
+      { ...cuerpo, id: randomUUID() },
+      d.sesion,
+    );
+    expect(nuevo.status).toBe(404);
+  });
+
   it('el recibo puede ser PDF (H4)', async () => {
     const { obra, d, fondoId } = await conFondo();
     const reciboId = await api.subirRecibo(obra.id, d.sesion, { pdf: true });

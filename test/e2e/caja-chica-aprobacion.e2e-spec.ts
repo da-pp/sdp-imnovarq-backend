@@ -240,7 +240,12 @@ describe('Caja chica: aprobación de gastos (RF-3)', () => {
   });
 
   it('con la obra cancelada o cerrada se sigue aprobando y rechazando (CA-3.3, H13)', async () => {
-    for (const estado of ['CANCELADA', 'CERRADA', 'FINALIZADA'] as const) {
+    for (const estado of [
+      'CANCELADA',
+      'CERRADA',
+      'FINALIZADA',
+      'EN_GARANTIA',
+    ] as const) {
       const { obra, d, fondoId } = await conGasto();
       const g2 = await api.cargarGasto(fondoId, obra.id, d.sesion);
       const g1 = (await api.rendicion(obra.id, arq)).body.gastos[0] as Gasto;

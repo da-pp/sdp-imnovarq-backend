@@ -282,7 +282,12 @@ describe('Caja chica: reintegros (RF-4)', () => {
   });
 
   it('con la obra cancelada o cerrada se reintegra (CA-3.3); sin email si Administración es la responsable (H8)', async () => {
-    for (const estado of ['CANCELADA', 'CERRADA'] as const) {
+    for (const estado of [
+      'CANCELADA',
+      'CERRADA',
+      'FINALIZADA',
+      'EN_GARANTIA',
+    ] as const) {
       const { obra, fondoId, gasto } = await conFondo();
       const g = await gasto('100.00');
       const comprobanteId = await api.subirComprobante(obra.id);

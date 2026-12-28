@@ -78,7 +78,15 @@ export class GastosService {
       select: { id: true, obraId: true, responsableId: true },
     });
     if (!fondo) throw new ErrorNegocio('NO_ENCONTRADO');
-    exigirResponsable(u, fondo);
+    // T018 (R4): el reintento sin conexión de quien ya cargó este gasto
+    // recibe el gasto aunque el fondo haya cambiado de responsable (Const. VI).
+    const yaCargado =
+      g.id &&
+      (await this.prisma.gastoCajaChica.findFirst({
+        where: { id: g.id, fondoId, cargadoPor: u.id },
+        select: { id: true },
+      }));
+    if (!yaCargado) exigirResponsable(u, fondo);
     const pedido = {
       fondoId,
       concepto: g.concepto,
