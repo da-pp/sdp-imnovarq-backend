@@ -6,6 +6,7 @@ import {
   esperarA,
   esProblema,
 } from './apoyo/app-de-prueba.js';
+import { apiIncidencias } from './apoyo/incidencias.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { apiTareas } from './apoyo/tareas.js';
 import { BarridoTareas } from '../../src/modules/tareas/avisos/trabajos.js';
@@ -175,39 +176,37 @@ describe('Respuesta del contratista (RF-3)', () => {
     esProblema(await api.accion(tareaId, 'iniciar', arq), 403, 'SIN_PERMISO');
   });
 
-  it('bloquear y desbloquear: el contratista bloquea, solo la Arquitecta desbloquea (CA-8.3, CA-8.4)', async () => {
-    const { obra, tareaId, contratista } = await api.obraAceptada();
-    esProblema(
-      await api.accion(tareaId, 'bloquear', contratista, {
-        motivo: 'Falta material',
-      }),
-      409,
-      'TRANSICION_INVALIDA',
+  it('bloquear y desbloquear por incidencia: el contratista bloquea su tarea en curso, el responsable la destraba al resolver (CA-8.4, 015 CA-4.1 y CA-4.2)', async () => {
+    const inc = apiIncidencias(
+      ctx,
+      arq,
+      await sesionComo(ctx, 'ADMINISTRACION'),
     );
+    const { obra, tareaId, contratista } = await api.obraAceptada();
+    const bloquear = () =>
+      inc.abrir(
+        obra.id,
+        { tipo: 'BLOQUEO_TAREA', tareaId, descripcion: 'Falta material' },
+        contratista,
+      );
+    esProblema(await bloquear(), 409, 'TRANSICION_INVALIDA');
     await ctx.prisma.obra.update({
       where: { id: obra.id },
       data: { estado: 'EN_CURSO' },
     });
     await api.accion(tareaId, 'iniciar', contratista);
-    const b = await api.accion(tareaId, 'bloquear', contratista, {
-      motivo: 'Falta material',
-    });
-    expect(b.status, JSON.stringify(b.body)).toBe(200);
-    expect(b.body.estado).toBe('BLOQUEADA');
-    await esperarA(
-      async () =>
-        ctx.dobles.notificador.de(arq.email, 'TAREA_BLOQUEADA').length > 0,
-    );
-    esProblema(
-      await api.accion(tareaId, 'desbloquear', contratista),
-      403,
-      'SIN_PERMISO',
-    );
-    const d = await api.accion(tareaId, 'desbloquear', arq, {
-      comentario: 'Llegó',
-    });
+    const b = await bloquear();
+    expect(b.status, JSON.stringify(b.body)).toBe(201);
+    const estado = async () =>
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: tareaId } }))
+        .estado;
+    expect(await estado()).toBe('BLOQUEADA');
+    // Quien la abrió no la resuelve: la Arquitecta se la asigna (015 CA-3.2).
+    esProblema(await inc.resolver(b.body.id, contratista), 403, 'SIN_PERMISO');
+    expect((await inc.asignar(b.body.id, arq.usuarioId)).status).toBe(200);
+    const d = await inc.resolver(b.body.id, arq, { comentario: 'Llegó' });
     expect(d.status, JSON.stringify(d.body)).toBe(200);
-    expect(d.body.estado).toBe('EN_CURSO');
+    expect(await estado()).toBe('EN_CURSO');
     await esperarA(
       async () =>
         ctx.dobles.notificador.de(contratista.email, 'TAREA_DESBLOQUEADA')

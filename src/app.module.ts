@@ -27,6 +27,16 @@ import { ObrasModule } from './modules/obras/obras.module.js';
 import { CronogramaModule } from './modules/cronograma/cronograma.module.js';
 import { TareasModule } from './modules/tareas/tareas.module.js';
 import { DisenoModule } from './modules/diseno/diseno.module.js';
+import { MaterialesModule } from './modules/materiales/materiales.module.js';
+import { LegajosModule } from './modules/legajos/legajos.module.js';
+import { PagosContratistasModule } from './modules/pagos-contratistas/pagos-contratistas.module.js';
+import { CajaChicaModule } from './modules/caja-chica/caja-chica.module.js';
+import { GastosClienteModule } from './modules/gastos-cliente/gastos-cliente.module.js';
+import { CatalogoEstudioModule } from './modules/catalogo-estudio/catalogo-estudio.module.js';
+import { TerminacionesModule } from './modules/terminaciones/terminaciones.module.js';
+import { ProveedoresModule } from './modules/proveedores/proveedores.module.js';
+import { EncargosModule } from './modules/encargos/encargos.module.js';
+import { IncidenciasModule } from './modules/incidencias/incidencias.module.js';
 
 @Module({
   imports: [
@@ -53,6 +63,16 @@ import { DisenoModule } from './modules/diseno/diseno.module.js';
     CronogramaModule,
     TareasModule,
     DisenoModule,
+    MaterialesModule,
+    LegajosModule,
+    PagosContratistasModule,
+    CajaChicaModule,
+    GastosClienteModule,
+    CatalogoEstudioModule,
+    TerminacionesModule,
+    ProveedoresModule,
+    EncargosModule,
+    IncidenciasModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

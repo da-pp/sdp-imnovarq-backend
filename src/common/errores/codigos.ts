@@ -226,7 +226,8 @@ export const CATALOGO_ERRORES = {
   // Spec 007
   CONTRATISTA_NO_HABILITADO: {
     status: 422,
-    titulo: 'El contratista no está habilitado (ART o seguro vencidos)',
+    titulo:
+      'El contratista no está habilitado (legajo incompleto o documentación vencida)',
   },
   REASIGNACION_REQUERIDA: {
     status: 409,
@@ -262,9 +263,196 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'Los materiales de la tarea todavía no se entregaron',
   },
+  // Spec 009
+  PEDIDO_MODIFICADO: {
+    status: 409,
+    titulo: 'El pedido cambió mientras lo mirabas; recargalo',
+  },
+  ENTREGA_MODIFICADA: {
+    status: 409,
+    titulo: 'La entrega cambió mientras la mirabas; recargala',
+  },
+  PEDIDOS_DE_OTRA_OBRA: {
+    status: 422,
+    titulo: 'Una compra junta pedidos de una sola obra',
+  },
+  FRANJA_FUERA_DE_REGLAMENTO: {
+    status: 422,
+    titulo: 'La franja está fuera de los horarios permitidos; indicá el motivo',
+  },
+  COMPROBANTE_INVALIDO: {
+    status: 422,
+    titulo: 'El comprobante no corresponde a esta obra',
+  },
   CANTIDADES_NO_CUADRAN: {
     status: 422,
     titulo: 'Las cantidades repartidas no suman lo que tenía la tarea',
+  },
+  // Spec 010
+  LEGAJO_MODIFICADO: {
+    status: 409,
+    titulo: 'El legajo cambió mientras lo mirabas; recargalo',
+  },
+  AYUDANTE_MODIFICADO: {
+    status: 409,
+    titulo: 'El ayudante cambió mientras lo mirabas; recargalo',
+  },
+  CAMBIO_CBU_PENDIENTE: {
+    status: 409,
+    titulo: 'Ya hay un cambio de CBU pendiente de confirmación',
+  },
+  TAREAS_DE_OTRO_CONTRATISTA: {
+    status: 422,
+    titulo: 'Un pago junta tareas de un solo contratista',
+  },
+  DESCUENTO_INVALIDO: {
+    status: 422,
+    titulo:
+      'El descuento supera el saldo del anticipo o el total de las tareas',
+  },
+  COMPROBANTE_REQUERIDO: {
+    status: 422,
+    titulo: 'Subí el comprobante de la transferencia o el recibo firmado',
+  },
+  // Spec 011
+  FONDO_EXISTENTE: {
+    status: 409,
+    titulo: 'Esta obra ya tiene un fondo; podés ampliarlo',
+  },
+  FONDO_MODIFICADO: {
+    status: 409,
+    titulo: 'El fondo cambió mientras lo mirabas; recargalo',
+  },
+  GASTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El gasto cambió mientras lo mirabas; recargalo',
+  },
+  RESPONSABLE_INVALIDO: {
+    status: 422,
+    titulo:
+      'El responsable tiene que ser Arquitecta, Administración o Diseñador con cuenta activa',
+  },
+  GASTOS_DE_OTRO_FONDO: {
+    status: 422,
+    titulo: 'Un reintegro junta gastos de un solo fondo',
+  },
+  // Spec 012
+  SALDO_NO_CERO: {
+    status: 409,
+    titulo: 'Para cambiar la modalidad, el saldo tiene que estar en cero',
+  },
+  CUENTA_CLIENTE_SIN_CONFIGURAR: {
+    status: 422,
+    titulo: 'Configurá la cuenta del cliente en esa moneda',
+  },
+  APROBACION_PREVIA_REQUERIDA: {
+    status: 409,
+    titulo: 'Supera el umbral: hace falta la aprobación previa del cliente',
+  },
+  // El plan la llama SOLICITUD_INVALIDA, que ya es el 400 genérico.
+  SOLICITUD_GASTO_INVALIDA: {
+    status: 422,
+    titulo:
+      'La solicitud tiene que ser de esta cuenta, estar aprobada y sin usar',
+  },
+  CUENTA_MODIFICADA: {
+    status: 409,
+    titulo: 'La cuenta cambió mientras la mirabas; recargala',
+  },
+  SOLICITUD_MODIFICADA: {
+    status: 409,
+    titulo: 'La solicitud cambió mientras la mirabas; recargala',
+  },
+  MOVIMIENTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El movimiento cambió mientras lo mirabas; recargalo',
+  },
+  DEVOLUCION_SUPERA_SALDO: {
+    status: 422,
+    titulo: 'La devolución no puede superar el saldo a favor del cliente',
+  },
+  // Spec 013
+  SELECCION_MODIFICADA: {
+    status: 409,
+    titulo: 'La selección cambió mientras la mirabas; recargala',
+  },
+  PRODUCTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El producto cambió mientras lo mirabas; recargalo',
+  },
+  PAGO_VENTA_MODIFICADO: {
+    status: 409,
+    titulo: 'El pago cambió mientras lo mirabas; recargalo',
+  },
+  VISITA_MODIFICADA: {
+    status: 409,
+    titulo: 'La visita cambió mientras la mirabas; recargala',
+  },
+  OPCION_INVALIDA: {
+    status: 422,
+    titulo: 'La opción no es de esta selección',
+  },
+  PRODUCTO_INACTIVO: {
+    status: 422,
+    titulo: 'Ese producto no está disponible en el catálogo',
+  },
+  PAGO_VENTA_EN_CURSO: {
+    status: 409,
+    titulo: 'Ya hay un pago de esta compra en revisión o validado',
+  },
+  VENTA_CON_COBRO: {
+    status: 409,
+    titulo: 'No se puede reabrir: la compra del catálogo ya tiene un pago',
+  },
+  // Spec 014
+  PROVEEDOR_MODIFICADO: {
+    status: 409,
+    titulo: 'El proveedor cambió mientras lo mirabas; recargalo',
+  },
+  ENCARGO_MODIFICADO: {
+    status: 409,
+    titulo: 'El encargo cambió mientras lo mirabas; recargalo',
+  },
+  PAGO_PROVEEDOR_MODIFICADO: {
+    status: 409,
+    titulo: 'El pago al proveedor cambió mientras lo mirabas; recargalo',
+  },
+  PROVEEDOR_DUPLICADO: {
+    status: 409,
+    titulo: 'Ya hay un proveedor con ese CUIT',
+  },
+  PROVEEDOR_EN_USO: {
+    status: 409,
+    titulo: 'Ya se usó en un encargo: inactivalo',
+  },
+  PROVEEDOR_INACTIVO: {
+    status: 422,
+    titulo: 'Ese proveedor está inactivo',
+  },
+  ENCARGO_SIN_PROVEEDOR: {
+    status: 409,
+    titulo: 'Elegí el proveedor del encargo antes de registrar pagos',
+  },
+  INSTALACION_INVALIDA: {
+    status: 422,
+    titulo: 'La tarea no es de esta obra o está cancelada',
+  },
+  INSTALACION_EN_OTRO_ENCARGO: {
+    status: 409,
+    titulo: 'La tarea ya es la instalación de otro encargo',
+  },
+  // Spec 015 (RESPONSABLE_INVALIDO, FOTO_REQUERIDA y ARCHIVO_INVALIDO se reutilizan)
+  INCIDENCIA_MODIFICADA: {
+    status: 409,
+    titulo: 'La incidencia cambió mientras la mirabas; recargala',
+  },
+  TIPO_INCIDENCIA_NO_PERMITIDO: {
+    status: 422,
+    titulo: 'No podés abrir una incidencia de ese tipo',
+  },
+  TAREA_INVALIDA: {
+    status: 422,
+    titulo: 'La tarea no es de esta obra o todavía no se asignó',
   },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 

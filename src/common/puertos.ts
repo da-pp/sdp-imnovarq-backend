@@ -1,3 +1,4 @@
+import type { Prisma } from '../generated/prisma/client.js';
 import type { DatosFiscales } from './validacion/documento.js';
 /**
  * Puertos de la spec 001 (plan §6.1). El token de inyección es el nombre del
@@ -88,6 +89,60 @@ export type TipoMensaje =
   | 'DISENO_CERRADO'
   | 'DISENO_RECORDATORIO'
   | 'DISENO_SIN_RESPUESTA'
+  // Spec 009
+  | 'PEDIDOS_MATERIAL_NUEVOS'
+  | 'PEDIDO_MATERIAL_RECHAZADO'
+  | 'ENTREGA_PROGRAMADA'
+  | 'ENTREGA_REPROGRAMADA'
+  | 'ENTREGA_CON_FALTANTES'
+  | 'ENTREGA_CANCELADA'
+  | 'COMPRA_DIRECTA_REGISTRADA'
+  // Spec 010
+  | 'DOCUMENTO_POR_VENCER'
+  | 'DOCUMENTO_VENCE_HOY'
+  | 'CONTRATISTA_NO_HABILITADO'
+  | 'CAMBIO_CBU_PENDIENTE'
+  | 'CAMBIO_CBU_CONFIRMADO'
+  | 'CAMBIO_CBU_RECHAZADO'
+  | 'PAGO_CONTRATISTA_REGISTRADO'
+  // Spec 011
+  | 'GASTO_CAJA_CHICA_RECHAZADO'
+  | 'REINTEGRO_CAJA_CHICA_REGISTRADO'
+  // Spec 012
+  | 'SOLICITUD_GASTO_CLIENTE'
+  | 'GASTO_CLIENTE_POR_ACEPTAR'
+  | 'RESPUESTA_GASTO_CLIENTE'
+  | 'COMPROBANTE_CUENTA_SUBIDO'
+  | 'COMPROBANTE_CUENTA_RECHAZADO'
+  | 'PAGO_CUENTA_VALIDADO'
+  | 'DEVOLUCION_CUENTA_REGISTRADA'
+  | 'REPOSICION_FONDO_CLIENTE'
+  // Spec 013
+  | 'SELECCION_ENVIADA'
+  | 'SELECCION_RECORDATORIO'
+  | 'SELECCION_VENCIDA'
+  | 'SELECCION_ELEGIDA'
+  | 'SELECCION_REABIERTA'
+  | 'COMENTARIO_SELECCION'
+  | 'VISITA_COMPRAS_AGENDADA'
+  | 'VISITA_COMPRAS_MODIFICADA'
+  | 'VISITA_COMPRAS_CANCELADA'
+  | 'VISITA_COMPRAS_RECORDATORIO'
+  | 'VENTA_PARA_PAGAR'
+  | 'COMPROBANTE_VENTA_SUBIDO'
+  | 'COMPROBANTE_VENTA_RECHAZADO'
+  | 'PAGO_VENTA_VALIDADO'
+  // Spec 014
+  | 'ENCARGO_EN_FABRICACION'
+  | 'ENTREGA_ENCARGO_REPROGRAMADA'
+  | 'ENCARGO_ENTREGADO'
+  // Spec 015
+  | 'INCIDENCIA_CRITICA'
+  | 'INCIDENCIA_ALTA'
+  | 'INCIDENCIA_ASIGNADA'
+  | 'INCIDENCIA_RESUELTA'
+  | 'INCIDENCIA_REABIERTA'
+  | 'RECLAMO_CERRADO'
   // N-009: a Sistema
   | 'EVENTO_DESCARTADO';
 
@@ -176,9 +231,19 @@ export interface ObrasDeClientePort {
   deCliente(clienteId: string): Promise<HitoDeCliente[]>;
 }
 
-/** Spec 010: legajo del contratista. */
+/** Spec 010: legajo del contratista o del diseñador (regla 4, CA-7.2). */
 export interface LegajosPort {
+  /** Legajo vacío al dar el alta (contratista y diseñador); idempotente. */
   crearVacio(usuarioId: string): Promise<void>;
+  /**
+   * En la transacción de la baja: revoca su credencial y las de sus ayudantes,
+   * auditado a nombre de `autorId` (quien da la baja).
+   */
+  alDarDeBaja(
+    usuarioId: string,
+    tx: Prisma.TransactionClient,
+    autorId?: string,
+  ): Promise<void>;
 }
 
 export type TareaAbierta = { id: string; titulo: string; estado: string };
@@ -186,6 +251,14 @@ export type TareaAbierta = { id: string; titulo: string; estado: string };
 /** Spec 007: tareas en Asignada, Aceptada, En curso, Bloqueada, En revisión o Con correcciones. */
 export interface TareasAbiertasPort {
   deContratista(usuarioId: string): Promise<TareaAbierta[]>;
+}
+
+/** N-041: `descargar` y `abrir` la tiran si la key ya no está en el almacenamiento. */
+export class ArchivoAusente extends Error {
+  constructor() {
+    super('El archivo no está en el almacenamiento');
+    this.name = 'ArchivoAusente';
+  }
 }
 
 /** Spec 002 (módulo común `almacenamiento`), Constitución IX. */
@@ -197,6 +270,7 @@ export interface AlmacenamientoPort {
     contenido: Buffer;
     carpeta?: string;
   }): Promise<{ key: string }>;
+  /** Tira `ArchivoAusente` si no existe. */
   descargar(key: string): Promise<Buffer>;
   /** 008: guarda un archivo del disco sin cargarlo en memoria (modelos de 200 MB). */
   guardarDesdeRuta(archivo: {
@@ -205,7 +279,7 @@ export interface AlmacenamientoPort {
     ruta: string;
     carpeta?: string;
   }): Promise<{ key: string }>;
-  /** 008: lectura en stream para las descargas grandes. */
+  /** 008: lectura en stream para las descargas grandes; `ArchivoAusente` si no existe. */
   abrir(key: string): Promise<NodeJS.ReadableStream>;
   /** No falla si ya no existe. */
   borrar(key: string): Promise<void>;

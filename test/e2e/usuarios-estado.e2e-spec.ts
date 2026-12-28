@@ -92,9 +92,10 @@ describe('Bloqueo y baja (RF-6)', () => {
     ).toBe('ACTIVA');
   });
 
-  it('da de baja a un contratista sin tareas abiertas', async () => {
+  it('da de baja a un contratista sin tareas abiertas y avisa a los legajos (010 CA-7.2)', async () => {
     const u = await crearUsuario(ctx, { perfil: 'CONTRATISTA' });
     await accion(u.id, 'baja').expect(200);
+    expect(ctx.dobles.legajos.bajas).toContain(u.id);
   });
 
   it.each(['bloquear', 'baja'])(

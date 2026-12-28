@@ -67,6 +67,38 @@ const fechaHora = (v: unknown) => {
   }).format(d);
 };
 
+/** Spec 014: el cliente va al portal, el contratista a sus tareas y el estudio a la obra. */
+const enlaceEncargo = (d: Record<string, unknown>, webUrl: string) =>
+  d.destino === 'CLIENTE'
+    ? { texto: 'Ver mis encargos', url: `${webUrl}/mi-obra/encargos` }
+    : d.destino === 'CONTRATISTA'
+      ? { texto: 'Ver mis tareas', url: `${webUrl}/mis-tareas` }
+      : {
+          texto: 'Ver el encargo',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/encargos`,
+        };
+
+/** Spec 015: textos de los tipos de incidencia (CA-1.2). */
+const TIPOS_INCIDENCIA: Record<string, string> = {
+  BLOQUEO_TAREA: 'Bloqueo de tarea',
+  PROBLEMA_TECNICO: 'Problema técnico',
+  RECLAMO_CLIENTE: 'Reclamo del cliente',
+  SEGURIDAD_VECINOS: 'Seguridad / vecinos',
+};
+
+/** Spec 015: descripción corta para el email (hasta 200 caracteres). */
+const corta = (v: unknown) => {
+  const s = txt(v);
+  return s.length > 200 ? `${s.slice(0, 199)}…` : s;
+};
+
+/** Spec 015: detalle de la incidencia en la obra (enlace autenticado, H13). */
+const urlIncidencia = (d: Record<string, unknown>, webUrl: string) =>
+  `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/incidencias/${encodeURIComponent(txt(d.incidenciaId))}`;
+
+const resumenIncidencia = (d: Record<string, unknown>) =>
+  `${TIPOS_INCIDENCIA[txt(d.tipo)] ?? txt(d.tipo)}: ${corta(d.descripcion)}`;
+
 /** Emails mínimos hasta la spec 018 (plan §4, notificación mínima). */
 export function plantilla(m: Mensaje, webUrl: string): Email {
   const d = m.datos;
@@ -748,6 +780,525 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           texto: 'Ver el diseño',
           url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}?pestana=DISENO`,
         },
+      );
+    case 'PEDIDOS_MATERIAL_NUEVOS':
+      return email(
+        `Pedidos de material nuevos en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, hay ${txt(d.cantidad)} pedido(s) de material nuevos para la tarea «${txt(d.tarea)}» de la obra «${txt(d.obra)}». Revisalos y aprobalos o rechazalos.`,
+        ],
+        {
+          texto: 'Revisar los pedidos',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
+        },
+      );
+    case 'PEDIDO_MATERIAL_RECHAZADO':
+      return email(
+        `No se aprobó tu pedido de «${txt(d.material)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta rechazó tu pedido de «${txt(d.material)}» para la obra «${txt(d.obra)}». Motivo: ${txt(d.motivo)}`,
+        ],
+        {
+          texto: 'Ver la tarea',
+          url: `${webUrl}/mis-tareas/${encodeURIComponent(txt(d.tareaId))}`,
+        },
+      );
+    case 'ENTREGA_PROGRAMADA':
+    case 'ENTREGA_REPROGRAMADA':
+      return email(
+        m.tipo === 'ENTREGA_PROGRAMADA'
+          ? `Entrega de materiales el ${fechaDia(d.fecha)}`
+          : `Cambió la entrega de materiales: ahora el ${fechaDia(d.fecha)}`,
+        [
+          `Hola ${txt(d.destinatario)}, los materiales de la obra «${txt(d.obra)}» (${txt(d.descripcion)}) llegan el ${fechaDia(d.fecha)}, de ${txt(d.desde)} a ${txt(d.hasta)}.`,
+          'Cuando lleguen, marcá la entrega como recibida con una foto.',
+        ],
+        { texto: 'Ver la entrega', url: `${webUrl}${txt(d.url)}` },
+      );
+    case 'ENTREGA_CON_FALTANTES':
+      return email(
+        `Entrega con faltantes en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, una entrega de la obra «${txt(d.obra)}» llegó con faltantes: ${txt(d.faltantes)}.`,
+          'Programá la reposición o habilitá el inicio de la tarea con un motivo.',
+        ],
+        {
+          texto: 'Ver la entrega',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
+        },
+      );
+    case 'ENTREGA_CANCELADA':
+      return email(
+        `Se canceló la entrega del ${fechaDia(d.fecha)}`,
+        [
+          `Hola ${txt(d.destinatario)}, se canceló la entrega de materiales de la obra «${txt(d.obra)}» prevista para el ${fechaDia(d.fecha)}. Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver más', url: `${webUrl}${txt(d.url)}` },
+      );
+    case 'COMPRA_DIRECTA_REGISTRADA':
+      return email(
+        `El cliente registró una compra en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el cliente de la obra «${txt(d.obra)}» compró materiales en ${txt(d.proveedor)}. La entrega es el ${fechaDia(d.fecha)}, de ${txt(d.desde)} a ${txt(d.hasta)}.`,
+        ],
+        {
+          texto: 'Ver la entrega',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/materiales`,
+        },
+      );
+    // Spec 010: sin datos sensibles (regla 5); el CBU llega ya enmascarado.
+    case 'DOCUMENTO_POR_VENCER':
+      return email(
+        `${txt(d.documento)} de ${txt(d.persona)} vence en ${txt(d.dias)} días`,
+        [
+          `Hola ${txt(d.destinatario)}, el documento «${txt(d.documento)}» de ${txt(d.persona)} vence el ${fechaDia(d.vencimiento)}. Cargá el nuevo antes de esa fecha para que siga habilitado.`,
+        ],
+        {
+          texto: 'Abrir el legajo',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    case 'DOCUMENTO_VENCE_HOY':
+      return email(
+        `${txt(d.documento)} de ${txt(d.persona)} vence hoy`,
+        [
+          `Hola ${txt(d.destinatario)}, el documento «${txt(d.documento)}» de ${txt(d.persona)} vence hoy. Desde mañana no se le pueden asignar tareas hasta que se cargue el nuevo.`,
+        ],
+        {
+          texto: 'Abrir el legajo',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    case 'CONTRATISTA_NO_HABILITADO': {
+      const tareas = (
+        Array.isArray(d.tareas)
+          ? (d.tareas as {
+              obra?: unknown;
+              tarea?: unknown;
+              inicio?: unknown;
+            }[])
+          : []
+      ).map(
+        (t) =>
+          `«${txt(t.tarea)}» en «${txt(t.obra)}», desde el ${fechaDia(t.inicio)}`,
+      );
+      return email(
+        `${txt(d.contratista)} no está habilitado`,
+        [
+          `Hola ${txt(d.destinatario)}, venció el documento «${txt(d.documento)}» de ${txt(d.contratista)} y quedó no habilitado. Tiene tareas por delante:`,
+          ...tareas,
+          'Podés reasignarlas o esperar a que renueve la documentación. El sistema no cambia nada solo.',
+        ],
+        {
+          texto: 'Abrir el legajo',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    }
+    case 'CAMBIO_CBU_PENDIENTE':
+      return email(
+        `${txt(d.titular)} pidió cambiar su cuenta bancaria`,
+        [
+          `Hola ${txt(d.destinatario)}, ${txt(d.titular)} pidió cambiar su CBU o alias por la cuenta terminada en ${txt(d.cuentaNueva)}. Hasta que lo confirmes, los pagos van a la cuenta anterior.`,
+        ],
+        {
+          texto: 'Revisar el pedido',
+          url: `${webUrl}/legajos/${encodeURIComponent(txt(d.legajoId))}`,
+        },
+      );
+    case 'CAMBIO_CBU_CONFIRMADO':
+      return email(
+        'Se confirmó el cambio de tu cuenta bancaria',
+        [
+          `Hola ${txt(d.destinatario)}, Administración confirmó tu nuevo CBU o alias. Los próximos pagos van a esa cuenta.`,
+        ],
+        { texto: 'Ver mi legajo', url: `${webUrl}/mi-legajo` },
+      );
+    case 'CAMBIO_CBU_RECHAZADO':
+      return email(
+        'No se aceptó el cambio de tu cuenta bancaria',
+        [
+          `Hola ${txt(d.destinatario)}, Administración rechazó el cambio de CBU o alias. Motivo: ${txt(d.motivo)}`,
+          'Los pagos siguen yendo a tu cuenta anterior.',
+        ],
+        { texto: 'Ver mi legajo', url: `${webUrl}/mi-legajo` },
+      );
+    case 'PAGO_CONTRATISTA_REGISTRADO': {
+      const tareas = Array.isArray(d.tareas) ? d.tareas.map(txt) : [];
+      const medio = d.medio === 'EFECTIVO' ? 'efectivo' : 'transferencia';
+      return email(
+        `Te pagamos ${monto(d.monto, 'ARS')}`,
+        [
+          `Hola ${txt(d.destinatario)}, se registró un pago de ${monto(d.monto, 'ARS')} por ${medio} el ${fechaDia(d.fecha)}.`,
+          `Tareas: ${tareas.join(', ')}.`,
+        ],
+        { texto: 'Ver mis cobros', url: `${webUrl}/mis-cobros` },
+      );
+    }
+    case 'GASTO_CAJA_CHICA_RECHAZADO':
+      return email(
+        `Se rechazó un gasto de caja chica de «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta rechazó el gasto «${txt(d.concepto)}» de ${monto(d.monto, 'ARS')} en la caja chica de «${txt(d.obra)}». Motivo: ${txt(d.motivo)}`,
+          'El gasto no se reintegra y sigue descontado del fondo.',
+        ],
+        {
+          texto: 'Ver la caja chica',
+          url: `${webUrl}/caja-chica/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    case 'REINTEGRO_CAJA_CHICA_REGISTRADO': {
+      const medio = d.medio === 'EFECTIVO' ? 'efectivo' : 'transferencia';
+      const gastos =
+        Number(d.gastos) === 1 ? '1 gasto' : `${txt(d.gastos)} gastos`;
+      return email(
+        `Te reintegramos ${monto(d.monto, 'ARS')} de caja chica`,
+        [
+          `Hola ${txt(d.destinatario)}, Administración reintegró ${monto(d.monto, 'ARS')} por ${medio} el ${fechaDia(d.fecha)} al fondo de caja chica de «${txt(d.obra)}», por ${gastos}.`,
+        ],
+        {
+          texto: 'Ver la caja chica',
+          url: `${webUrl}/caja-chica/${encodeURIComponent(txt(d.obraId))}`,
+        },
+      );
+    }
+    // Spec 012 (plan §6.8): avisos de la cuenta del cliente.
+    case 'SOLICITUD_GASTO_CLIENTE': {
+      const proveedor = txt(d.proveedor) ? ` en ${txt(d.proveedor)}` : '';
+      return email(
+        `Aprobación pedida: «${txt(d.concepto)}» en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta pide tu aprobación para comprar «${txt(d.concepto)}»${proveedor} por ${monto(d.montoEstimado, d.moneda)} (monto estimado) para «${txt(d.obra)}».`,
+          'Supera el umbral de la cuenta de gastos: sin tu aprobación no se compra.',
+        ],
+        { texto: 'Revisar', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    case 'GASTO_CLIENTE_POR_ACEPTAR':
+      return email(
+        `Un gasto sin ticket para revisar en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta cargó el gasto «${txt(d.concepto)}» de ${txt(d.proveedor)} por ${monto(d.monto, d.moneda)} en «${txt(d.obra)}», sin ticket.`,
+          'No se descuenta de tu cuenta hasta que lo aceptes.',
+        ],
+        { texto: 'Revisar', url: `${webUrl}/mi-obra/gastos` },
+      );
+    case 'RESPUESTA_GASTO_CLIENTE': {
+      const verbo = {
+        APROBADA: 'aprobó la solicitud',
+        RECHAZADA: 'rechazó la solicitud',
+        ACEPTADO: 'aceptó el gasto',
+        RECHAZADO: 'rechazó el gasto',
+      }[txt(d.resultado)];
+      return email(
+        `${txt(d.cliente)} ${verbo ?? 'respondió'} «${txt(d.concepto)}»`,
+        [
+          `${txt(d.cliente)} ${verbo ?? 'respondió'} «${txt(d.concepto)}» de ${monto(d.monto, d.moneda)} en «${txt(d.obra)}».`,
+          ...(txt(d.motivo) ? [`Motivo: ${txt(d.motivo)}`] : []),
+        ],
+        {
+          texto: 'Ver los gastos de la obra',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/gastos`,
+        },
+      );
+    }
+    case 'COMPROBANTE_CUENTA_SUBIDO': {
+      const que = d.tipo === 'DEPOSITO' ? 'un depósito al fondo' : 'un pago';
+      return email(
+        `Comprobante de ${txt(d.cliente)} para validar (gastos del cliente)`,
+        [
+          `${txt(d.cliente)} subió el comprobante de ${que} por ${monto(d.monto, d.moneda)} en la cuenta de gastos de «${txt(d.obra)}».`,
+          'Validalo con el monto acreditado o rechazalo con un motivo.',
+        ],
+        { texto: 'Ver comprobantes', url: `${webUrl}/administracion/cobros` },
+      );
+    }
+    case 'COMPROBANTE_CUENTA_RECHAZADO':
+      return email(
+        `Tu comprobante de gastos de «${txt(d.obra)}» fue rechazado`,
+        [
+          `Hola ${txt(d.destinatario)}, el comprobante por ${monto(d.monto, d.moneda)} de la cuenta de gastos de «${txt(d.obra)}» no se pudo validar.`,
+          `Motivo: ${txt(d.motivo)}`,
+          'Podés subir otro comprobante desde tu portal.',
+        ],
+        { texto: 'Ver mis gastos', url: `${webUrl}/mi-obra/gastos` },
+      );
+    case 'PAGO_CUENTA_VALIDADO': {
+      const que = d.tipo === 'DEPOSITO' ? 'depósito al fondo' : 'pago';
+      return email(
+        `Recibimos tu ${que} de ${monto(d.monto, d.moneda)}`,
+        [
+          `Hola ${txt(d.destinatario)}, se acreditó tu ${que} de ${monto(d.monto, d.moneda)} en la cuenta de gastos de «${txt(d.obra)}» (Gastos del cliente).`,
+          ...(txt(d.recibo)
+            ? [`Recibo interno ${txt(d.recibo)} (no válido como factura).`]
+            : []),
+        ],
+        { texto: 'Ver mis gastos', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    case 'DEVOLUCION_CUENTA_REGISTRADA': {
+      const medio = d.medio === 'EFECTIVO' ? 'efectivo' : 'transferencia';
+      return email(
+        `Te devolvimos ${monto(d.monto, d.moneda)} de la cuenta de gastos`,
+        [
+          `Hola ${txt(d.destinatario)}, el estudio te devolvió ${monto(d.monto, d.moneda)} por ${medio} el ${fechaDia(d.fecha)}: era saldo a tu favor en la cuenta de gastos de «${txt(d.obra)}».`,
+        ],
+        { texto: 'Ver mis gastos', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    case 'REPOSICION_FONDO_CLIENTE': {
+      const saldo = txt(d.saldo);
+      const estado = saldo.startsWith('-')
+        ? `está en descubierto por ${monto(saldo.slice(1), d.moneda)}`
+        : `quedó en ${monto(saldo, d.moneda)}`;
+      return email(
+        `Hay que reponer el fondo de gastos de «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el fondo para gastos de «${txt(d.obra)}» ${estado}, por debajo del mínimo de ${monto(d.minimo, d.moneda)}.`,
+          'Podés depositar desde tu portal.',
+        ],
+        { texto: 'Depositar', url: `${webUrl}/mi-obra/gastos` },
+      );
+    }
+    // Spec 013 (plan §6.8): terminaciones, visitas de compras y ventas del catálogo.
+    case 'SELECCION_ENVIADA':
+      return email(
+        `Elegí «${txt(d.titulo)}» antes del ${fechaDia(d.fechaLimite)}`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta te mandó opciones para «${txt(d.titulo)}» (${txt(d.ubicacion)}) en «${txt(d.obra)}».`,
+          `Elegí una antes del ${fechaDia(d.fechaLimite)} o dejale un comentario.`,
+        ],
+        { texto: 'Ver las opciones', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'SELECCION_RECORDATORIO':
+      return email(
+        `Recordatorio: elegí «${txt(d.titulo)}» antes del ${fechaDia(d.fechaLimite)}`,
+        [
+          `Hola ${txt(d.destinatario)}, todavía no elegiste «${txt(d.titulo)}» para «${txt(d.obra)}». La fecha límite es el ${fechaDia(d.fechaLimite)}.`,
+        ],
+        { texto: 'Elegir', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'SELECCION_VENCIDA':
+      return email(
+        `Venció «${txt(d.titulo)}» sin elección en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la selección «${txt(d.titulo)}» de «${txt(d.obra)}» venció el ${fechaDia(d.fechaLimite)} sin respuesta del cliente.`,
+          'Podés prorrogarla o cancelarla. El cliente todavía puede elegir mientras siga abierta.',
+        ],
+        {
+          texto: 'Ver las terminaciones',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/terminaciones`,
+        },
+      );
+    case 'SELECCION_ELEGIDA':
+      return email(
+        `${txt(d.cliente)} eligió «${txt(d.titulo)}»`,
+        [
+          `${txt(d.cliente)} eligió «${txt(d.opcion)}» para «${txt(d.titulo)}» en «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Ver las terminaciones',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/terminaciones`,
+        },
+      );
+    case 'SELECCION_REABIERTA':
+      return email(
+        `Podés volver a elegir «${txt(d.titulo)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta reabrió «${txt(d.titulo)}» en «${txt(d.obra)}».`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver las opciones', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'COMENTARIO_SELECCION':
+      return email(
+        `Comentario sobre «${txt(d.titulo)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, ${txt(d.autor)} comentó «${txt(d.titulo)}» en «${txt(d.obra)}»:`,
+          txt(d.texto),
+        ],
+        d.destino === 'CLIENTE'
+          ? { texto: 'Responder', url: `${webUrl}/mi-obra/terminaciones` }
+          : {
+              texto: 'Responder',
+              url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/terminaciones`,
+            },
+      );
+    case 'VISITA_COMPRAS_AGENDADA':
+    case 'VISITA_COMPRAS_MODIFICADA':
+    case 'VISITA_COMPRAS_RECORDATORIO': {
+      const lista = Array.isArray(d.lista)
+        ? d.lista.map(txt).filter(Boolean)
+        : [];
+      const asunto = {
+        VISITA_COMPRAS_AGENDADA: `Visita de compras el ${fechaHora(d.inicio)}`,
+        VISITA_COMPRAS_MODIFICADA: `Cambió la visita de compras: ahora el ${fechaHora(d.inicio)}`,
+        VISITA_COMPRAS_RECORDATORIO: `Mañana: visita de compras el ${fechaHora(d.inicio)}`,
+      }[m.tipo];
+      return email(
+        asunto,
+        [
+          `Hola ${txt(d.destinatario)}, la visita de compras de «${txt(d.obra)}» es el ${fechaHora(d.inicio)} en ${txt(d.lugar)}.`,
+          ...(lista.length ? [`Para comprar: ${lista.join('; ')}.`] : []),
+        ],
+        { texto: 'Ver la visita', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    }
+    case 'VISITA_COMPRAS_CANCELADA':
+      return email(
+        `Se canceló la visita de compras del ${fechaHora(d.inicio)}`,
+        [
+          `Hola ${txt(d.destinatario)}, se canceló la visita de compras de «${txt(d.obra)}» prevista para el ${fechaHora(d.inicio)} en ${txt(d.lugar)}.`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        {
+          texto: 'Ver mis terminaciones',
+          url: `${webUrl}/mi-obra/terminaciones`,
+        },
+      );
+    case 'VENTA_PARA_PAGAR':
+      return email(
+        `Para pagar: ${monto(d.total, 'ARS')} por «${txt(d.descripcion)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, elegiste «${txt(d.descripcion)}» del catálogo del estudio para «${txt(d.obra)}».`,
+          `El total es ${monto(d.total, 'ARS')}. Pagalo por transferencia y subí el comprobante desde tu portal.`,
+        ],
+        { texto: 'Pagar', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'COMPROBANTE_VENTA_SUBIDO':
+      return email(
+        `Comprobante de ${txt(d.cliente)} para validar (catálogo del estudio)`,
+        [
+          `${txt(d.cliente)} subió el comprobante de «${txt(d.descripcion)}» por ${monto(d.total, 'ARS')} en «${txt(d.obra)}».`,
+          'Validalo con la fecha de acreditación o rechazalo con un motivo.',
+        ],
+        { texto: 'Ver comprobantes', url: `${webUrl}/administracion/cobros` },
+      );
+    case 'COMPROBANTE_VENTA_RECHAZADO':
+      return email(
+        `Tu comprobante de «${txt(d.descripcion)}» fue rechazado`,
+        [
+          `Hola ${txt(d.destinatario)}, el comprobante por ${monto(d.total, 'ARS')} de «${txt(d.descripcion)}» en «${txt(d.obra)}» no se pudo validar.`,
+          `Motivo: ${txt(d.motivo)}`,
+          'Podés subir otro comprobante desde tu portal.',
+        ],
+        { texto: 'Pagar', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'PAGO_VENTA_VALIDADO':
+      return email(
+        `Recibimos tu pago de ${monto(d.total, 'ARS')}`,
+        [
+          `Hola ${txt(d.destinatario)}, se acreditó tu pago de ${monto(d.total, 'ARS')} por «${txt(d.descripcion)}» en «${txt(d.obra)}» (Venta del estudio).`,
+          ...(txt(d.recibo)
+            ? [`Recibo interno ${txt(d.recibo)} (no válido como factura).`]
+            : []),
+        ],
+        {
+          texto: 'Ver mis terminaciones',
+          url: `${webUrl}/mi-obra/terminaciones`,
+        },
+      );
+    // Spec 014 (plan §6.9): encargos a terceros. Nunca proveedor, costo ni margen (regla 3).
+    case 'ENCARGO_EN_FABRICACION':
+      return email(
+        `Tu encargo «${txt(d.titulo)}» está en fabricación`,
+        [
+          `Hola ${txt(d.destinatario)}, se acreditó el anticipo y el encargo «${txt(d.titulo)}» de «${txt(d.obra)}» ya está en fabricación.`,
+          fechaDia(d.fechaEstimada)
+            ? `Fecha estimada de entrega: ${fechaDia(d.fechaEstimada)}.`
+            : 'La fecha de entrega está a confirmar: te avisamos cuando se programe.',
+        ],
+        { texto: 'Ver mis encargos', url: `${webUrl}/mi-obra/encargos` },
+      );
+    case 'ENTREGA_ENCARGO_REPROGRAMADA':
+      return email(
+        `Entrega de «${txt(d.titulo)}»: ahora el ${fechaDia(d.fechaNueva)}`,
+        [
+          `Hola ${txt(d.destinatario)}, la entrega del encargo «${txt(d.titulo)}» de «${txt(d.obra)}» quedó para el ${fechaDia(d.fechaNueva)}${
+            fechaDia(d.fechaAnterior)
+              ? ` (antes era el ${fechaDia(d.fechaAnterior)})`
+              : ''
+          }.`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        enlaceEncargo(d, webUrl),
+      );
+    case 'ENCARGO_ENTREGADO':
+      return email(
+        `Llegó el encargo «${txt(d.titulo)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el encargo «${txt(d.titulo)}» de «${txt(d.obra)}» se recibió el ${fechaDia(d.fecha)}.`,
+          d.destino === 'CONTRATISTA'
+            ? 'Ya podés instalar desde el día de obra siguiente.'
+            : 'La instalación ya puede programarse desde el día de obra siguiente.',
+        ],
+        enlaceEncargo(d, webUrl),
+      );
+    // Spec 015 (plan §6.7): incidencias. Hasta la 018 solo email (regla 6).
+    case 'INCIDENCIA_CRITICA':
+      return email(
+        `Incidencia crítica en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, se abrió una incidencia crítica en la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+          ...(d.suspender === true
+            ? [
+                `Si hace falta, suspendé la obra en un paso: ${urlIncidencia(d, webUrl)}?suspender=1`,
+              ]
+            : []),
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_ALTA':
+      return email(
+        `Incidencia de criticidad alta en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, se abrió una incidencia de criticidad alta en la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_ASIGNADA':
+      return email(
+        `Te asignaron una incidencia en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, quedaste a cargo de una incidencia de la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+          ...(txt(d.comentario) ? [`Comentario: ${txt(d.comentario)}`] : []),
+          'Cuando la resuelvas, marcala resuelta con una foto y un comentario.',
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_RESUELTA':
+      return email(
+        `Incidencia resuelta en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, ${txt(d.responsable)} marcó resuelta una incidencia de la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+          `Comentario: ${txt(d.comentario)}`,
+          'Revisala y cerrala, o reabrila si sigue el problema.',
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_REABIERTA':
+      return email(
+        `Se reabrió una incidencia en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta reabrió una incidencia de la obra «${txt(d.obra)}» que tenés a cargo.`,
+          resumenIncidencia(d),
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'RECLAMO_CERRADO':
+      // CA-6.5: nunca responsable, criticidad, tarea ni comentarios internos.
+      return email(
+        `Cerramos tu reclamo en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, cerramos el reclamo de la obra «${txt(d.obra)}»: ${corta(d.descripcion)}`,
+          ...(txt(d.comentario) ? [txt(d.comentario)] : []),
+        ],
+        { texto: 'Ver mis reclamos', url: `${webUrl}/mi-obra/reclamos` },
       );
     case 'OBRA_ASIGNADA':
       return email(

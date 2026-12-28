@@ -1,20 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import {
+  datosPedido,
+  eventoPedidosCargados,
+} from '../../materiales/pedidos/pedidos.service.js';
 import { Outbox } from '@nestjs/outbox';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
-import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { AccesoTareas } from '../acceso.js';
 import type { AccionTarea } from '../dominio/estados.js';
 import { EVENTOS_TAREAS, type EventoTarea } from '../eventos.js';
-import type {
-  Aceptacion,
-  ConMotivo,
-  Desbloqueo,
-  SoloVersion,
-} from '../esquemas.js';
+import type { Aceptacion, ConMotivo, SoloVersion } from '../esquemas.js';
 import {
   MATERIALES_TAREA,
   type MaterialesTareaPort,
@@ -25,7 +24,9 @@ type Tx = Prisma.TransactionClient;
 type Tarea = Awaited<ReturnType<typeof validarTransicion>>['tarea'];
 
 /**
- * RF-3, RF-4 y RF-8: respuesta del contratista, inicio y bloqueo manual.
+ * RF-3 y RF-4: respuesta del contratista e inicio. El bloqueo manual de la
+ * 007 (RF-8) dejó de existir con la 015: la tarea se bloquea con una
+ * incidencia (regla 4, puerto BLOQUEO_TAREAS).
  * Cada acción valida versión y estado dentro de la transacción (Const. IV).
  */
 @Injectable()
@@ -33,7 +34,6 @@ export class EjecucionTareas {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: Outbox<Tx>,
-    private readonly auditoria: AuditoriaService,
     private readonly acceso: AccesoTareas,
     @Inject(MATERIALES_TAREA) private readonly materiales: MaterialesTareaPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
@@ -118,18 +118,26 @@ export class EjecucionTareas {
             sinMateriales,
           },
         });
-        if (!sinMateriales)
-          await tx.pedidoMaterialTarea.createMany({
-            data: pedido.pedidos.map((p) => ({
-              ...(p.id && { id: p.id }),
-              asignacionId: a.id,
-              tareaId,
-              material: p.material,
-              cantidad: p.cantidad,
-              unidad: p.unidad ?? null,
-              fechaNecesaria: new Date(`${p.fechaNecesaria}T00:00:00Z`),
-            })),
+        if (!sinMateriales) {
+          // 009 RF-1: quedan en Pedido y le llegan a la Arquitecta (CA-1.2).
+          const base = {
+            asignacionId: a.id,
+            tareaId,
+            obraId: t.obraId,
+            usuarioId: u.id,
+          };
+          const filas = pedido.pedidos.map((p) => ({
+            ...datosPedido(p, base),
+            id: p.id ?? randomUUID(),
+          }));
+          await tx.pedidoMaterialTarea.createMany({ data: filas });
+          await eventoPedidosCargados(this.outbox, tx, {
+            obraId: t.obraId,
+            tareaId,
+            pedidoIds: filas.map((f) => f.id),
+            usuarioId: u.id,
           });
+        }
         return { evento: 'aceptada', usuarioId: u.id };
       },
     );
@@ -160,91 +168,16 @@ export class EjecucionTareas {
   /** CA-4.1 y CA-4.2: con la obra en curso y los materiales entregados (009). */
   async iniciar(u: UsuarioActual, tareaId: string, pedido: SoloVersion) {
     await this.acceso.delContratista(u, tareaId);
-    if (!(await this.materiales.entregados(tareaId)))
-      throw new ErrorNegocio('MATERIALES_NO_ENTREGADOS');
     return this.transicion(
       tareaId,
       'INICIAR',
       pedido.version,
       async (tx, t) => {
         await this.vigente(tx, t, u);
+        // 009 regla 2, dentro de la transacción: no se cruza con una recepción (R1).
+        if (!(await this.materiales.entregados(tareaId, tx)))
+          throw new ErrorNegocio('MATERIALES_NO_ENTREGADOS');
         return { usuarioId: u.id, extra: { inicioReal: this.reloj.ahora() } };
-      },
-    );
-  }
-
-  /** CA-8.3 y CA-8.4: el contratista (su tarea) o la Arquitecta, con motivo. */
-  async bloquear(u: UsuarioActual, tareaId: string, pedido: ConMotivo) {
-    await this.acceso.tarea(u, tareaId);
-    if (u.perfil !== 'ARQUITECTA' && u.perfil !== 'CONTRATISTA')
-      throw new ErrorNegocio('SIN_PERMISO');
-    return this.transicion(
-      tareaId,
-      'BLOQUEAR',
-      pedido.version,
-      async (tx, t) => {
-        if (u.perfil === 'CONTRATISTA') await this.vigente(tx, t, u);
-        await tx.bloqueoTarea.create({
-          data: {
-            tareaId,
-            motivo: pedido.motivo,
-            bloqueadaPor: u.id,
-            bloqueadaEn: this.reloj.ahora(),
-          },
-        });
-        await this.auditoria.registrar(
-          {
-            accion: 'TAREA_BLOQUEADA',
-            usuarioId: u.id,
-            entidad: 'tarea',
-            entidadId: tareaId,
-            obraId: t.obraId,
-            detalle: { motivo: pedido.motivo },
-          },
-          tx,
-        );
-        return { evento: 'bloqueada', motivo: pedido.motivo, usuarioId: u.id };
-      },
-    );
-  }
-
-  /** CA-8.3: solo la Arquitecta; vuelve a En curso. */
-  async desbloquear(u: UsuarioActual, tareaId: string, pedido: Desbloqueo) {
-    await this.acceso.deArquitecta(u, tareaId);
-    return this.transicion(
-      tareaId,
-      'DESBLOQUEAR',
-      pedido.version,
-      async (tx, t) => {
-        const b = await tx.bloqueoTarea.findFirst({
-          where: { tareaId, desbloqueadaEn: null },
-          orderBy: { bloqueadaEn: 'desc' },
-        });
-        if (b)
-          await tx.bloqueoTarea.update({
-            where: { id: b.id },
-            data: {
-              desbloqueadaEn: this.reloj.ahora(),
-              desbloqueadaPor: u.id,
-              comentarioDesbloqueo: pedido.comentario ?? null,
-            },
-          });
-        await this.auditoria.registrar(
-          {
-            accion: 'TAREA_DESBLOQUEADA',
-            usuarioId: u.id,
-            entidad: 'tarea',
-            entidadId: tareaId,
-            obraId: t.obraId,
-            detalle: { comentario: pedido.comentario ?? null },
-          },
-          tx,
-        );
-        return {
-          evento: 'desbloqueada',
-          motivo: pedido.comentario ?? null,
-          usuarioId: u.id,
-        };
       },
     );
   }

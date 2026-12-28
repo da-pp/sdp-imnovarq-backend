@@ -11,8 +11,8 @@ const MINUTO_MS = 60_000;
 const RUTAS_ACCESO =
   /^\/api\/v1\/auth\/(login|google|recuperar|restablecer|activar|registro-cliente|2fa\/)/;
 
-/** Link público del presupuesto (spec 003): adivinar tokens tiene su límite. */
-const RUTAS_LINK = /^\/api\/v1\/publico\/presupuestos\//;
+/** Links públicos (presupuesto 003, credencial QR 010): adivinar tokens tiene su límite. */
+const RUTAS_LINK = /^\/api\/v1\/publico\/(presupuestos|credenciales)\//;
 
 const ruta = (ctx: ExecutionContext) =>
   ctx.switchToHttp().getRequest<Request>().originalUrl.split('?')[0];

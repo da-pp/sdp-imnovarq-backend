@@ -1,11 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
-import { aDiaONull } from '../dias.js';
+import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
+import {
+  HABILITACION_CONTRATISTA,
+  type HabilitacionContratistaPort,
+} from '../../tareas/puertos/puertos.js';
+import { aDia, aDiaONull } from '../dias.js';
 import type { Calculo } from '../cambios/cambios.service.js';
 import { diasHabilesEntre } from '../motor/dias-habiles.js';
 import {
   EJECUCION_TAREAS,
+  ENTREGAS_ENCARGO,
   type EjecucionTareasPort,
+  type EntregasEncargoPort,
 } from '../puertos/puertos.js';
 
 type Tx = Prisma.TransactionClient;
@@ -29,6 +37,10 @@ export const estaArmado = (
 export class VistaGantt {
   constructor(
     @Inject(EJECUCION_TAREAS) private readonly ejecucion: EjecucionTareasPort,
+    @Inject(HABILITACION_CONTRATISTA)
+    private readonly habilitacion: HabilitacionContratistaPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
+    @Inject(ENTREGAS_ENCARGO) private readonly encargos: EntregasEncargoPort,
   ) {}
 
   async armar(tx: Tx, { estado, resultado }: Calculo) {
@@ -54,10 +66,32 @@ export class VistaGantt {
       orderBy: { numero: 'desc' },
     });
     const ids = tareas.map((t) => t.id);
-    const [estados, reales] = await Promise.all([
-      this.ejecucion.estados(ids),
-      this.ejecucion.fechasReales(ids),
-    ]);
+    // 010 CA-1.5: habilitación de hoy de cada contratista (aviso "Legajo incompleto").
+    const contratistaIds = [
+      ...new Set(
+        tareas.flatMap((t) =>
+          t.contratistaPrevisto ? [t.contratistaPrevisto.id] : [],
+        ),
+      ),
+    ];
+    const [estados, reales, habilitaciones, entregasEncargo] =
+      await Promise.all([
+        this.ejecucion.estados(ids),
+        this.ejecucion.fechasReales(ids),
+        this.habilitacion.habilitados(
+          contratistaIds,
+          aDia(hoyEnArgentina(this.reloj.ahora())),
+        ),
+        // 014 CA-2.2, CA-3.3: hitos de entrega de los encargos con fecha.
+        this.encargos.hitos(obraId),
+      ]);
+    const habilitacionDe = (id: string) => {
+      const h = habilitaciones.get(id);
+      return {
+        habilitado: h?.ok ?? false,
+        motivo: !h ? 'LEGAJO_INCOMPLETO' : h.ok ? null : h.motivo,
+      } as const;
+    };
     const calc = new Map(resultado.tareas.map((t) => [t.id, t]));
     const critica = new Set(resultado.rutaCritica);
     const hitoDe = new Map(
@@ -102,6 +136,7 @@ export class VistaGantt {
               id: t.contratistaPrevisto.id,
               nombre:
                 `${t.contratistaPrevisto.nombre} ${t.contratistaPrevisto.apellido}`.trim(),
+              ...habilitacionDe(t.contratistaPrevisto.id),
             }
           : null,
         noAntesDe: aDiaONull(t.noAntesDe),
@@ -167,6 +202,7 @@ export class VistaGantt {
             desvioDias: desvio(aDiaONull(base.finEstimado), resultado.fin),
           }
         : null,
+      entregasEncargo,
     };
   }
 }

@@ -34,6 +34,23 @@ describe('Matriz de permisos de base (.sdd/base/permisos.md)', () => {
     ['DISENADOR', 'obra-ficha-tecnica', 'LEER', true],
     ['CONTRATISTA', 'tareas', 'LEER', true],
     ['SISTEMA', 'cuentas-usuario', 'EDITAR', true],
+    // Spec 013 (N-060): el cliente elige y comenta terminaciones; no gestiona el catálogo.
+    ['CLIENTE', 'catalogo-estudio-ventas', 'LEER', true],
+    ['CLIENTE', 'catalogo-estudio-ventas', 'APROBAR', true],
+    ['CLIENTE', 'catalogo-estudio-ventas', 'EDITAR', false],
+    ['CONTACTO', 'catalogo-estudio-ventas', 'APROBAR', true],
+    ['DISENADOR', 'catalogo-estudio-ventas', 'LEER', true],
+    ['DISENADOR', 'catalogo-estudio-ventas', 'APROBAR', false],
+    ['ADMINISTRACION', 'catalogo-estudio-ventas', 'APROBAR', false],
+    // Spec 014 (N-070): Adm registra pagos al proveedor y opera la entrega; Dis y Cont solo leen.
+    ['ADMINISTRACION', 'encargos-terceros', 'LEER', true],
+    ['ADMINISTRACION', 'encargos-terceros', 'EDITAR', true],
+    ['ADMINISTRACION', 'encargos-terceros', 'APROBAR', false],
+    ['DISENADOR', 'encargos-terceros', 'EDITAR', false],
+    ['CONTRATISTA', 'encargos-terceros', 'LEER', true],
+    ['CONTRATISTA', 'encargos-terceros', 'EDITAR', false],
+    ['CLIENTE', 'encargos-terceros', 'EDITAR', false],
+    ['SISTEMA', 'encargos-terceros', 'LEER', false],
   ])('%s · %s · %s = %s', (perfil, recurso, accion, permitido) => {
     expect(fila(perfil, recurso, accion)?.permitido).toBe(permitido);
   });

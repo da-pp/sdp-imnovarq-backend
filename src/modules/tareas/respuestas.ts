@@ -34,6 +34,14 @@ const estadoTarea = z.enum([
   'CANCELADA',
 ]);
 
+/** Spec 010 (plan §6.4): por qué un contratista no está habilitado. */
+export const motivoNoHabilitado = z.enum([
+  'LEGAJO_INCOMPLETO',
+  'ART_VENCIDA',
+  'SEGURO_VENCIDO',
+  'ANTECEDENTES_VENCIDOS',
+]);
+
 export const resultadoEnvio = esquema(
   'ResultadoEnvioAsignaciones',
   z.strictObject({
@@ -50,13 +58,18 @@ export const resultadoEnvio = esquema(
           'CONTRATISTA_NO_HABILITADO',
           'CONFLICTO_CONTRATISTA',
         ]),
-        detalle: z.unknown().optional(),
+        detalle: z
+          .unknown()
+          .optional()
+          .describe(
+            'CONTRATISTA_NO_HABILITADO: {motivo, motivos[]} (spec 010); CONFLICTO_CONTRATISTA: {conflictos[]}',
+          ),
       }),
     ),
     habilitacionVerificada: z
       .boolean()
       .describe(
-        'false = ART y seguro sin verificar hasta la spec 010 (CA-2.2)',
+        'Siempre true desde la spec 010: el legajo y la documentación se verifican (CA-2.2)',
       ),
   }),
   'Envío de asignaciones: las que pasaron a Asignada y las que quedaron con su motivo (CA-2.3)',
@@ -89,6 +102,11 @@ export const candidatos = esquema(
       diasOcupados: z.array(z.iso.date()),
       habilitado: z.boolean(),
       habilitacionVerificada: z.boolean(),
+      motivo: motivoNoHabilitado
+        .nullable()
+        .describe(
+          'Por qué no está habilitado (aviso "Legajo incompleto", 010 CA-1.5)',
+        ),
       previsto: z.boolean(),
     }),
   ),
@@ -169,7 +187,19 @@ export const detalle = esquema(
     direccion: z.string().nullable().optional(),
     horariosPermitidos: z.unknown().optional(),
     bloqueo: z
-      .strictObject({ motivo: z.string(), desde: z.iso.datetime() })
+      .strictObject({
+        motivo: z.string(),
+        desde: z.iso.datetime(),
+        incidenciaId: z
+          .uuid()
+          .nullable()
+          .describe('Incidencia Bloqueo de tarea que la frena (015)'),
+        incidenciaVisible: z
+          .boolean()
+          .describe(
+            'Si quien pide la tarea puede abrir esa incidencia: la Arquitecta, su autor o su responsable (015 RF-6)',
+          ),
+      })
       .nullable()
       .optional(),
     asignacion: z

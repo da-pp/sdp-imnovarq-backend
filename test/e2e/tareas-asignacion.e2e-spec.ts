@@ -68,7 +68,8 @@ describe('Asignación de tareas (RF-2)', () => {
       r.body.enviadas.map((e: { tareaId: string }) => e.tareaId).sort(),
     ).toEqual([tareaId, otra].sort());
     expect(r.body.noEnviadas).toEqual([]);
-    expect(r.body.habilitacionVerificada).toBe(false);
+    // Desde la 010 la habilitación se verifica siempre.
+    expect(r.body.habilitacionVerificada).toBe(true);
     const t = await tareaDb(tareaId);
     expect(t.estado).toBe('ASIGNADA');
     expect(t.asignacionVigenteId).not.toBeNull();
@@ -154,6 +155,7 @@ describe('Asignación de tareas (RF-2)', () => {
       ok: false,
       verificado: true,
       motivo: 'ART_VENCIDA',
+      motivos: ['ART_VENCIDA'],
     });
     try {
       const s = await api.enviar(a.obra.id);
@@ -161,7 +163,7 @@ describe('Asignación de tareas (RF-2)', () => {
         {
           tareaId: a.tareaId,
           motivo: 'CONTRATISTA_NO_HABILITADO',
-          detalle: { motivo: 'ART_VENCIDA' },
+          detalle: { motivo: 'ART_VENCIDA', motivos: ['ART_VENCIDA'] },
         },
       ]);
     } finally {
@@ -184,7 +186,7 @@ describe('Asignación de tareas (RF-2)', () => {
     esProblema(await api.enviar(obra.id), 409, 'TRANSICION_INVALIDA');
   });
 
-  it('candidatos con métricas, disponibilidad y habilitación sin verificar (CA-2.1)', async () => {
+  it('candidatos con métricas, disponibilidad y habilitación verificada (CA-2.1, 010 CA-1.3)', async () => {
     const { tareaId, contratista } = await api.obraConPrevisto();
     const r = await api.get(`/tareas/${tareaId}/candidatos`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -197,7 +199,8 @@ describe('Asignación de tareas (RF-2)', () => {
       diasAtraso: 0,
       disponible: true,
       habilitado: true,
-      habilitacionVerificada: false,
+      habilitacionVerificada: true,
+      motivo: null,
       previsto: true,
     });
     esProblema(

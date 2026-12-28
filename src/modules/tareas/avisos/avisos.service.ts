@@ -133,9 +133,13 @@ export class AvisosTareas {
     await this.deContratistaALaArquitecta('TAREA_EN_REVISION', e);
   }
 
-  /** CA-8.3: si bloqueó el contratista, la Arquitecta se entera. */
+  /**
+   * CA-8.3: si bloqueó el contratista, la Arquitecta se entera. Un bloqueo
+   * por incidencia (015) ya tiene su aviso: este no sale (H12).
+   */
   @OnOutboxMessage(EVENTOS_TAREAS.bloqueada, { consumer: 'tareas-avisos' })
   async alBloquear(e: EventoTarea): Promise<void> {
+    if (e.incidenciaId) return;
     const t = await this.tarea(e.tareaId);
     if (!t || e.usuarioId !== t.contratistaPrevisto?.id) return;
     await this.aLaArquitecta({
@@ -150,9 +154,14 @@ export class AvisosTareas {
     });
   }
 
-  /** CA-8.3: el contratista puede seguir. */
+  /**
+   * CA-8.3: el contratista puede seguir. Si él mismo resolvió la incidencia
+   * que bloqueaba su tarea, no recibe su propio aviso (015 H12, T016 R2).
+   */
   @OnOutboxMessage(EVENTOS_TAREAS.desbloqueada, { consumer: 'tareas-avisos' })
   async alDesbloquear(e: EventoTarea): Promise<void> {
+    if (e.incidenciaId && e.usuarioId && e.usuarioId === e.contratistaId)
+      return;
     await this.alContratista('TAREA_DESBLOQUEADA', e);
   }
 

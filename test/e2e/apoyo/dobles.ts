@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 // cada puerto es su nombre; la implementación real se registra con ese token.
 
 import { randomUUID } from 'node:crypto';
+import { ArchivoAusente } from '../../../src/common/puertos.js';
 export const PUERTOS = {
   notificador: 'NotificadorPort',
   reloj: 'RelojPort',
@@ -86,6 +87,55 @@ export type TipoMensaje =
   | 'DISENO_CERRADO' // a Arq y Dis
   | 'DISENO_RECORDATORIO' // al cliente
   | 'DISENO_SIN_RESPUESTA' // a la Arquitecta
+  // Spec 009
+  | 'PEDIDOS_MATERIAL_NUEVOS' // a la Arquitecta, uno por lote
+  | 'PEDIDO_MATERIAL_RECHAZADO' // al contratista
+  | 'ENTREGA_PROGRAMADA' // al receptor y a los contratistas de los pedidos
+  | 'ENTREGA_REPROGRAMADA'
+  | 'ENTREGA_CON_FALTANTES' // a la Arquitecta
+  | 'ENTREGA_CANCELADA'
+  | 'COMPRA_DIRECTA_REGISTRADA' // a la Arquitecta
+  // Spec 010 (datos sin DNI, CUIT ni CBU; el CBU nuevo, enmascarado)
+  | 'DOCUMENTO_POR_VENCER' // a Adm y Arq: documento, persona, vencimiento, dias, legajoId
+  | 'DOCUMENTO_VENCE_HOY' // a Adm y Arq: documento, persona, vencimiento, legajoId
+  | 'CONTRATISTA_NO_HABILITADO' // a la Arquitecta: contratista, documento, legajoId, tareas[{obra, tarea, inicio}]
+  | 'CAMBIO_CBU_PENDIENTE' // a Adm: titular, cuentaNueva (enmascarada), legajoId, cambioId
+  | 'CAMBIO_CBU_CONFIRMADO' // al titular: legajoId, cambioId
+  | 'CAMBIO_CBU_RECHAZADO' // al titular: legajoId, cambioId, motivo
+  | 'PAGO_CONTRATISTA_REGISTRADO' // al contratista: pagoId, monto, medio, fecha, tareas (sin CBU)
+  | 'GASTO_CAJA_CHICA_RECHAZADO' // al que lo cargó: gastoId, obraId, obra, concepto, monto, motivo
+  | 'REINTEGRO_CAJA_CHICA_REGISTRADO' // al responsable: reintegroId, obraId, obra, monto, medio, fecha, gastos
+  | 'SOLICITUD_GASTO_CLIENTE' // al titular: solicitudId, obraId, obra, concepto, proveedor?, montoEstimado, moneda
+  | 'GASTO_CLIENTE_POR_ACEPTAR' // al titular: gastoId, obraId, obra, concepto, proveedor, monto, moneda
+  | 'RESPUESTA_GASTO_CLIENTE' // a la Arquitecta: tipo, id, obraId, obra, cliente, resultado, concepto, monto, moneda, motivo?
+  | 'COMPROBANTE_CUENTA_SUBIDO' // a Administración: movimientoId, obraId, obra, cliente, tipo, monto, moneda
+  | 'COMPROBANTE_CUENTA_RECHAZADO' // a quien lo subió y al titular: movimientoId, obraId, obra, tipo, monto, moneda, motivo
+  | 'PAGO_CUENTA_VALIDADO' // a quien lo subió y al titular: movimientoId, obraId, obra, tipo, monto, moneda, recibo
+  | 'DEVOLUCION_CUENTA_REGISTRADA' // al titular: movimientoId, obraId, obra, monto, moneda, medio, fecha
+  | 'REPOSICION_FONDO_CLIENTE' // al titular: cuentaId, obraId, obra, saldo, minimo, moneda
+  | 'SELECCION_ENVIADA' // al titular: seleccionId, obraId, obra, titulo, ubicacion, fechaLimite
+  | 'SELECCION_RECORDATORIO' // al titular: seleccionId, obraId, obra, titulo, fechaLimite
+  | 'SELECCION_VENCIDA' // a la Arquitecta: seleccionId, obraId, obra, titulo, fechaLimite
+  | 'SELECCION_ELEGIDA' // a la Arquitecta: seleccionId, obraId, obra, cliente, titulo, opcion
+  | 'SELECCION_REABIERTA' // al titular: seleccionId, obraId, obra, titulo, motivo
+  | 'COMENTARIO_SELECCION' // a la otra parte: seleccionId, obraId, obra, titulo, autor, texto, destino (CLIENTE | ESTUDIO)
+  | 'VISITA_COMPRAS_AGENDADA' // al titular: visitaId, obraId, obra, inicio, lugar, lista
+  | 'VISITA_COMPRAS_MODIFICADA' // al titular: visitaId, obraId, obra, inicio, lugar, lista
+  | 'VISITA_COMPRAS_CANCELADA' // al titular: visitaId, obraId, obra, inicio, lugar, motivo
+  | 'VISITA_COMPRAS_RECORDATORIO' // al titular: visitaId, obraId, obra, inicio, lugar, lista
+  | 'VENTA_PARA_PAGAR' // al titular: ventaId, obraId, obra, descripcion, total
+  | 'COMPROBANTE_VENTA_SUBIDO' // a Administración: pagoId, ventaId, obraId, obra, cliente, descripcion, total
+  | 'COMPROBANTE_VENTA_RECHAZADO' // a quien lo subió y al titular: pagoId, ventaId, obraId, obra, descripcion, total, motivo
+  | 'PAGO_VENTA_VALIDADO' // a quien lo subió y al titular: pagoId, ventaId, obraId, obra, descripcion, total, recibo
+  | 'ENCARGO_EN_FABRICACION' // al titular: encargoId, obraId, obra, titulo, fechaEstimada (null = a confirmar)
+  | 'ENTREGA_ENCARGO_REPROGRAMADA' // al titular, contratistas de la instalación, Arquitecta y Administración: encargoId, obraId, obra, titulo, fechaAnterior, fechaNueva, motivo, destino (CLIENTE | ESTUDIO | CONTRATISTA)
+  | 'ENCARGO_ENTREGADO' // a la Arquitecta y contratistas de la instalación: encargoId, obraId, obra, titulo, fecha, destino (ESTUDIO | CONTRATISTA)
+  | 'INCIDENCIA_CRITICA' // a cada Arquitecta activa: incidenciaId, obraId, obra, tipo, descripcion, suspender (obra EN_CURSO: enlace ?suspender=1)
+  | 'INCIDENCIA_ALTA' // a cada Arquitecta activa: incidenciaId, obraId, obra, tipo, descripcion
+  | 'INCIDENCIA_ASIGNADA' // al responsable: incidenciaId, obraId, obra, tipo, descripcion, comentario
+  | 'INCIDENCIA_RESUELTA' // a la Arquitecta: incidenciaId, obraId, obra, tipo, descripcion, responsable, comentario
+  | 'INCIDENCIA_REABIERTA' // al responsable: incidenciaId, obraId, obra, tipo, descripcion, motivo
+  | 'RECLAMO_CERRADO' // al titular: incidenciaId, obraId, obra, descripcion, comentario (solo el visible)
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {
@@ -201,12 +251,17 @@ export class ClientesFalsos {
   }
 }
 
-/** LegajosPort (spec 010): `crearVacio(usuarioId)`. */
+/** LegajosPort (spec 010): `crearVacio(usuarioId)` y `alDarDeBaja(usuarioId, tx)`. */
 export class LegajosFalsos {
   creados: string[] = [];
+  bajas: string[] = [];
 
   async crearVacio(usuarioId: string): Promise<void> {
     this.creados.push(usuarioId);
+  }
+
+  async alDarDeBaja(usuarioId: string): Promise<void> {
+    this.bajas.push(usuarioId);
   }
 }
 
@@ -242,7 +297,7 @@ export class AlmacenamientoEnMemoria {
 
   async descargar(key: string): Promise<Buffer> {
     const contenido = this.contenidos.get(key);
-    if (!contenido) throw new Error(`No existe ${key}`);
+    if (!contenido) throw new ArchivoAusente();
     return contenido;
   }
 

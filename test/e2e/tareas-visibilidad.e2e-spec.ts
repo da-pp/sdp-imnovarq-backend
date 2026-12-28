@@ -180,7 +180,8 @@ describe('Visibilidad de tareas y evidencias (RF-10)', () => {
           id: o.contratista.usuarioId,
           nombre: expect.any(String),
           apellido: expect.any(String),
-          tieneFoto: false,
+          // El fixture del contratista trae foto en el legajo (010 CA-5.3, H24).
+          tieneFoto: true,
         },
       }),
     ]);

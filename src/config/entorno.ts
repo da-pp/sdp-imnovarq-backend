@@ -25,6 +25,12 @@ const origenHttp = z.string().transform((valor, ctx) => {
 
 const texto = z.string().trim().min(1);
 const opcional = z.string().trim().min(1).optional();
+/** Monto positivo con hasta dos decimales, como texto (numeric(14,2)). */
+const montoPositivo = z
+  .string()
+  .trim()
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, 'monto con hasta dos decimales')
+  .refine((v) => /[1-9]/.test(v), 'debe ser mayor que cero');
 
 /** Claves que solo son opcionales fuera de producción. */
 const OBLIGATORIAS_EN_PRODUCCION = [
@@ -157,6 +163,98 @@ const esquema = z
       .max(200)
       .default(30),
     DISENO_DIAS_RECORDATORIO: z.coerce.number().int().min(1).max(30).default(3),
+    // Spec 009: límites de fotos y comprobantes de materiales. Pasan a la 020.
+    MATERIALES_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    MATERIALES_FOTOS_POR_RECEPCION: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(10),
+    // Spec 010: tamaño de documentos, fotos y comprobantes de legajos y pagos, y días de aviso
+    // antes del vencimiento de un documento (además del día). Pasan a la 020.
+    LEGAJOS_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    LEGAJOS_DIAS_AVISO: z
+      .string()
+      .default('30,15')
+      .transform((v, ctx) => {
+        const dias = v.split(',').map((d) => Number(d.trim()));
+        if (dias.some((d) => !Number.isInteger(d) || d < 1 || d > 365)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'días entre 1 y 365 separados por comas',
+          });
+          return z.NEVER;
+        }
+        return [...new Set(dias)].sort((a, b) => b - a);
+      }),
+    // Spec 011: tamaño de recibos y comprobantes de caja chica. Pasa a la 020.
+    CAJA_CHICA_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    // Spec 012 (N-054, regla 6): umbral de aprobación previa por moneda (monto
+    // exacto como texto, se compara con decimal.ts), porcentaje del último
+    // depósito para el aviso de reposición y tamaño de tickets y comprobantes.
+    // El umbral y el mínimo por obra van en la cuenta. Pasan a la 020.
+    GASTOS_CLIENTE_UMBRAL_ARS: montoPositivo.default('100000'),
+    GASTOS_CLIENTE_UMBRAL_USD: montoPositivo.default('100'),
+    GASTOS_CLIENTE_REPOSICION_PCT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(20),
+    GASTOS_CLIENTE_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    // Spec 013 (N-063): días antes de la fecha límite en que se recuerda la
+    // selección al cliente (H12) y tamaño de fotos de productos y opciones,
+    // comprobantes y recibos de ventas. Las usan catalogo-estudio y
+    // terminaciones. Pasan a la 020.
+    TERMINACIONES_DIAS_RECORDATORIO: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(30)
+      .default(2),
+    TERMINACIONES_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    // Spec 014 (N-073): tamaño de planos de partida, documentos del encargo y
+    // comprobantes de pagos al proveedor (planos en PDF). Pasa a la 020.
+    ENCARGOS_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(25 * 1024 * 1024),
+    // Spec 015 (N-083): tamaño de cada foto de incidencia o reclamo, con el
+    // mismo tope y valor por defecto que TAREAS_FOTO_MAX_BYTES. Pasa a la 020.
+    INCIDENCIAS_FOTO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(50 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

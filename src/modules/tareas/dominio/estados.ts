@@ -115,14 +115,17 @@ export const OBRA_ASIGNABLE: readonly EstadoObra[] = [
 
 /**
  * Guarda de la obra para cada acción (plan S2): iniciar exige obra en curso
- * (CA-4.1); el resto se permite con la obra pendiente, en curso o suspendida.
- * Cancelar no se controla acá: la dispara la cancelación de la obra.
+ * (CA-4.1) y bloquear también (CA-8.4; desde la 015 solo lo dispara una
+ * incidencia Bloqueo de tarea por el puerto BLOQUEO_TAREAS); el resto se permite con la obra pendiente, en curso o suspendida.
+ * Cancelar no se controla acá: la dispara la cancelación de la obra. Pagar se
+ * permite en cualquier estado de la obra, también cancelada: el trabajo ya
+ * está aprobado (010 H19, regla 2).
  */
 export function obraPermite(obra: EstadoObra, accion: AccionTarea): boolean {
   if (accion === 'CANCELAR') return true;
   if (accion === 'INICIAR' || accion === 'BLOQUEAR' || accion === 'ENTREGAR')
     return obra === 'EN_CURSO';
-  if (accion === 'PAGAR') return obra !== 'CANCELADA';
+  if (accion === 'PAGAR') return true;
   return OBRA_ASIGNABLE.includes(obra);
 }
 

@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
 import type {
   HitoDeCliente,
-  LegajosPort,
   ObrasDeClientePort,
   PerfilGoogle,
   RelojPort,
@@ -55,10 +54,4 @@ export class SinHitosDeCliente implements ObrasDeClientePort {
   async deCliente(): Promise<HitoDeCliente[]> {
     return [];
   }
-}
-
-/** Hasta la spec 010 no hay legajos. */
-@Injectable()
-export class LegajosNulos implements LegajosPort {
-  async crearVacio(): Promise<void> {}
 }

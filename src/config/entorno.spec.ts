@@ -158,6 +158,126 @@ describe('validarEntorno', () => {
     ).toThrow(/DISENO_DIAS_RECORDATORIO/);
   });
 
+  it('parámetros de materiales con valores por defecto y rango (009)', () => {
+    const e = validarEntorno(base);
+    expect(e.MATERIALES_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    expect(e.MATERIALES_FOTOS_POR_RECEPCION).toBe(10);
+    expect(() =>
+      validarEntorno({ ...base, MATERIALES_FOTOS_POR_RECEPCION: 0 }),
+    ).toThrow(/MATERIALES_FOTOS_POR_RECEPCION/);
+  });
+
+  it('parámetros de legajos con valores por defecto y rango (010)', () => {
+    const e = validarEntorno(base);
+    expect(e.LEGAJOS_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    expect(e.LEGAJOS_DIAS_AVISO).toEqual([30, 15]);
+    expect(
+      validarEntorno({ ...base, LEGAJOS_DIAS_AVISO: ' 7, 45 ,15,7' })
+        .LEGAJOS_DIAS_AVISO,
+    ).toEqual([45, 15, 7]);
+    expect(() =>
+      validarEntorno({ ...base, LEGAJOS_DIAS_AVISO: '30,cero' }),
+    ).toThrow(/LEGAJOS_DIAS_AVISO/);
+    expect(() => validarEntorno({ ...base, LEGAJOS_DIAS_AVISO: '0' })).toThrow(
+      /LEGAJOS_DIAS_AVISO/,
+    );
+    expect(() =>
+      validarEntorno({ ...base, LEGAJOS_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/LEGAJOS_ARCHIVO_MAX_BYTES/);
+  });
+
+  it('tamaño máximo de archivos de caja chica con valor por defecto y rango (011)', () => {
+    expect(validarEntorno(base).CAJA_CHICA_ARCHIVO_MAX_BYTES).toBe(
+      10 * 1024 * 1024,
+    );
+    expect(
+      validarEntorno({ ...base, CAJA_CHICA_ARCHIVO_MAX_BYTES: '2000000' })
+        .CAJA_CHICA_ARCHIVO_MAX_BYTES,
+    ).toBe(2_000_000);
+    expect(() =>
+      validarEntorno({ ...base, CAJA_CHICA_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/CAJA_CHICA_ARCHIVO_MAX_BYTES/);
+  });
+
+  it('parámetros de gastos del cliente con valores por defecto y rango (012, N-054)', () => {
+    const e = validarEntorno(base);
+    expect(e.GASTOS_CLIENTE_UMBRAL_ARS).toBe('100000');
+    expect(e.GASTOS_CLIENTE_UMBRAL_USD).toBe('100');
+    expect(e.GASTOS_CLIENTE_REPOSICION_PCT).toBe(20);
+    expect(e.GASTOS_CLIENTE_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    const otro = validarEntorno({
+      ...base,
+      GASTOS_CLIENTE_UMBRAL_ARS: '250000.50',
+      GASTOS_CLIENTE_UMBRAL_USD: '80',
+      GASTOS_CLIENTE_REPOSICION_PCT: '30',
+    });
+    expect(otro.GASTOS_CLIENTE_UMBRAL_ARS).toBe('250000.50');
+    expect(otro.GASTOS_CLIENTE_UMBRAL_USD).toBe('80');
+    expect(otro.GASTOS_CLIENTE_REPOSICION_PCT).toBe(30);
+    for (const malo of ['0', '0.00', '-5', '1,5', '10.123', 'mil']) {
+      expect(() =>
+        validarEntorno({ ...base, GASTOS_CLIENTE_UMBRAL_ARS: malo }),
+      ).toThrow(/GASTOS_CLIENTE_UMBRAL_ARS/);
+    }
+    expect(() =>
+      validarEntorno({ ...base, GASTOS_CLIENTE_REPOSICION_PCT: '0' }),
+    ).toThrow(/GASTOS_CLIENTE_REPOSICION_PCT/);
+    expect(() =>
+      validarEntorno({ ...base, GASTOS_CLIENTE_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/GASTOS_CLIENTE_ARCHIVO_MAX_BYTES/);
+  });
+
+  it('parámetros de terminaciones y catálogo con valores por defecto y rango (013, N-063)', () => {
+    const e = validarEntorno(base);
+    expect(e.TERMINACIONES_DIAS_RECORDATORIO).toBe(2);
+    expect(e.TERMINACIONES_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    const otro = validarEntorno({
+      ...base,
+      TERMINACIONES_DIAS_RECORDATORIO: '5',
+      TERMINACIONES_ARCHIVO_MAX_BYTES: '2000000',
+    });
+    expect(otro.TERMINACIONES_DIAS_RECORDATORIO).toBe(5);
+    expect(otro.TERMINACIONES_ARCHIVO_MAX_BYTES).toBe(2_000_000);
+    for (const malo of ['0', '31', '1.5', 'dos']) {
+      expect(() =>
+        validarEntorno({ ...base, TERMINACIONES_DIAS_RECORDATORIO: malo }),
+      ).toThrow(/TERMINACIONES_DIAS_RECORDATORIO/);
+    }
+    expect(() =>
+      validarEntorno({ ...base, TERMINACIONES_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/TERMINACIONES_ARCHIVO_MAX_BYTES/);
+  });
+
+  it('tamaño de archivos de encargos con valor por defecto y rango (014, N-073)', () => {
+    expect(validarEntorno(base).ENCARGOS_ARCHIVO_MAX_BYTES).toBe(
+      25 * 1024 * 1024,
+    );
+    expect(
+      validarEntorno({ ...base, ENCARGOS_ARCHIVO_MAX_BYTES: '5000000' })
+        .ENCARGOS_ARCHIVO_MAX_BYTES,
+    ).toBe(5_000_000);
+    for (const malo of ['10', '1.5', 'mucho', String(200 * 1024 * 1024)]) {
+      expect(() =>
+        validarEntorno({ ...base, ENCARGOS_ARCHIVO_MAX_BYTES: malo }),
+      ).toThrow(/ENCARGOS_ARCHIVO_MAX_BYTES/);
+    }
+  });
+
+  it('tamaño de fotos de incidencias con valor por defecto y rango (015, N-083)', () => {
+    expect(validarEntorno(base).INCIDENCIAS_FOTO_MAX_BYTES).toBe(
+      10 * 1024 * 1024,
+    );
+    expect(
+      validarEntorno({ ...base, INCIDENCIAS_FOTO_MAX_BYTES: '5000000' })
+        .INCIDENCIAS_FOTO_MAX_BYTES,
+    ).toBe(5_000_000);
+    for (const malo of ['10', '1.5', 'mucho', String(60 * 1024 * 1024)]) {
+      expect(() =>
+        validarEntorno({ ...base, INCIDENCIAS_FOTO_MAX_BYTES: malo }),
+      ).toThrow(/INCIDENCIAS_FOTO_MAX_BYTES/);
+    }
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

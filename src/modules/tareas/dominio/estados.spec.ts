@@ -115,6 +115,19 @@ describe('Máquina de estados de la tarea', () => {
     expect(obraPermite('SUSPENDIDA', 'ENTREGAR')).toBe(false);
   });
 
+  it('las tareas aprobadas se pagan con la obra en cualquier estado, también cancelada (010 H19)', () => {
+    for (const o of [
+      'PENDIENTE_DE_INICIO',
+      'EN_CURSO',
+      'SUSPENDIDA',
+      'FINALIZADA',
+      'EN_GARANTIA',
+      'CERRADA',
+      'CANCELADA',
+    ] as const)
+      expect(obraPermite(o, 'PAGAR')).toBe(true);
+  });
+
   it('eliminar y editar el plan solo en Planificada', () => {
     expect(eliminable('PLANIFICADA', 0)).toBe(true);
     expect(eliminable('PLANIFICADA', 1)).toBe(false);

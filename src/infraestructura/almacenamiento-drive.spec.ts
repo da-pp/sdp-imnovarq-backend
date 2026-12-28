@@ -1,5 +1,6 @@
 // T039 · Constitución IX: adaptador de Google Drive con un doble de googleapis.
 import type { ConfigService } from '@nestjs/config';
+import { ArchivoAusente } from '../common/puertos.js';
 import { AlmacenamientoDrive } from './almacenamiento.js';
 
 const files = vi.hoisted(() => ({
@@ -110,6 +111,23 @@ describe('AlmacenamientoDrive', () => {
       { fileId: 'id-9', alt: 'media', supportsAllDrives: true },
       { responseType: 'arraybuffer' },
     );
+  });
+
+  it('un archivo que ya no está da ArchivoAusente; otras fallas se propagan (N-041)', async () => {
+    files.get.mockRejectedValueOnce(
+      Object.assign(new Error('no'), { code: 404 }),
+    );
+    await expect(drive.descargar('id-9')).rejects.toBeInstanceOf(
+      ArchivoAusente,
+    );
+    files.get.mockRejectedValueOnce(
+      Object.assign(new Error('no'), { status: 404 }),
+    );
+    await expect(drive.abrir('id-9')).rejects.toBeInstanceOf(ArchivoAusente);
+    files.get.mockRejectedValueOnce(
+      Object.assign(new Error('cuota'), { code: 403 }),
+    );
+    await expect(drive.descargar('id-9')).rejects.toThrow('cuota');
   });
 
   it('borrar ignora lo que ya no existe y propaga otras fallas', async () => {

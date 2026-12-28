@@ -138,7 +138,8 @@ export class UsuariosService {
         throw e;
       });
 
-    if (usuario.perfil === 'CONTRATISTA')
+    // Regla 4 y CA-1.4 de la 010: legajo vacío para contratistas y diseñadores.
+    if (usuario.perfil === 'CONTRATISTA' || usuario.perfil === 'DISENADOR')
       await this.legajos.crearVacio(usuario.id);
     await this.notificador.enviar({
       tipo: 'INVITACION',
@@ -231,6 +232,9 @@ export class UsuariosService {
           // T068: en la misma transacción; si falla, no se bloquea nada.
           await this.tokens.revocarTodas(id, tx);
         }
+        // 010 CA-7.2: la baja revoca su credencial QR y las de sus ayudantes.
+        if (t.hacia === 'BAJA' && usuario.perfil === 'CONTRATISTA')
+          await this.legajos.alDarDeBaja(id, tx, porId);
         return u;
       })
       .catch(siOtraArquitectaActiva);

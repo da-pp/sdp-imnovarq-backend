@@ -1,3 +1,4 @@
+import { type Planos, planoEnVista } from '../partidas/planos.js';
 import { calcular, repartirPlan, validarPlan } from '../dominio/calculadora.js';
 import { montosDelPlan } from '../dominio/montos-plan.js';
 import {
@@ -15,11 +16,14 @@ import {
 
 const DIA = 86_400_000;
 
-/** Extras que no salen de la fila: link y aperturas. */
+/** Extras que no salen de la fila: link, aperturas, proveedor y planos (spec 014). */
 export type Extras = {
   ahora: Date;
   link?: string | null;
   aperturas?: { primera: Date; ultima: Date; cantidad: number } | null;
+  /** Spec 014 (plan §6.3): solo en la vista de la Arquitecta. */
+  proveedor?: { id: string; nombre: string } | null;
+  planos?: Planos;
 };
 
 export const diasRestantes = (venceEn: Date | null, ahora: Date) =>
@@ -144,7 +148,8 @@ export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
     diasRestantes: diasRestantes(p.venceEn, x.ahora),
     pctImprevistos: fijo(p.pctImprevistos)!,
     discriminaIva: p.discriminaIva,
-    variables: (p.variables ?? {}) as Record<string, number | null>,
+    variables: (p.variables ?? {}) as Record<string, number | string | null>,
+    proveedor: x.proveedor ?? null,
     ambientes: p.ambientes.map((a, ia) => ({
       id: a.id,
       nombre: a.nombre,
@@ -180,6 +185,7 @@ export function vistaArquitecta(p: PresupuestoCompleto, x: Extras) {
       precio: fijo(q.precio)!,
       estado: q.estado,
       venceEn: q.venceEn,
+      plano: planoEnVista(q, x.planos),
     })),
     cuotas,
     clausulas: clausulasResueltas(p).map((c) => ({

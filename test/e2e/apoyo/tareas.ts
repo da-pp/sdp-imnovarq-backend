@@ -38,15 +38,32 @@ export function apiTareas(ctx: Contexto, arq: Sesion, adm: Sesion) {
     );
   }
 
-  /** Obra generada con su tarea y un contratista previsto (sin enviar). */
+  /**
+   * Obra generada con su tarea y un contratista previsto (sin enviar). El
+   * contratista suma el rubro de la tarea a sus gremios (010 CA-1.3).
+   */
   async function obraConPrevisto() {
     const o = await cron.obraConCronograma();
     const contratista = await sesionComo(ctx, 'CONTRATISTA');
     const tareaId = o.gantt.tareas[0].id;
+    await sumarGremio(contratista.usuarioId, tareaId);
     await cron.aplicar(o.obra.id, [
       { tipo: 'contratista', tareaId, contratistaId: contratista.usuarioId },
     ]);
     return { ...o, contratista, tareaId, itemId: o.gantt.tareas[0].itemIds[0] };
+  }
+
+  /** Suma el rubro de la tarea (si tiene) a los gremios del contratista (010 CA-1.3). */
+  async function sumarGremio(usuarioId: string, tareaId: string) {
+    const { rubroId } = await ctx.prisma.tarea.findUniqueOrThrow({
+      where: { id: tareaId },
+    });
+    const legajo = await ctx.prisma.legajo.findUnique({ where: { usuarioId } });
+    if (rubroId && legajo)
+      await ctx.prisma.legajoGremio.createMany({
+        data: [{ legajoId: legajo.id, rubroId }],
+        skipDuplicates: true,
+      });
   }
 
   /** Como `obraConPrevisto`, con la asignación enviada (Asignada). */
@@ -193,6 +210,7 @@ export function apiTareas(ctx: Contexto, arq: Sesion, adm: Sesion) {
     enviar,
     version,
     accion,
+    sumarGremio,
     obraConPrevisto,
     obraAsignada,
     obraAceptada,

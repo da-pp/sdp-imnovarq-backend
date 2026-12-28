@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import {
+  access,
   copyFile,
   mkdir,
   readFile,
@@ -13,7 +14,7 @@ import { Readable } from 'node:stream';
 import { drive, type drive_v3 } from '@googleapis/drive';
 import { ConfigService } from '@nestjs/config';
 import { GoogleAuth } from 'google-auth-library';
-import type { AlmacenamientoPort } from '../common/puertos.js';
+import { type AlmacenamientoPort, ArchivoAusente } from '../common/puertos.js';
 import { tipar } from '../config/configuracion.module.js';
 
 type Nuevo = {
@@ -27,6 +28,23 @@ const extension = (nombre: string) => {
   const e = nombre.includes('.') ? nombre.split('.').pop()! : '';
   return /^[a-z0-9]{1,10}$/i.test(e) ? e.toLowerCase() : 'bin';
 };
+
+/** Traduce "no existe" del disco (ENOENT) o de Drive (404) a `ArchivoAusente`. */
+async function siEsta<T>(leer: () => Promise<T>): Promise<T> {
+  try {
+    return await leer();
+  } catch (e) {
+    const x = e as { code?: unknown; status?: unknown };
+    if (
+      x?.code === 'ENOENT' ||
+      Number(x?.code) === 404 ||
+      Number(x?.status) === 404
+    )
+      throw new ArchivoAusente();
+    throw e;
+  }
+}
+
 const carpetaSegura = (c: string) => c.replace(/[^a-zA-Z0-9_-]/g, '_');
 
 /** Disco local (VPS). La key es la ruta relativa a ALMACENAMIENTO_DIR. */
@@ -58,7 +76,8 @@ export class AlmacenamientoLocal implements AlmacenamientoPort {
   }
 
   async descargar(key: string): Promise<Buffer> {
-    return readFile(this.ruta(key));
+    const r = this.ruta(key);
+    return siEsta(() => readFile(r));
   }
 
   async guardarDesdeRuta(archivo: Omit<Nuevo, 'contenido'> & { ruta: string }) {
@@ -72,8 +91,11 @@ export class AlmacenamientoLocal implements AlmacenamientoPort {
     return { key };
   }
 
-  abrir(key: string): Promise<NodeJS.ReadableStream> {
-    return Promise.resolve(createReadStream(this.ruta(key)));
+  /** Falla antes de crear el stream si el archivo no existe (ENOENT, N-041). */
+  async abrir(key: string): Promise<NodeJS.ReadableStream> {
+    const r = this.ruta(key);
+    await siEsta(() => access(r));
+    return createReadStream(r);
   }
 
   async borrar(key: string): Promise<void> {
@@ -174,17 +196,21 @@ export class AlmacenamientoDrive implements AlmacenamientoPort {
   }
 
   async abrir(key: string): Promise<NodeJS.ReadableStream> {
-    const res = await this.api.files.get(
-      { fileId: key, alt: 'media', supportsAllDrives: true },
-      { responseType: 'stream' },
+    const res = await siEsta(() =>
+      this.api.files.get(
+        { fileId: key, alt: 'media', supportsAllDrives: true },
+        { responseType: 'stream' },
+      ),
     );
     return res.data as NodeJS.ReadableStream;
   }
 
   async descargar(key: string): Promise<Buffer> {
-    const res = await this.api.files.get(
-      { fileId: key, alt: 'media', supportsAllDrives: true },
-      { responseType: 'arraybuffer' },
+    const res = await siEsta(() =>
+      this.api.files.get(
+        { fileId: key, alt: 'media', supportsAllDrives: true },
+        { responseType: 'arraybuffer' },
+      ),
     );
     return Buffer.from(res.data as ArrayBuffer);
   }

@@ -48,6 +48,10 @@ export const MOTIVOS_CLIENTE = {
   EXTERNO: 'Reprogramación por cambios de fechas de la obra.',
   // 007: sin decir qué tarea ni por qué (el cliente no ve tareas).
   BLOQUEO: 'Reprogramación por un imprevisto en la obra.',
+  // 009 CA-5.2: el cliente no ve pedidos ni proveedores.
+  ENTREGA: 'Reprogramación por una entrega de materiales.',
+  // 014 (plan §6.7): el cliente no ve proveedores.
+  ENCARGO: 'Reprogramación por la entrega de un encargo.',
 } as const;
 
 export type Calculo = { estado: EstadoCronograma; resultado: Resultado };

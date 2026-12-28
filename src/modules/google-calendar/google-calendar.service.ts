@@ -13,6 +13,7 @@ import { tipar } from '../../config/configuracion.module.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { fin } from '../agenda/citas.service.js';
+import { hoyEnArgentina } from '../cobros/disparadores/fechas.js';
 import {
   type Bloque,
   EVENTOS_CITA,
@@ -26,6 +27,21 @@ import {
   CALENDARIO_GOOGLE,
   type CalendarioGooglePort,
 } from './calendario-google.js';
+import { EVENTOS_ENCARGOS, type EventoEncargo } from '../encargos/eventos.js';
+import {
+  EVENTOS_MATERIALES,
+  type EventoEntrega,
+} from '../materiales/eventos.js';
+import {
+  EVENTOS_TERMINACIONES,
+  type EventoVisita,
+} from '../terminaciones/eventos.js';
+
+const MIN_MS = 60_000;
+
+/** Fecha y franja "HH:MM" de la entrega, en hora argentina (UTC-3). */
+const enArgentina = (dia: Date, hora: string) =>
+  new Date(`${dia.toISOString().slice(0, 10)}T${hora}:00-03:00`);
 
 type Tx = Prisma.TransactionClient;
 const CONECTADO = 'google-calendar.conectado';
@@ -139,6 +155,15 @@ export class GoogleCalendarService implements OcupadosPort {
           where: {
             estado: 'AGENDADA',
             inicio: { gt: this.reloj.ahora() },
+            googleEventId: { not: null },
+          },
+          data: { googleEventId: null },
+        });
+      if (motivo === 'TRANSFERENCIA')
+        await t.entregaMaterial.updateMany({
+          where: {
+            estado: 'EN_TRANSITO',
+            fecha: { gte: this.reloj.ahora() },
             googleEventId: { not: null },
           },
           data: { googleEventId: null },
@@ -357,5 +382,261 @@ export class GoogleCalendarService implements OcupadosPort {
       orderBy: { inicio: 'asc' },
     });
     for (const { id } of pendientes) await this.publicar(id);
+    const entregas = await this.prisma.entregaMaterial.findMany({
+      where: {
+        estado: 'EN_TRANSITO',
+        googleEventId: null,
+        fecha: { gte: this.reloj.ahora() },
+      },
+      select: { id: true },
+      orderBy: { fecha: 'asc' },
+    });
+    for (const { id } of entregas) await this.publicarEntrega(id);
+    // 013 (CA-5.1, N-062): las visitas de compras futuras, salvo las de obras
+    // canceladas (T019; las entregas no miran la obra: solo se excluye Cancelada).
+    const visitas = await this.prisma.visitaCompras.findMany({
+      where: {
+        estado: 'AGENDADA',
+        googleEventId: null,
+        inicio: { gt: this.reloj.ahora() },
+        obra: { estado: { not: 'CANCELADA' } },
+      },
+      select: { id: true },
+      orderBy: { inicio: 'asc' },
+    });
+    for (const { id } of visitas) await this.publicarVisita(id);
+    // 014 (CA-3.2): las entregas de encargo futuras, salvo las de obras canceladas.
+    const encargos = await this.prisma.encargo.findMany({
+      where: {
+        estado: 'EN_FABRICACION',
+        googleEventId: null,
+        fechaEntrega: { gte: hoyEnArgentina(this.reloj.ahora()) },
+        obra: { estado: { not: 'CANCELADA' } },
+      },
+      select: { id: true },
+      orderBy: { fechaEntrega: 'asc' },
+    });
+    for (const { id } of encargos) await this.publicarEncargo(id);
+  }
+
+  // 009 H9 (D-007): las entregas de materiales, en el calendario de la Arquitecta.
+
+  private async entrega(id: string) {
+    return this.prisma.entregaMaterial.findUnique({
+      where: { id },
+      include: { obra: { select: { nombre: true } } },
+    });
+  }
+
+  private async publicarEntrega(id: string): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.entrega(id);
+    if (!e || e.estado !== 'EN_TRANSITO' || !e.fecha || e.googleEventId) return;
+    const { fecha, franjaDesde, franjaHasta } = e;
+    const { id: eventoId } = await this.conGoogle(conexion, () =>
+      this.google.crearEvento(conexion.token, {
+        titulo: `Entrega de materiales: ${e.obra.nombre}`,
+        inicio: enArgentina(fecha, franjaDesde!),
+        fin: enArgentina(fecha, franjaHasta!),
+      }),
+    );
+    await this.prisma.entregaMaterial.updateMany({
+      where: { id, googleEventId: null },
+      data: { googleEventId: eventoId },
+    });
+  }
+
+  @OnOutboxMessage(
+    [
+      EVENTOS_MATERIALES.entregaProgramada,
+      EVENTOS_MATERIALES.compraDirectaRegistrada,
+    ],
+    { consumer: 'google-calendar' },
+  )
+  async alProgramarEntrega({ entregaId }: EventoEntrega): Promise<void> {
+    await this.publicarEntrega(entregaId);
+  }
+
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaReprogramada, {
+    consumer: 'google-calendar',
+  })
+  async alReprogramarEntrega({ entregaId }: EventoEntrega): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.entrega(entregaId);
+    if (!e?.fecha) return;
+    if (!e.googleEventId) return this.publicarEntrega(entregaId);
+    const { fecha, franjaDesde, franjaHasta, googleEventId } = e;
+    await this.conGoogle(conexion, () =>
+      this.google.moverEvento(conexion.token, googleEventId, {
+        inicio: enArgentina(fecha, franjaDesde!),
+        fin: enArgentina(fecha, franjaHasta!),
+      }),
+    );
+  }
+
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaCancelada, {
+    consumer: 'google-calendar',
+  })
+  async alCancelarEntrega({ entregaId }: EventoEntrega): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.entrega(entregaId);
+    if (!e?.googleEventId) return;
+    const eventoId = e.googleEventId;
+    await this.conGoogle(conexion, () =>
+      this.google.cancelarEvento(conexion.token, eventoId),
+    );
+  }
+
+  // 013 (CA-5.1, N-062): las visitas de compras, en el calendario de la
+  // Arquitecta, con el mismo esquema que las entregas de la 009.
+
+  private visita(id: string) {
+    return this.prisma.visitaCompras.findUnique({
+      where: { id },
+      include: { obra: { select: { nombre: true } } },
+    });
+  }
+
+  private static finVisita(v: { inicio: Date; duracionMin: number }) {
+    return new Date(v.inicio.getTime() + v.duracionMin * MIN_MS);
+  }
+
+  private async publicarVisita(id: string): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const v = await this.visita(id);
+    if (!v || v.estado !== 'AGENDADA' || v.googleEventId) return;
+    const { id: eventoId } = await this.conGoogle(conexion, () =>
+      this.google.crearEvento(conexion.token, {
+        titulo: `Visita de compras: ${v.obra.nombre}`,
+        inicio: v.inicio,
+        fin: GoogleCalendarService.finVisita(v),
+      }),
+    );
+    await this.prisma.visitaCompras.updateMany({
+      where: { id, googleEventId: null },
+      data: { googleEventId: eventoId },
+    });
+  }
+
+  @OnOutboxMessage(EVENTOS_TERMINACIONES.visitaAgendada, {
+    consumer: 'google-calendar',
+  })
+  async alAgendarVisita({ visitaId }: EventoVisita): Promise<void> {
+    await this.publicarVisita(visitaId);
+  }
+
+  @OnOutboxMessage(EVENTOS_TERMINACIONES.visitaModificada, {
+    consumer: 'google-calendar',
+  })
+  async alModificarVisita({ visitaId }: EventoVisita): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const v = await this.visita(visitaId);
+    if (!v || v.estado !== 'AGENDADA') return;
+    if (!v.googleEventId) return this.publicarVisita(visitaId);
+    const eventoId = v.googleEventId;
+    await this.conGoogle(conexion, () =>
+      this.google.moverEvento(conexion.token, eventoId, {
+        inicio: v.inicio,
+        fin: GoogleCalendarService.finVisita(v),
+      }),
+    );
+  }
+
+  @OnOutboxMessage(EVENTOS_TERMINACIONES.visitaCancelada, {
+    consumer: 'google-calendar',
+  })
+  async alCancelarVisita({ visitaId }: EventoVisita): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const v = await this.visita(visitaId);
+    if (!v?.googleEventId) return;
+    const eventoId = v.googleEventId;
+    await this.conGoogle(conexion, () =>
+      this.google.cancelarEvento(conexion.token, eventoId),
+    );
+  }
+
+  // 014 (CA-3.2): la entrega de cada encargo a terceros, en el calendario de
+  // la Arquitecta, con el mismo esquema que las entregas de la 009. Sin franja,
+  // de 9 a 10. Al recibirla el evento queda (el puerto no renombra eventos).
+
+  private encargo(id: string) {
+    return this.prisma.encargo.findUnique({
+      where: { id },
+      include: { obra: { select: { nombre: true, estado: true } } },
+    });
+  }
+
+  private static horarioEncargo(e: {
+    fechaEntrega: Date;
+    franjaDesde: string | null;
+    franjaHasta: string | null;
+  }) {
+    return {
+      inicio: enArgentina(e.fechaEntrega, e.franjaDesde ?? '09:00'),
+      fin: enArgentina(e.fechaEntrega, e.franjaHasta ?? '10:00'),
+    };
+  }
+
+  private async publicarEncargo(id: string): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.encargo(id);
+    if (
+      !e ||
+      e.estado !== 'EN_FABRICACION' ||
+      !e.fechaEntrega ||
+      e.googleEventId ||
+      e.obra.estado === 'CANCELADA'
+    )
+      return;
+    const { fechaEntrega, franjaDesde, franjaHasta } = e;
+    const { id: eventoId } = await this.conGoogle(conexion, () =>
+      this.google.crearEvento(conexion.token, {
+        titulo: `Entrega de encargo: ${e.titulo} – ${e.obra.nombre}`,
+        ...GoogleCalendarService.horarioEncargo({
+          fechaEntrega,
+          franjaDesde,
+          franjaHasta,
+        }),
+      }),
+    );
+    await this.prisma.encargo.updateMany({
+      where: { id, googleEventId: null },
+      data: { googleEventId: eventoId },
+    });
+  }
+
+  @OnOutboxMessage(EVENTOS_ENCARGOS.activado, { consumer: 'google-calendar' })
+  async alActivarEncargo({ encargoId }: EventoEncargo): Promise<void> {
+    await this.publicarEncargo(encargoId);
+  }
+
+  @OnOutboxMessage(EVENTOS_ENCARGOS.entregaReprogramada, {
+    consumer: 'google-calendar',
+  })
+  async alReprogramarEncargo({ encargoId }: EventoEncargo): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.encargo(encargoId);
+    if (!e?.fechaEntrega || e.estado !== 'EN_FABRICACION') return;
+    if (!e.googleEventId) return this.publicarEncargo(encargoId);
+    const { fechaEntrega, franjaDesde, franjaHasta, googleEventId } = e;
+    await this.conGoogle(conexion, () =>
+      this.google.moverEvento(
+        conexion.token,
+        googleEventId,
+        GoogleCalendarService.horarioEncargo({
+          fechaEntrega,
+          franjaDesde,
+          franjaHasta,
+        }),
+      ),
+    );
   }
 }

@@ -1,5 +1,6 @@
 // Spec 007: cuerpos de las acciones sobre tareas (plan §6).
 import { z } from 'zod';
+import { pedidoMaterial } from '../materiales/esquemas.js';
 
 const id = z.uuid();
 const version = z
@@ -29,20 +30,15 @@ const cantidad = z
   .regex(/^\d{1,9}(\.\d{1,3})?$/, 'cantidad con hasta 3 decimales')
   .refine((c) => Number(c) > 0, 'tiene que ser mayor a cero');
 
-/** CA-3.2: pedidos de material en texto libre hasta la 009, o "No necesito materiales". */
+/** CA-3.2: pedidos de material (009 RF-1), o "No necesito materiales". */
 export const aceptacion = z.union([
   z.strictObject({ version, sinMateriales: z.literal(true) }),
   z.strictObject({
     version,
     pedidos: z
       .array(
-        z.strictObject({
-          id: id.optional(),
-          material: z.string().trim().min(1).max(200),
-          cantidad,
-          unidad: z.string().trim().min(1).max(30).optional(),
-          fechaNecesaria: dia,
-        }),
+        // 009 CA-1.1: con nota opcional.
+        pedidoMaterial,
       )
       .min(1)
       .max(100),
@@ -55,12 +51,6 @@ export type ConMotivo = z.infer<typeof conMotivo>;
 
 export const soloVersion = z.strictObject({ version });
 export type SoloVersion = z.infer<typeof soloVersion>;
-
-export const desbloqueo = z.strictObject({
-  version,
-  comentario: z.string().trim().min(1).max(1000).optional(),
-});
-export type Desbloqueo = z.infer<typeof desbloqueo>;
 
 export const entrega = z.strictObject({
   /** Id de la ronda generado en el cliente: reintentos idempotentes. */

@@ -76,14 +76,23 @@ export class GaleriaController {
   @Errores('NO_ENCONTRADO', 'SIN_PERMISO')
   @ApiOperation({
     summary:
-      'Foto de perfil del contratista (CA-10.2); llega con los legajos (010)',
+      'Foto de perfil del legajo de un contratista con fotos publicadas en la obra (CA-10.2, 010 CA-5.3)',
   })
-  fotoContratista(
+  async fotoContratista(
     @Param('id', id) obraId: string,
     @Param('usuarioId', id) usuarioId: string,
     @Actual() u: UsuarioActual,
   ) {
-    return this.galeria.fotoContratista(u, obraId, usuarioId);
+    const { contenido, mime } = await this.galeria.fotoContratista(
+      u,
+      obraId,
+      usuarioId,
+    );
+    return new StreamableFile(contenido, {
+      type: mime,
+      length: contenido.length,
+      disposition: 'inline',
+    });
   }
 
   @Get(':fotoId')

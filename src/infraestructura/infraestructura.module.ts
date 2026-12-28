@@ -12,7 +12,6 @@ import {
 } from '../common/puertos.js';
 import { tipar } from '../config/configuracion.module.js';
 import {
-  LegajosNulos,
   RelojSistema,
   SinHitosDeCliente,
   VerificadorGoogle,
@@ -23,11 +22,13 @@ import { LimiteRedis } from './limite-redis.js';
 import { PrismaService } from './prisma.service.js';
 import { REDIS } from './redis.js';
 import { TareasAbiertasReal } from '../modules/tareas/puertos/implementaciones.js';
+import { LegajosReal } from '../modules/legajos/puertos/implementaciones.js';
 
 const puertos = [
   { provide: RELOJ, useClass: RelojSistema },
   { provide: VERIFICADOR_GOOGLE, useClass: VerificadorGoogle },
-  { provide: LEGAJOS, useClass: LegajosNulos },
+  // Spec 010: legajo vacío en el alta y credenciales revocadas en la baja.
+  { provide: LEGAJOS, useClass: LegajosReal },
   { provide: OBRAS_DE_CLIENTE, useClass: SinHitosDeCliente },
   // Spec 007: las tareas abiertas del contratista (impiden su baja).
   { provide: TAREAS_ABIERTAS, useClass: TareasAbiertasReal },
