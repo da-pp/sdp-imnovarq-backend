@@ -1028,6 +1028,144 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
         { texto: 'Depositar', url: `${webUrl}/mi-obra/gastos` },
       );
     }
+    // Spec 013 (plan §6.8): terminaciones, visitas de compras y ventas del catálogo.
+    case 'SELECCION_ENVIADA':
+      return email(
+        `Elegí «${txt(d.titulo)}» antes del ${fechaDia(d.fechaLimite)}`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta te mandó opciones para «${txt(d.titulo)}» (${txt(d.ubicacion)}) en «${txt(d.obra)}».`,
+          `Elegí una antes del ${fechaDia(d.fechaLimite)} o dejale un comentario.`,
+        ],
+        { texto: 'Ver las opciones', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'SELECCION_RECORDATORIO':
+      return email(
+        `Recordatorio: elegí «${txt(d.titulo)}» antes del ${fechaDia(d.fechaLimite)}`,
+        [
+          `Hola ${txt(d.destinatario)}, todavía no elegiste «${txt(d.titulo)}» para «${txt(d.obra)}». La fecha límite es el ${fechaDia(d.fechaLimite)}.`,
+        ],
+        { texto: 'Elegir', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'SELECCION_VENCIDA':
+      return email(
+        `Venció «${txt(d.titulo)}» sin elección en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la selección «${txt(d.titulo)}» de «${txt(d.obra)}» venció el ${fechaDia(d.fechaLimite)} sin respuesta del cliente.`,
+          'Podés prorrogarla o cancelarla. El cliente todavía puede elegir mientras siga abierta.',
+        ],
+        {
+          texto: 'Ver las terminaciones',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/terminaciones`,
+        },
+      );
+    case 'SELECCION_ELEGIDA':
+      return email(
+        `${txt(d.cliente)} eligió «${txt(d.titulo)}»`,
+        [
+          `${txt(d.cliente)} eligió «${txt(d.opcion)}» para «${txt(d.titulo)}» en «${txt(d.obra)}».`,
+        ],
+        {
+          texto: 'Ver las terminaciones',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/terminaciones`,
+        },
+      );
+    case 'SELECCION_REABIERTA':
+      return email(
+        `Podés volver a elegir «${txt(d.titulo)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta reabrió «${txt(d.titulo)}» en «${txt(d.obra)}».`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver las opciones', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'COMENTARIO_SELECCION':
+      return email(
+        `Comentario sobre «${txt(d.titulo)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, ${txt(d.autor)} comentó «${txt(d.titulo)}» en «${txt(d.obra)}»:`,
+          txt(d.texto),
+        ],
+        d.destino === 'CLIENTE'
+          ? { texto: 'Responder', url: `${webUrl}/mi-obra/terminaciones` }
+          : {
+              texto: 'Responder',
+              url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/terminaciones`,
+            },
+      );
+    case 'VISITA_COMPRAS_AGENDADA':
+    case 'VISITA_COMPRAS_MODIFICADA':
+    case 'VISITA_COMPRAS_RECORDATORIO': {
+      const lista = Array.isArray(d.lista)
+        ? d.lista.map(txt).filter(Boolean)
+        : [];
+      const asunto = {
+        VISITA_COMPRAS_AGENDADA: `Visita de compras el ${fechaHora(d.inicio)}`,
+        VISITA_COMPRAS_MODIFICADA: `Cambió la visita de compras: ahora el ${fechaHora(d.inicio)}`,
+        VISITA_COMPRAS_RECORDATORIO: `Mañana: visita de compras el ${fechaHora(d.inicio)}`,
+      }[m.tipo];
+      return email(
+        asunto,
+        [
+          `Hola ${txt(d.destinatario)}, la visita de compras de «${txt(d.obra)}» es el ${fechaHora(d.inicio)} en ${txt(d.lugar)}.`,
+          ...(lista.length ? [`Para comprar: ${lista.join('; ')}.`] : []),
+        ],
+        { texto: 'Ver la visita', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    }
+    case 'VISITA_COMPRAS_CANCELADA':
+      return email(
+        `Se canceló la visita de compras del ${fechaHora(d.inicio)}`,
+        [
+          `Hola ${txt(d.destinatario)}, se canceló la visita de compras de «${txt(d.obra)}» prevista para el ${fechaHora(d.inicio)} en ${txt(d.lugar)}.`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        {
+          texto: 'Ver mis terminaciones',
+          url: `${webUrl}/mi-obra/terminaciones`,
+        },
+      );
+    case 'VENTA_PARA_PAGAR':
+      return email(
+        `Para pagar: ${monto(d.total, 'ARS')} por «${txt(d.descripcion)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, elegiste «${txt(d.descripcion)}» del catálogo del estudio para «${txt(d.obra)}».`,
+          `El total es ${monto(d.total, 'ARS')}. Pagalo por transferencia y subí el comprobante desde tu portal.`,
+        ],
+        { texto: 'Pagar', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'COMPROBANTE_VENTA_SUBIDO':
+      return email(
+        `Comprobante de ${txt(d.cliente)} para validar (catálogo del estudio)`,
+        [
+          `${txt(d.cliente)} subió el comprobante de «${txt(d.descripcion)}» por ${monto(d.total, 'ARS')} en «${txt(d.obra)}».`,
+          'Validalo con la fecha de acreditación o rechazalo con un motivo.',
+        ],
+        { texto: 'Ver comprobantes', url: `${webUrl}/administracion/cobros` },
+      );
+    case 'COMPROBANTE_VENTA_RECHAZADO':
+      return email(
+        `Tu comprobante de «${txt(d.descripcion)}» fue rechazado`,
+        [
+          `Hola ${txt(d.destinatario)}, el comprobante por ${monto(d.total, 'ARS')} de «${txt(d.descripcion)}» en «${txt(d.obra)}» no se pudo validar.`,
+          `Motivo: ${txt(d.motivo)}`,
+          'Podés subir otro comprobante desde tu portal.',
+        ],
+        { texto: 'Pagar', url: `${webUrl}/mi-obra/terminaciones` },
+      );
+    case 'PAGO_VENTA_VALIDADO':
+      return email(
+        `Recibimos tu pago de ${monto(d.total, 'ARS')}`,
+        [
+          `Hola ${txt(d.destinatario)}, se acreditó tu pago de ${monto(d.total, 'ARS')} por «${txt(d.descripcion)}» en «${txt(d.obra)}» (Venta del estudio).`,
+          ...(txt(d.recibo)
+            ? [`Recibo interno ${txt(d.recibo)} (no válido como factura).`]
+            : []),
+        ],
+        {
+          texto: 'Ver mis terminaciones',
+          url: `${webUrl}/mi-obra/terminaciones`,
+        },
+      );
     case 'OBRA_ASIGNADA':
       return email(
         `Te sumaron a la obra «${txt(d.nombre)}»`,

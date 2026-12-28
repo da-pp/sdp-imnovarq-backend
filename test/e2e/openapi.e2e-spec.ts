@@ -246,8 +246,9 @@ describe('OpenAPI (e2e)', () => {
       const obras = Object.entries(doc.paths).filter(
         // Las del cronograma son de la 006; tareas y galería, de la 007; el
         // diseño, de la 008; materiales, compras y entregas, de la 009; la
-        // caja chica, de la 011; la cuenta del cliente, de la 012 (etiquetas
-        // propias).
+        // caja chica, de la 011; la cuenta del cliente, de la 012;
+        // selecciones, visitas de compras y lista de compras, de la 013
+        // (etiquetas propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
@@ -258,7 +259,11 @@ describe('OpenAPI (e2e)', () => {
             !p.includes('/compras') &&
             !p.includes('/contactos-entrega') &&
             !p.includes('/caja-chica') &&
-            !p.includes('/cuenta-cliente')) ||
+            !p.includes('/cuenta-cliente') &&
+            !p.includes('/terminaciones') &&
+            !p.includes('/selecciones') &&
+            !p.includes('/visitas-compras') &&
+            !p.includes('/lista-compras')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
@@ -384,6 +389,65 @@ describe('OpenAPI (e2e)', () => {
             .content ?? {},
         ),
       ).toEqual(['application/pdf']);
+    });
+
+    it('documenta las rutas de terminaciones y del catálogo del estudio de la spec 013 (T012)', () => {
+      const etiqueta = (p: string) =>
+        p.startsWith('/catalogo-estudio')
+          ? 'catalogo-estudio'
+          : 'terminaciones';
+      const rutas = Object.entries(doc.paths).filter(
+        ([p]) =>
+          p.startsWith('/catalogo-estudio') ||
+          p.includes('/terminaciones') ||
+          p.includes('/selecciones') ||
+          p.startsWith('/opciones-seleccion') ||
+          p.includes('/visitas-compras') ||
+          p.includes('/lista-compras'),
+      );
+      expect(rutas.length).toBeGreaterThanOrEqual(22);
+      for (const [p, ops] of rutas)
+        for (const [m, o] of Object.entries(
+          ops as Record<
+            string,
+            { summary?: string; tags?: string[]; responses?: object }
+          >,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain(etiqueta(p));
+          expect(Object.keys(o.responses ?? {}), `${m} ${p}`).toContain('403');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'ProductoCatalogoEstudio',
+          'VentasCatalogoEstudio',
+          'VentaCatalogo',
+          'PagoVentaCatalogo',
+          'SeleccionArquitecta',
+          'SeleccionCliente',
+          'SeleccionDisenador',
+          'TerminacionesObra',
+          'ComentarioSeleccion',
+          'VisitaCompras',
+          'VisitasComprasAgenda',
+          'ListaComprasObra',
+        ]),
+      );
+      expect(codigos('/selecciones/{id}/elegir', 'post', 422)).toContain(
+        'OPCION_INVALIDA',
+      );
+      expect(codigos('/selecciones/{id}/reabrir', 'post', 409)).toContain(
+        'VENTA_CON_COBRO',
+      );
+      expect(codigos('/obras/{obraId}/selecciones', 'post', 422)).toContain(
+        'PRODUCTO_INACTIVO',
+      );
+      expect(codigos('/visitas-compras/{id}', 'patch', 409)).toContain(
+        'VISITA_MODIFICADA',
+      );
+      expect(
+        codigos('/catalogo-estudio/ventas/{id}/pagos', 'post', 409),
+      ).toContain('PAGO_VENTA_EN_CURSO');
     });
 
     it('documenta los cuerpos que no se validan con @Body({ schema })', () => {

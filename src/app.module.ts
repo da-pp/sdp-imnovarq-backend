@@ -32,6 +32,8 @@ import { LegajosModule } from './modules/legajos/legajos.module.js';
 import { PagosContratistasModule } from './modules/pagos-contratistas/pagos-contratistas.module.js';
 import { CajaChicaModule } from './modules/caja-chica/caja-chica.module.js';
 import { GastosClienteModule } from './modules/gastos-cliente/gastos-cliente.module.js';
+import { CatalogoEstudioModule } from './modules/catalogo-estudio/catalogo-estudio.module.js';
+import { TerminacionesModule } from './modules/terminaciones/terminaciones.module.js';
 
 @Module({
   imports: [
@@ -63,6 +65,8 @@ import { GastosClienteModule } from './modules/gastos-cliente/gastos-cliente.mod
     PagosContratistasModule,
     CajaChicaModule,
     GastosClienteModule,
+    CatalogoEstudioModule,
+    TerminacionesModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

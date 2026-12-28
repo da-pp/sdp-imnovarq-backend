@@ -113,6 +113,20 @@ export type TipoMensaje =
   | 'PAGO_CUENTA_VALIDADO' // a quien lo subió y al titular: movimientoId, obraId, obra, tipo, monto, moneda, recibo
   | 'DEVOLUCION_CUENTA_REGISTRADA' // al titular: movimientoId, obraId, obra, monto, moneda, medio, fecha
   | 'REPOSICION_FONDO_CLIENTE' // al titular: cuentaId, obraId, obra, saldo, minimo, moneda
+  | 'SELECCION_ENVIADA' // al titular: seleccionId, obraId, obra, titulo, ubicacion, fechaLimite
+  | 'SELECCION_RECORDATORIO' // al titular: seleccionId, obraId, obra, titulo, fechaLimite
+  | 'SELECCION_VENCIDA' // a la Arquitecta: seleccionId, obraId, obra, titulo, fechaLimite
+  | 'SELECCION_ELEGIDA' // a la Arquitecta: seleccionId, obraId, obra, cliente, titulo, opcion
+  | 'SELECCION_REABIERTA' // al titular: seleccionId, obraId, obra, titulo, motivo
+  | 'COMENTARIO_SELECCION' // a la otra parte: seleccionId, obraId, obra, titulo, autor, texto, destino (CLIENTE | ESTUDIO)
+  | 'VISITA_COMPRAS_AGENDADA' // al titular: visitaId, obraId, obra, inicio, lugar, lista
+  | 'VISITA_COMPRAS_MODIFICADA' // al titular: visitaId, obraId, obra, inicio, lugar, lista
+  | 'VISITA_COMPRAS_CANCELADA' // al titular: visitaId, obraId, obra, inicio, lugar, motivo
+  | 'VISITA_COMPRAS_RECORDATORIO' // al titular: visitaId, obraId, obra, inicio, lugar, lista
+  | 'VENTA_PARA_PAGAR' // al titular: ventaId, obraId, obra, descripcion, total
+  | 'COMPROBANTE_VENTA_SUBIDO' // a Administración: pagoId, ventaId, obraId, obra, cliente, descripcion, total
+  | 'COMPROBANTE_VENTA_RECHAZADO' // a quien lo subió y al titular: pagoId, ventaId, obraId, obra, descripcion, total, motivo
+  | 'PAGO_VENTA_VALIDADO' // a quien lo subió y al titular: pagoId, ventaId, obraId, obra, descripcion, total, recibo
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

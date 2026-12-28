@@ -143,6 +143,20 @@ model Usuario {
   gastosClienteRechazados     GastoCliente[]            @relation("gasto_cliente_rechazado_por")
   movimientosCuentaSubidos    MovimientoCuentaCliente[] @relation("movimiento_cuenta_cliente_subido_por")
   movimientosCuentaRevisados  MovimientoCuentaCliente[] @relation("movimiento_cuenta_cliente_revisado_por")
+  /// Spec 013.
+  productosCatalogoCreados    ProductoCatalogo[]        @relation("producto_catalogo_creado_por")
+  ventasCreadas               Venta[]                   @relation("venta_creada_por")
+  ventasAnuladas              Venta[]                   @relation("venta_anulada_por")
+  pagosVentaSubidos           PagoVenta[]               @relation("pago_venta_subido_por")
+  pagosVentaRevisados         PagoVenta[]               @relation("pago_venta_revisado_por")
+  seleccionesElegidas         Seleccion[]               @relation("seleccion_elegida_por")
+  seleccionesCompraMarcada    Seleccion[]               @relation("seleccion_compra_actualizada_por")
+  seleccionesCanceladas       Seleccion[]               @relation("seleccion_cancelada_por")
+  seleccionesCreadas          Seleccion[]               @relation("seleccion_creada_por")
+  cambiosSeleccion            CambioSeleccion[]         @relation("cambio_seleccion_usuario")
+  comentariosSeleccion        ComentarioSeleccion[]     @relation("comentario_seleccion_autor")
+  visitasComprasCanceladas    VisitaCompras[]           @relation("visita_compras_cancelada_por")
+  visitasComprasCreadas       VisitaCompras[]           @relation("visita_compras_creada_por")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -408,6 +422,8 @@ model Cliente {
   relevamientos     Relevamiento[]
   presupuestos      Presupuesto[]
   obras             Obra[]
+  /// Spec 013: ventas del catálogo del estudio (regla 2).
+  ventas            Venta[]
 
   @@index([estado])
   @@map("clientes")
@@ -541,6 +557,10 @@ model Archivo {
   /// Spec 012.
   gastoCliente            GastoCliente?            @relation("gasto_cliente_ticket")
   movimientoCuentaCliente MovimientoCuentaCliente? @relation("movimiento_cuenta_comprobante")
+  /// Spec 013.
+  fotoProductoCatalogo    FotoProductoCatalogo?    @relation("foto_producto_catalogo")
+  opcionSeleccionFoto     OpcionSeleccion?         @relation("opcion_seleccion_foto")
+  pagoVentaComprobante    PagoVenta?               @relation("pago_venta_comprobante")
 
   @@index([entidad, entidadId])
   @@map("archivos")
@@ -1171,6 +1191,10 @@ model Obra {
   fondoCajaChica     FondoCajaChica?
   /// Spec 012: una cuenta del cliente por moneda (CA-1.1).
   cuentasCliente     CuentaCliente[]
+  /// Spec 013: terminaciones, ventas del catálogo y visitas de compras.
+  selecciones        Seleccion[]
+  ventas             Venta[]
+  visitasCompras     VisitaCompras[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -2795,4 +2819,347 @@ model MovimientoCuentaCliente {
   @@index([cuentaId, estado])
   @@index([estado])
   @@map("movimientos_cuenta_cliente")
+}
+
+// ── Spec 013: catálogo del estudio (productos, ventas y pagos) ───────────────
+
+enum CategoriaProducto {
+  BANO
+  COCINA
+  ILUMINACION
+  ACCESORIOS
+  REVESTIMIENTOS
+
+  @@map("categoria_producto")
+}
+
+enum EstadoProducto {
+  ACTIVO
+  INACTIVO
+
+  @@map("estado_producto")
+}
+
+enum EstadoVenta {
+  POR_COBRAR
+  COBRADA
+  ANULADA
+
+  @@map("estado_venta")
+}
+
+enum EstadoPagoVenta {
+  SUBIDO
+  VALIDADO
+  RECHAZADO
+
+  @@map("estado_pago_venta")
+}
+
+/// Producto del catálogo del estudio (CA-3.1). Solo en pesos (regla 4). El costo nunca llega al cliente (regla 1).
+/// CHECK en la migración: precio de venta > 0 y costo ≥ 0. Índice `lower(nombre)` en SQL.
+model ProductoCatalogo {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  nombre      String            @db.VarChar(200)
+  descripcion String?           @db.VarChar(1000)
+  categoria   CategoriaProducto
+  medidas     String?           @db.VarChar(200)
+  precioVenta Decimal           @map("precio_venta") @db.Decimal(14, 2)
+  costo       Decimal           @db.Decimal(14, 2)
+  proveedor   String            @db.VarChar(200)
+  estado      EstadoProducto    @default(ACTIVO)
+  creadoPor   String            @map("creado_por") @db.Uuid
+  version     Int               @default(0)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  creador  Usuario                @relation("producto_catalogo_creado_por", fields: [creadoPor], references: [id], onDelete: Restrict)
+  fotos    FotoProductoCatalogo[]
+  lineas   LineaVenta[]
+  opciones OpcionSeleccion[]
+
+  @@index([estado, categoria])
+  @@map("productos_catalogo")
+}
+
+/// Foto de un producto (hasta 8, H17). Quitarla borra la fila, no el archivo.
+model FotoProductoCatalogo {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  productoId String   @map("producto_id") @db.Uuid
+  archivoId  String   @unique @map("archivo_id") @db.Uuid
+  orden      Int      @db.SmallInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  producto ProductoCatalogo @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  archivo  Archivo          @relation("foto_producto_catalogo", fields: [archivoId], references: [id], onDelete: Restrict)
+
+  @@index([productoId, orden])
+  @@map("fotos_producto_catalogo")
+}
+
+/// Venta del estudio (CA-4.2, CA-4.3): líneas y cliente para evolucionar a e-commerce (regla 2).
+/// El margen se calcula (`total − costo`). CHECK en la migración: montos; COBRADA ⇔ cobrada_en; ANULADA ⇔ anulada_en y motivo.
+model Venta {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  obraId          String      @map("obra_id") @db.Uuid
+  clienteId       String      @map("cliente_id") @db.Uuid
+  total           Decimal     @db.Decimal(14, 2)
+  costo           Decimal     @db.Decimal(14, 2)
+  estado          EstadoVenta @default(POR_COBRAR)
+  /// Quien eligió la opción del catálogo.
+  creadaPor       String      @map("creada_por") @db.Uuid
+  cobradaEn       DateTime?   @map("cobrada_en") @db.Timestamptz(3)
+  anuladaPor      String?     @map("anulada_por") @db.Uuid
+  anuladaEn       DateTime?   @map("anulada_en") @db.Timestamptz(3)
+  motivoAnulacion String?     @map("motivo_anulacion")
+  version         Int         @default(0)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra      Obra         @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  cliente   Cliente      @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  creador   Usuario      @relation("venta_creada_por", fields: [creadaPor], references: [id], onDelete: Restrict)
+  anulador  Usuario?     @relation("venta_anulada_por", fields: [anuladaPor], references: [id], onDelete: Restrict)
+  lineas    LineaVenta[]
+  pagos     PagoVenta[]
+  seleccion Seleccion?
+
+  @@index([obraId])
+  @@index([estado, createdAt])
+  @@map("ventas")
+}
+
+/// Línea de una venta: precio unitario congelado en la opción y costo del producto al elegir (N-064).
+/// CHECK en la migración: cantidad > 0 y montos no negativos.
+model LineaVenta {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  ventaId        String   @map("venta_id") @db.Uuid
+  productoId     String   @map("producto_id") @db.Uuid
+  descripcion    String   @db.VarChar(200)
+  cantidad       Decimal  @db.Decimal(10, 2)
+  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(14, 2)
+  costoUnitario  Decimal  @map("costo_unitario") @db.Decimal(14, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  venta    Venta            @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+  producto ProductoCatalogo @relation(fields: [productoId], references: [id], onDelete: Restrict)
+
+  @@index([ventaId])
+  @@index([productoId])
+  @@map("lineas_venta")
+}
+
+/// Pago único de una venta por el total, con el circuito de la 004 y recibo REC (H7, N-059).
+/// CHECK en la migración: monto > 0; VALIDADO ⇔ acreditación y recibo; RECHAZADO ⇒ motivo.
+/// Índice único parcial en SQL: un solo pago SUBIDO o VALIDADO por venta.
+model PagoVenta {
+  id                   String          @id @default(uuid(7)) @db.Uuid
+  ventaId              String          @map("venta_id") @db.Uuid
+  estado               EstadoPagoVenta
+  monto                Decimal         @db.Decimal(14, 2)
+  fecha                DateTime        @db.Date
+  fechaAcreditacion    DateTime?       @map("fecha_acreditacion") @db.Date
+  medio                MedioPago
+  comprobanteArchivoId String          @unique @map("comprobante_archivo_id") @db.Uuid
+  subidoPor            String          @map("subido_por") @db.Uuid
+  revisadoPor          String?         @map("revisado_por") @db.Uuid
+  revisadoEn           DateTime?       @map("revisado_en") @db.Timestamptz(3)
+  motivoRechazo        String?         @map("motivo_rechazo")
+  reciboNumero         String?         @unique @map("recibo_numero")
+  reciboPdfKey         String?         @map("recibo_pdf_key")
+  reciboEmitidoEn      DateTime?       @map("recibo_emitido_en") @db.Timestamptz(3)
+  version              Int             @default(0)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  venta       Venta    @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+  comprobante Archivo  @relation("pago_venta_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  subidor     Usuario  @relation("pago_venta_subido_por", fields: [subidoPor], references: [id], onDelete: Restrict)
+  revisor     Usuario? @relation("pago_venta_revisado_por", fields: [revisadoPor], references: [id], onDelete: Restrict)
+
+  @@index([ventaId])
+  @@index([estado])
+  @@map("pagos_venta")
+}
+
+// ── Spec 013: selección de terminaciones y visitas de compras ────────────────
+
+enum EstadoSeleccion {
+  ABIERTA
+  ELEGIDA
+  CANCELADA
+
+  @@map("estado_seleccion")
+}
+
+enum EstadoCompraEleccion {
+  POR_COMPRAR
+  COMPRADO
+  ENTREGADO
+
+  @@map("estado_compra_eleccion")
+}
+
+enum ViaCompraEleccion {
+  ESTUDIO
+  CUENTA_CLIENTE
+  COMPRA_DIRECTA
+  CATALOGO
+
+  @@map("via_compra_eleccion")
+}
+
+enum EstadoVisitaCompras {
+  AGENDADA
+  CANCELADA
+
+  @@map("estado_visita_compras")
+}
+
+/// Selección de terminaciones de una obra (RF-1, RF-2): de 2 a 4 opciones inmutables (H3).
+/// La opción elegida es de la misma selección (FK compuesta). CHECK en la migración:
+/// ELEGIDA ⇔ opción y estado de compra; CANCELADA ⇒ motivo; fuera de POR_COMPRAR ⇒ vía.
+model Seleccion {
+  id                    String                @id @default(uuid(7)) @db.Uuid
+  obraId                String                @map("obra_id") @db.Uuid
+  /// Ítem o ambiente, texto libre (H1).
+  ubicacion             String                @db.VarChar(120)
+  titulo                String                @db.VarChar(200)
+  descripcion           String?               @db.VarChar(1000)
+  fechaLimite           DateTime              @map("fecha_limite") @db.Date
+  estado                EstadoSeleccion       @default(ABIERTA)
+  opcionElegidaId       String?               @map("opcion_elegida_id") @db.Uuid
+  elegidaPor            String?               @map("elegida_por") @db.Uuid
+  elegidaEn             DateTime?             @map("elegida_en") @db.Timestamptz(3)
+  estadoCompra          EstadoCompraEleccion? @map("estado_compra")
+  viaCompra             ViaCompraEleccion?    @map("via_compra")
+  compraActualizadaPor  String?               @map("compra_actualizada_por") @db.Uuid
+  compraActualizadaEn   DateTime?             @map("compra_actualizada_en") @db.Timestamptz(3)
+  ventaId               String?               @unique @map("venta_id") @db.Uuid
+  canceladaPor          String?               @map("cancelada_por") @db.Uuid
+  canceladaEn           DateTime?             @map("cancelada_en") @db.Timestamptz(3)
+  motivoCancelacion     String?               @map("motivo_cancelacion")
+  recordatorioEnviadoEn DateTime?             @map("recordatorio_enviado_en") @db.Timestamptz(3)
+  vencimientoAvisadoEn  DateTime?             @map("vencimiento_avisado_en") @db.Timestamptz(3)
+  creadaPor             String                @map("creada_por") @db.Uuid
+  version               Int                   @default(0)
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra              Obra                  @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  opcionElegida     OpcionSeleccion?      @relation("seleccion_opcion_elegida", fields: [id, opcionElegidaId], references: [seleccionId, id], onDelete: Restrict)
+  venta             Venta?                @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+  electora          Usuario?              @relation("seleccion_elegida_por", fields: [elegidaPor], references: [id], onDelete: Restrict)
+  compraActualizada Usuario?              @relation("seleccion_compra_actualizada_por", fields: [compraActualizadaPor], references: [id], onDelete: Restrict)
+  cancelador        Usuario?              @relation("seleccion_cancelada_por", fields: [canceladaPor], references: [id], onDelete: Restrict)
+  creador           Usuario               @relation("seleccion_creada_por", fields: [creadaPor], references: [id], onDelete: Restrict)
+  opciones          OpcionSeleccion[]     @relation("seleccion_opciones")
+  cambios           CambioSeleccion[]
+  comentarios       ComentarioSeleccion[]
+
+  @@index([obraId, estado])
+  @@index([estado, fechaLimite])
+  @@map("selecciones")
+}
+
+/// Opción de una selección (H2, H6): libre (foto o link, precio orientativo) o del catálogo
+/// (producto, cantidad y precio de venta congelado al ofrecerla, N-064). Inmutable (H3).
+/// CHECK en la migración: orden 1..4; libre o catálogo; libre con foto o link. Índice único parcial: una recomendada.
+model OpcionSeleccion {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  seleccionId       String   @map("seleccion_id") @db.Uuid
+  orden             Int      @db.SmallInt
+  titulo            String   @db.VarChar(200)
+  fotoArchivoId     String?  @unique @map("foto_archivo_id") @db.Uuid
+  link              String?  @db.VarChar(500)
+  precioOrientativo Decimal? @map("precio_orientativo") @db.Decimal(14, 2)
+  medidas           String?  @db.VarChar(200)
+  notas             String?  @db.VarChar(1000)
+  recomendada       Boolean  @default(false)
+  productoId        String?  @map("producto_id") @db.Uuid
+  cantidad          Decimal? @db.Decimal(10, 2)
+  precioVenta       Decimal? @map("precio_venta") @db.Decimal(14, 2)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  seleccion Seleccion         @relation("seleccion_opciones", fields: [seleccionId], references: [id], onDelete: Restrict)
+  foto      Archivo?          @relation("opcion_seleccion_foto", fields: [fotoArchivoId], references: [id], onDelete: Restrict)
+  producto  ProductoCatalogo? @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  elegidaEn Seleccion[]       @relation("seleccion_opcion_elegida")
+  cambios   CambioSeleccion[]
+
+  @@unique([seleccionId, orden])
+  @@unique([seleccionId, id])
+  @@index([productoId])
+  @@map("opciones_seleccion")
+}
+
+/// Historial de transiciones de la selección (Constitución IV), como `CambioEstadoPedido`.
+model CambioSeleccion {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  seleccionId  String                @map("seleccion_id") @db.Uuid
+  de           EstadoSeleccion?
+  a            EstadoSeleccion
+  opcionId     String?               @map("opcion_id") @db.Uuid
+  estadoCompra EstadoCompraEleccion? @map("estado_compra")
+  motivo       String?
+  usuarioId    String                @map("usuario_id") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  seleccion Seleccion        @relation(fields: [seleccionId], references: [id], onDelete: Restrict)
+  opcion    OpcionSeleccion? @relation(fields: [opcionId], references: [id], onDelete: Restrict)
+  usuario   Usuario          @relation("cambio_seleccion_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([seleccionId, createdAt])
+  @@map("cambios_seleccion")
+}
+
+/// Comentario de una selección (CA-2.1). Inmutable (H16).
+model ComentarioSeleccion {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  seleccionId String   @map("seleccion_id") @db.Uuid
+  autorId     String   @map("autor_id") @db.Uuid
+  texto       String   @db.VarChar(1000)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  seleccion Seleccion @relation(fields: [seleccionId], references: [id], onDelete: Restrict)
+  autor     Usuario   @relation("comentario_seleccion_autor", fields: [autorId], references: [id], onDelete: Restrict)
+
+  @@index([seleccionId, createdAt])
+  @@map("comentarios_seleccion")
+}
+
+/// Visita de compras (RF-5, H13, N-062): entidad propia, a Google Calendar por outbox.
+/// `programadaEn` se renueva en cada modificación y vuelve nulo el recordatorio.
+/// CHECK en la migración: duración 15..480; lista de 1 a 30 líneas; CANCELADA ⇒ motivo.
+model VisitaCompras {
+  id                    String              @id @default(uuid(7)) @db.Uuid
+  obraId                String              @map("obra_id") @db.Uuid
+  inicio                DateTime            @db.Timestamptz(3)
+  duracionMin           Int                 @default(120) @map("duracion_min")
+  lugar                 String              @db.VarChar(300)
+  lista                 String[]            @db.VarChar(200)
+  estado                EstadoVisitaCompras @default(AGENDADA)
+  programadaEn          DateTime            @map("programada_en") @db.Timestamptz(3)
+  recordatorioEnviadoEn DateTime?           @map("recordatorio_enviado_en") @db.Timestamptz(3)
+  canceladaPor          String?             @map("cancelada_por") @db.Uuid
+  canceladaEn           DateTime?           @map("cancelada_en") @db.Timestamptz(3)
+  motivoCancelacion     String?             @map("motivo_cancelacion")
+  googleEventId         String?             @map("google_event_id")
+  creadaPor             String              @map("creada_por") @db.Uuid
+  version               Int                 @default(0)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra       Obra     @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  cancelador Usuario? @relation("visita_compras_cancelada_por", fields: [canceladaPor], references: [id], onDelete: Restrict)
+  creador    Usuario  @relation("visita_compras_creada_por", fields: [creadaPor], references: [id], onDelete: Restrict)
+
+  @@index([obraId, inicio])
+  @@index([estado, inicio])
+  @@map("visitas_compras")
 }
