@@ -26,7 +26,6 @@ import { AccesoTareas } from './acceso.js';
 import { ParametrosTareas } from './parametros.js';
 import { PlanosController } from './planos/planos.controller.js';
 import { PlanosTarea } from './planos/planos.service.js';
-import { PUERTOS_TAREAS } from './puertos/puertos.js';
 import { TareasPuertosModule } from './tareas-puertos.module.js';
 import { MaterialesPuertosModule } from '../materiales/materiales-puertos.module.js';
 import { LegajosPuertosModule } from '../legajos/legajos-puertos.module.js';
@@ -70,7 +69,6 @@ import { LegajosPuertosModule } from '../legajos/legajos-puertos.module.js';
     RevisionTareas,
     GaleriaObra,
     PagosTareas,
-    ...PUERTOS_TAREAS,
   ],
   exports: [ParametrosTareas, PagosTareas],
 })

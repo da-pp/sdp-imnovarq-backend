@@ -115,7 +115,8 @@ export const OBRA_ASIGNABLE: readonly EstadoObra[] = [
 
 /**
  * Guarda de la obra para cada acción (plan S2): iniciar exige obra en curso
- * (CA-4.1); el resto se permite con la obra pendiente, en curso o suspendida.
+ * (CA-4.1) y bloquear también (CA-8.4; desde la 015 solo lo dispara una
+ * incidencia Bloqueo de tarea por el puerto BLOQUEO_TAREAS); el resto se permite con la obra pendiente, en curso o suspendida.
  * Cancelar no se controla acá: la dispara la cancelación de la obra. Pagar se
  * permite en cualquier estado de la obra, también cancelada: el trabajo ya
  * está aprobado (010 H19, regla 2).

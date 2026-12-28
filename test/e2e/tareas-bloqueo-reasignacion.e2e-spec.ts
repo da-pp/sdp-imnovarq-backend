@@ -1,4 +1,6 @@
 // Spec 007, T014: bloqueo con efecto en el cronograma (RF-8) y reasignación (RF-9).
+// Desde la 015 (regla 4) la tarea se bloquea con una incidencia Bloqueo de
+// tarea y se desbloquea al resolverla: el motor de horas perdidas es el mismo.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Contexto,
@@ -7,6 +9,7 @@ import {
   esProblema,
 } from './apoyo/app-de-prueba.js';
 import { LUNES } from './apoyo/cronograma.js';
+import { apiIncidencias } from './apoyo/incidencias.js';
 import { type Sesion, sesionComo } from './apoyo/sesion.js';
 import { apiTareas } from './apoyo/tareas.js';
 import { BarridoTareas } from '../../src/modules/tareas/avisos/trabajos.js';
@@ -15,11 +18,14 @@ describe('Bloqueo (RF-8)', () => {
   let ctx: Contexto;
   let arq: Sesion;
   let api: ReturnType<typeof apiTareas>;
+  let inc: ReturnType<typeof apiIncidencias>;
 
   beforeAll(async () => {
     ctx = await crearAppDePrueba();
     arq = await sesionComo(ctx, 'ARQUITECTA');
-    api = apiTareas(ctx, arq, await sesionComo(ctx, 'ADMINISTRACION'));
+    const adm = await sesionComo(ctx, 'ADMINISTRACION');
+    api = apiTareas(ctx, arq, adm);
+    inc = apiIncidencias(ctx, arq, adm);
   });
   afterAll(() => ctx?.cerrar());
 
@@ -32,7 +38,7 @@ describe('Bloqueo (RF-8)', () => {
     return () => ctx.dobles.reloj.avanzar(-ms);
   }
 
-  it('cada día de obra bloqueado alarga la tarea y corre las sucesoras; desbloquear recalcula (CA-8.3, CA-8.4)', async () => {
+  it('cada día de obra bloqueado alarga la tarea y corre las sucesoras; resolver la incidencia recalcula (CA-8.4, 015 CA-4.1 y CA-4.2)', async () => {
     const o = await api.obraConTres();
     const contratista = await sesionComo(ctx, 'CONTRATISTA');
     await api.aplicar(o.obra.id, [
@@ -68,14 +74,14 @@ describe('Bloqueo (RF-8)', () => {
       data: { contratistaPrevistoId: deB.usuarioId, estado: 'ACEPTADA' },
     });
 
-    const b = await api.accion(a, 'bloquear', contratista, {
-      motivo: 'Llueve adentro',
+    // 015: el contratista abre una incidencia de bloqueo sobre su tarea.
+    const i = await inc.bloqueo(o.obra.id, a, contratista, {
+      descripcion: 'Llueve adentro',
     });
-    expect(b.status, JSON.stringify(b.body)).toBe(200);
-    await esperarA(
-      async () =>
-        ctx.dobles.notificador.de(arq.email, 'TAREA_BLOQUEADA').length > 0,
-    );
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: a } })).estado,
+    ).toBe('BLOQUEADA');
+    await inc.entregado('tareas.bloqueada', i.id);
     // El mismo día todavía no se perdió nada.
     expect(await inicioB()).toBe('2027-03-02');
     // Como si se hubiera bloqueado el lunes de la obra a las 12.
@@ -118,14 +124,14 @@ describe('Bloqueo (RF-8)', () => {
       volver();
     }
 
-    esProblema(
-      await api.accion(a, 'desbloquear', contratista),
-      403,
-      'SIN_PERMISO',
-    );
-    const d = await api.accion(a, 'desbloquear', arq);
+    // Quien la abrió no la resuelve: solo el responsable (015 CA-3.2).
+    esProblema(await inc.resolver(i.id, contratista), 403, 'SIN_PERMISO');
+    expect((await inc.asignar(i.id, arq.usuarioId)).status).toBe(200);
+    const d = await inc.resolver(i.id, arq, { comentario: 'Se arregló' });
     expect(d.status, JSON.stringify(d.body)).toBe(200);
-    expect(d.body.estado).toBe('EN_CURSO');
+    expect(
+      (await ctx.prisma.tarea.findUniqueOrThrow({ where: { id: a } })).estado,
+    ).toBe('EN_CURSO');
     await esperarA(
       async () =>
         ctx.dobles.notificador.de(contratista.email, 'TAREA_DESBLOQUEADA')
@@ -135,27 +141,23 @@ describe('Bloqueo (RF-8)', () => {
     expect(await inicioB()).toBe('2027-03-03');
   });
 
-  it('solo se bloquea una tarea en curso; la Arquitecta también bloquea (CA-8.3)', async () => {
+  it('solo se bloquea una tarea en curso; la Arquitecta también bloquea (CA-8.4, 015 H5)', async () => {
     const o = await api.obraAceptada();
-    esProblema(
-      await api.accion(o.tareaId, 'bloquear', arq, { motivo: 'Sin acceso' }),
-      409,
-      'TRANSICION_INVALIDA',
-    );
+    const bloquear = (descripcion: string) =>
+      inc.abrir(o.obra.id, {
+        tipo: 'BLOQUEO_TAREA',
+        tareaId: o.tareaId,
+        descripcion,
+      });
+    esProblema(await bloquear('Sin acceso'), 409, 'TRANSICION_INVALIDA');
     await ctx.prisma.obra.update({
       where: { id: o.obra.id },
       data: { estado: 'EN_CURSO' },
     });
     await api.accion(o.tareaId, 'iniciar', o.contratista);
-    const b = await api.accion(o.tareaId, 'bloquear', arq, {
-      motivo: 'Sin acceso',
-    });
-    expect(b.status).toBe(200);
-    esProblema(
-      await api.accion(o.tareaId, 'bloquear', arq, { motivo: 'Otra vez' }),
-      409,
-      'TRANSICION_INVALIDA',
-    );
+    const b = await bloquear('Sin acceso');
+    expect(b.status, JSON.stringify(b.body)).toBe(201);
+    esProblema(await bloquear('Otra vez'), 409, 'TRANSICION_INVALIDA');
   });
 });
 

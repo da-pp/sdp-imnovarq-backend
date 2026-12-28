@@ -91,6 +91,7 @@ export class ConsultasTareas {
         ? {
             motivo: t.bloqueos[0].motivo,
             desde: t.bloqueos[0].bloqueadaEn.toISOString(),
+            incidenciaId: t.bloqueos[0].incidenciaId,
           }
         : null,
     };

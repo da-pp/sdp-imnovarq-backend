@@ -200,14 +200,13 @@ describe('Visibilidad de incidencias y reclamos (RF-6)', () => {
       sinProhibidas(l.body.reclamos);
       expect(JSON.stringify(l.body)).not.toContain(o.contratista.usuarioId);
 
-      // Una foto de otra incidencia: 404.
+      // Una foto de otra incidencia: 404 (la descarga parsea el cuerpo como
+      // binario, así que se mira solo el status, como en las de Administración).
       const otra = await api.reclamo(o.obra.id, o.cliente);
       const ajena = (await api.verReclamo(otra.id, o.cliente)).body as Reclamo;
-      esProblema(
-        await api.fotoReclamo(r.id, ajena.fotos[0].id, o.cliente),
-        404,
-        'NO_ENCONTRADO',
-      );
+      expect(
+        (await api.fotoReclamo(r.id, ajena.fotos[0].id, o.cliente)).status,
+      ).toBe(404);
     });
   });
 

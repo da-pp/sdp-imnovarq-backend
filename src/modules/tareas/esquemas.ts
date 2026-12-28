@@ -52,12 +52,6 @@ export type ConMotivo = z.infer<typeof conMotivo>;
 export const soloVersion = z.strictObject({ version });
 export type SoloVersion = z.infer<typeof soloVersion>;
 
-export const desbloqueo = z.strictObject({
-  version,
-  comentario: z.string().trim().min(1).max(1000).optional(),
-});
-export type Desbloqueo = z.infer<typeof desbloqueo>;
-
 export const entrega = z.strictObject({
   /** Id de la ronda generado en el cliente: reintentos idempotentes. */
   id,

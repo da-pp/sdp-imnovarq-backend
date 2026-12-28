@@ -32,6 +32,8 @@ export type EventoTarea = {
   contratistaId: string | null;
   usuarioId: string | null;
   motivo?: string | null;
+  /** 015: el bloqueo o desbloqueo viene de esta incidencia (sin el aviso de la 007, H12). */
+  incidenciaId?: string | null;
 };
 
 /** CA-6.2: avisos al cliente, a Administración y al contratista. */

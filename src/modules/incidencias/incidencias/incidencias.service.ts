@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
 import type { ContextoPeticion } from '../../../common/contexto.js';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
+import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import {
   altaIdempotente,
   mismoCuerpo,
@@ -17,6 +18,10 @@ import { ArchivosService } from '../../archivos/archivos.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import {
+  BLOQUEO_TAREAS,
+  type BloqueoTareasPort,
+} from '../../tareas/puertos/puertos.js';
+import {
   AccesoIncidencias,
   exigirArquitecta,
   exigirInterno,
@@ -24,15 +29,30 @@ import {
   tareaDelContratista,
 } from '../acceso.js';
 import {
+  type AccionIncidencia,
+  puedeEditar,
+  type RolIncidencia,
+  transicionIncidencia,
+} from '../dominio/estados.js';
+import {
   criticidadInicial,
   obraAdmiteApertura,
   tiposPermitidos,
 } from '../dominio/reglas.js';
-import { type AlcanceLista, alcanceLista } from '../dominio/visibilidad.js';
+import {
+  type AlcanceLista,
+  alcanceLista,
+  rolesEnIncidencia,
+} from '../dominio/visibilidad.js';
 import type {
+  Asignacion,
+  Cierre,
+  Edicion,
   FiltroBandeja,
   FiltroLista,
   NuevaIncidencia,
+  Reapertura,
+  Resolucion,
 } from '../esquemas.js';
 import {
   claveIncidencia,
@@ -45,8 +65,14 @@ import {
   exigirFotos,
   vincularFotos,
 } from '../fotos.js';
-import { candidatos } from '../responsables.js';
-import { bloquearObraCompartida, registrarEvento } from '../transiciones.js';
+import { candidatos, exigirCandidato } from '../responsables.js';
+import {
+  bloquearIncidencia,
+  bloquearObraCompartida,
+  exigirObraConGestion,
+  exigirVersion,
+  registrarEvento,
+} from '../transiciones.js';
 import {
   detalleSegunRol,
   INCLUDE_DETALLE,
@@ -88,7 +114,11 @@ export function whereAlcance(a: AlcanceLista): Prisma.IncidenciaWhereInput {
 }
 
 /** H16: los contactos externos tienen que ser del cliente o de la obra. */
-export async function exigirContactos(tx: Tx, obra: Obra, ids: string[]) {
+export async function exigirContactos(
+  tx: Tx,
+  obra: { id: string; clienteId: string },
+  ids: string[],
+) {
   if (ids.length === 0) return;
   const n = await tx.contactoExterno.count({
     where: {
@@ -115,9 +145,11 @@ export type DatosAlta = {
 const LIMITE_BANDEJA = 200;
 
 /**
- * RF-1 y RF-6: alta y lecturas de incidencias (estudio y contratista). El
- * alta es idempotente con el id del cliente y nace ABIERTA con el evento
- * ABRIR y las fotos de apertura (CA-1.4).
+ * RF-1, RF-3, RF-4 y RF-6: alta, gestión y lecturas de incidencias (estudio y
+ * contratista). El alta es idempotente con el id del cliente y nace ABIERTA
+ * con el evento ABRIR y las fotos de apertura (CA-1.4); un bloqueo deja la
+ * tarea Bloqueada en la misma transacción (CA-4.1, H5). Las transiciones van
+ * con FOR UPDATE + versión, el rol antes que la versión y el estado.
  */
 @Injectable()
 export class IncidenciasService {
@@ -127,6 +159,8 @@ export class IncidenciasService {
     private readonly auditoria: AuditoriaService,
     private readonly acceso: AccesoIncidencias,
     private readonly archivos: ArchivosService,
+    @Inject(BLOQUEO_TAREAS) private readonly bloqueo: BloqueoTareasPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
   cargar(id: string) {
@@ -297,6 +331,15 @@ export class IncidenciasService {
           vinculadoPor: u.id,
         })),
       });
+    // CA-4.1 y H5: la tarea pasa a Bloqueada ya (tarea y obra en curso); si
+    // no, 409 y no queda nada.
+    if (inc.tipo === 'BLOQUEO_TAREA')
+      await this.bloqueo.bloquear(tx, {
+        tareaId: inc.tareaId!,
+        incidenciaId: inc.id,
+        motivo: inc.descripcion,
+        usuarioId: u.id,
+      });
     await this.auditoria.registrar(
       {
         accion: 'INCIDENCIA_ABIERTA',
@@ -428,5 +471,382 @@ export class IncidenciasService {
     });
     if (!f) throw new ErrorNegocio('NO_ENCONTRADO');
     return this.archivos.abrir(fotoId, miniatura);
+  }
+
+  // ------------------------------------------------------------ gestión
+
+  /**
+   * Transición o edición en una transacción: la incidencia con FOR UPDATE y
+   * los roles de `u` sobre la fila bloqueada; `hacer` valida y escribe.
+   * Responde la proyección del rol (200).
+   */
+  private async gestionar(
+    u: UsuarioActual,
+    id: string,
+    hacer: (
+      tx: Tx,
+      inc: Awaited<ReturnType<typeof bloquearIncidencia>>,
+      roles: RolIncidencia[],
+    ) => Promise<void>,
+  ) {
+    await this.acceso.interna(u, id);
+    await this.prisma.$transaction(async (tx) => {
+      const inc = await bloquearIncidencia(tx, id);
+      await hacer(tx, inc, rolesEnIncidencia(u, inc));
+    });
+    this.outbox.notify();
+    return this.publicar(u, id);
+  }
+
+  /**
+   * El rol antes que la versión y el estado (403, luego 409); la obra admite
+   * gestión salvo Cerrada (H9). Devuelve el estado destino.
+   */
+  private exigirTransicion(
+    inc: Awaited<ReturnType<typeof bloquearIncidencia>>,
+    accion: AccionIncidencia,
+    roles: RolIncidencia[],
+    version: number,
+  ) {
+    const r = transicionIncidencia(inc.estado, accion, roles);
+    if (!r.ok && r.error === 'SIN_PERMISO')
+      throw new ErrorNegocio('SIN_PERMISO');
+    exigirVersion(inc.version, version);
+    if (!r.ok)
+      throw new ErrorNegocio(
+        'TRANSICION_INVALIDA',
+        `No se puede ${accion.toLowerCase()} una incidencia en estado ${inc.estado}`,
+      );
+    exigirObraConGestion(inc.obra.estado);
+    return r.a;
+  }
+
+  private payload(
+    inc: Awaited<ReturnType<typeof bloquearIncidencia>>,
+    u: UsuarioActual,
+    extra: Partial<EventoIncidencia> = {},
+  ): EventoIncidencia {
+    return {
+      obraId: inc.obraId,
+      incidenciaId: inc.id,
+      tipo: inc.tipo,
+      criticidad: inc.criticidad,
+      usuarioId: u.id,
+      ...extra,
+    };
+  }
+
+  /** POST /incidencias/:id/asignar (CA-3.1): asignar o reasignar dentro de En gestión (H8). */
+  asignar(
+    u: UsuarioActual,
+    id: string,
+    d: Asignacion,
+    contexto?: ContextoPeticion,
+  ) {
+    return this.gestionar(u, id, async (tx, inc, roles) => {
+      const a = this.exigirTransicion(inc, 'ASIGNAR', roles, d.version);
+      await exigirCandidato(tx, inc.obraId, d.responsableId);
+      await tx.incidencia.update({
+        where: { id },
+        data: {
+          estado: a,
+          responsableId: d.responsableId,
+          version: { increment: 1 },
+        },
+      });
+      await registrarEvento(tx, id, {
+        accion: 'ASIGNAR',
+        de: inc.estado,
+        a,
+        usuarioId: u.id,
+        comentario: d.comentario,
+        responsableId: d.responsableId,
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'INCIDENCIA_ASIGNADA',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'incidencia',
+          entidadId: id,
+          obraId: inc.obraId,
+          detalle: {
+            responsableId: d.responsableId,
+            anteriorId: inc.responsableId,
+          },
+        },
+        tx,
+      );
+      await this.emitir(
+        tx,
+        'asignada',
+        this.payload(inc, u, {
+          responsableId: d.responsableId,
+          anteriorId: inc.responsableId,
+        }),
+      );
+    });
+  }
+
+  /**
+   * POST /incidencias/:id/resolver (CA-3.2): solo el responsable, con fotos
+   * de resolución y comentario interno. En un bloqueo, desbloquea la tarea si
+   * su bloqueo sigue abierto (CA-4.2, H6).
+   */
+  resolver(
+    u: UsuarioActual,
+    id: string,
+    d: Resolucion,
+    contexto?: ContextoPeticion,
+  ) {
+    return this.gestionar(u, id, async (tx, inc, roles) => {
+      const a = this.exigirTransicion(inc, 'RESOLVER', roles, d.version);
+      await exigirFotos(tx, {
+        obraId: inc.obraId,
+        ids: d.fotoIds,
+        u,
+        entidad: ENTIDAD_FOTO,
+      });
+      await tx.incidencia.update({
+        where: { id },
+        data: {
+          estado: a,
+          resueltaEn: this.reloj.ahora(),
+          version: { increment: 1 },
+        },
+      });
+      const ev = await registrarEvento(tx, id, {
+        accion: 'RESOLVER',
+        de: inc.estado,
+        a,
+        usuarioId: u.id,
+        comentario: d.comentario,
+      });
+      await vincularFotos(tx, {
+        incidenciaId: id,
+        eventoId: ev.id,
+        momento: 'RESOLUCION',
+        ids: d.fotoIds,
+        usuarioId: u.id,
+      });
+      const desbloqueada =
+        inc.tipo === 'BLOQUEO_TAREA' &&
+        (await this.bloqueo.desbloquear(tx, {
+          incidenciaId: id,
+          usuarioId: u.id,
+          comentario: d.comentario,
+        }));
+      await this.auditoria.registrar(
+        {
+          accion: 'INCIDENCIA_RESUELTA',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'incidencia',
+          entidadId: id,
+          obraId: inc.obraId,
+          detalle: { fotoIds: d.fotoIds, desbloqueada },
+        },
+        tx,
+      );
+      await this.emitir(
+        tx,
+        'resuelta',
+        this.payload(inc, u, { responsableId: inc.responsableId }),
+      );
+    });
+  }
+
+  /** POST /incidencias/:id/cerrar (CA-3.3): la Arquitecta, con comentario visible opcional (H11). */
+  cerrar(u: UsuarioActual, id: string, d: Cierre, contexto?: ContextoPeticion) {
+    return this.gestionar(u, id, async (tx, inc, roles) => {
+      const a = this.exigirTransicion(inc, 'CERRAR', roles, d.version);
+      await tx.incidencia.update({
+        where: { id },
+        data: {
+          estado: a,
+          cerradaEn: this.reloj.ahora(),
+          version: { increment: 1 },
+        },
+      });
+      await registrarEvento(tx, id, {
+        accion: 'CERRAR',
+        de: inc.estado,
+        a,
+        usuarioId: u.id,
+        comentario: d.comentario,
+        comentarioVisible: d.comentarioVisible ?? false,
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'INCIDENCIA_CERRADA',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'incidencia',
+          entidadId: id,
+          obraId: inc.obraId,
+          detalle: { comentarioVisible: d.comentarioVisible ?? false },
+        },
+        tx,
+      );
+      await this.emitir(
+        tx,
+        'cerrada',
+        this.payload(inc, u, { responsableId: inc.responsableId }),
+      );
+    });
+  }
+
+  /**
+   * POST /incidencias/:id/reabrir (CA-3.3, CA-4.3): vuelve a En gestión con
+   * el mismo responsable. Un bloqueo vuelve a bloquear la tarea, que tiene
+   * que seguir en curso con la obra en curso (H7); si no, 409.
+   */
+  reabrir(
+    u: UsuarioActual,
+    id: string,
+    d: Reapertura,
+    contexto?: ContextoPeticion,
+  ) {
+    return this.gestionar(u, id, async (tx, inc, roles) => {
+      const a = this.exigirTransicion(inc, 'REABRIR', roles, d.version);
+      await tx.incidencia.update({
+        where: { id },
+        data: {
+          estado: a,
+          resueltaEn: null,
+          cerradaEn: null,
+          version: { increment: 1 },
+        },
+      });
+      await registrarEvento(tx, id, {
+        accion: 'REABRIR',
+        de: inc.estado,
+        a,
+        usuarioId: u.id,
+        comentario: d.motivo,
+        comentarioVisible: d.comentarioVisible ?? false,
+      });
+      if (inc.tipo === 'BLOQUEO_TAREA')
+        await this.bloqueo
+          .bloquear(tx, {
+            tareaId: inc.tareaId!,
+            incidenciaId: id,
+            motivo: d.motivo,
+            usuarioId: u.id,
+          })
+          .catch((e: unknown) => {
+            if (e instanceof ErrorNegocio && e.codigo === 'TRANSICION_INVALIDA')
+              throw new ErrorNegocio(
+                'TRANSICION_INVALIDA',
+                'La tarea ya no está en curso: abrí una incidencia nueva',
+              );
+            throw e;
+          });
+      await this.auditoria.registrar(
+        {
+          accion: 'INCIDENCIA_REABIERTA',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'incidencia',
+          entidadId: id,
+          obraId: inc.obraId,
+          detalle: { motivo: d.motivo, desde: inc.estado },
+        },
+        tx,
+      );
+      await this.emitir(
+        tx,
+        'reabierta',
+        this.payload(inc, u, { responsableId: inc.responsableId }),
+      );
+    });
+  }
+
+  /**
+   * PATCH /incidencias/:id (CA-1.5, CA-6.2, H16): criticidad, visibilidad y
+   * contactos externos, solo la Arquitecta, sin cambiar el estado. Evento
+   * EDITAR y auditoría con antes y después; sin aviso.
+   */
+  editar(
+    u: UsuarioActual,
+    id: string,
+    d: Edicion,
+    contexto?: ContextoPeticion,
+  ) {
+    return this.gestionar(u, id, async (tx, inc, roles) => {
+      if (!puedeEditar(roles)) throw new ErrorNegocio('SIN_PERMISO');
+      exigirVersion(inc.version, d.version);
+      exigirObraConGestion(inc.obra.estado);
+      const antes: Record<string, unknown> = {};
+      const despues: Record<string, unknown> = {};
+      if (d.criticidad !== undefined && d.criticidad !== inc.criticidad) {
+        antes.criticidad = inc.criticidad;
+        despues.criticidad = d.criticidad;
+      }
+      if (
+        d.visibleCliente !== undefined &&
+        d.visibleCliente !== inc.visibleCliente
+      ) {
+        antes.visibleCliente = inc.visibleCliente;
+        despues.visibleCliente = d.visibleCliente;
+      }
+      if (d.contactoExternoIds !== undefined) {
+        const actuales = (
+          await tx.incidenciaContactoExterno.findMany({
+            where: { incidenciaId: id },
+            select: { contactoExternoId: true },
+          })
+        )
+          .map((c) => c.contactoExternoId)
+          .sort();
+        const nuevos = [...d.contactoExternoIds].sort();
+        if (actuales.join() !== nuevos.join()) {
+          await exigirContactos(tx, inc.obra, nuevos);
+          await tx.incidenciaContactoExterno.deleteMany({
+            where: { incidenciaId: id },
+          });
+          if (nuevos.length)
+            await tx.incidenciaContactoExterno.createMany({
+              data: nuevos.map((contactoExternoId) => ({
+                incidenciaId: id,
+                contactoExternoId,
+                vinculadoPor: u.id,
+              })),
+            });
+          antes.contactoExternoIds = actuales;
+          despues.contactoExternoIds = nuevos;
+        }
+      }
+      await tx.incidencia.update({
+        where: { id },
+        data: {
+          ...(d.criticidad !== undefined && { criticidad: d.criticidad }),
+          ...(d.visibleCliente !== undefined && {
+            visibleCliente: d.visibleCliente,
+          }),
+          version: { increment: 1 },
+        },
+      });
+      const detalle = { antes, despues } as Prisma.InputJsonValue;
+      await registrarEvento(tx, id, {
+        accion: 'EDITAR',
+        de: inc.estado,
+        a: inc.estado,
+        usuarioId: u.id,
+        detalle,
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'INCIDENCIA_EDITADA',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'incidencia',
+          entidadId: id,
+          obraId: inc.obraId,
+          detalle,
+        },
+        tx,
+      );
+    });
   }
 }

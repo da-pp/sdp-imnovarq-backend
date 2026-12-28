@@ -1,5 +1,15 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Contexto, type ContextoPeticion } from '../../../common/contexto.js';
 import {
   Binario,
   Devuelve,
@@ -9,10 +19,20 @@ import { IdPipe } from '../../../common/validacion/id.js';
 import { Actual, type UsuarioActual } from '../../auth/sesion-actual.js';
 import { Requiere } from '../../permisos/requiere.js';
 import {
+  type Asignacion,
+  asignacion,
+  type Cierre,
+  cierre,
+  type Edicion,
+  edicion,
   type FiltroBandeja,
   filtroBandeja,
   type FiltroFoto,
   filtroFoto,
+  type Reapertura,
+  reapertura,
+  type Resolucion,
+  resolucion,
 } from '../esquemas.js';
 import * as r from '../respuestas.js';
 import { fotoEnLinea } from './descarga.js';
@@ -70,5 +90,127 @@ export class IncidenciasController {
       await this.incidencias.foto(u, incidenciaId, fotoId, q.miniatura),
       q.miniatura,
     );
+  }
+
+  @Patch(':id')
+  @Requiere('incidencias-internas', 'EDITAR')
+  @Devuelve(r.incidenciaSegunRol)
+  @Errores(
+    'NO_ENCONTRADO',
+    'SIN_PERMISO',
+    'VALIDACION',
+    'INCIDENCIA_MODIFICADA',
+    'TRANSICION_INVALIDA',
+  )
+  @ApiOperation({
+    summary:
+      'La Arquitecta ajusta la criticidad, la visibilidad para el cliente y los contactos externos con versión; evento EDITAR con antes y después (CA-1.5, CA-6.2, H16)',
+  })
+  editar(
+    @Param('id', id) incidenciaId: string,
+    @Body({ schema: edicion }) cuerpo: Edicion,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.incidencias.editar(u, incidenciaId, cuerpo, contexto);
+  }
+
+  @Post(':id/asignar')
+  @HttpCode(200)
+  @Requiere('incidencias-internas', 'EDITAR')
+  @Devuelve(r.incidenciaSegunRol)
+  @Errores(
+    'NO_ENCONTRADO',
+    'SIN_PERMISO',
+    'VALIDACION',
+    'INCIDENCIA_MODIFICADA',
+    'TRANSICION_INVALIDA',
+    'RESPONSABLE_INVALIDO',
+  )
+  @ApiOperation({
+    summary:
+      'La Arquitecta asigna o reasigna el responsable (contratista de la obra, Administración o ella misma): Abierta o En gestión → En gestión (CA-3.1, H8)',
+  })
+  asignar(
+    @Param('id', id) incidenciaId: string,
+    @Body({ schema: asignacion }) cuerpo: Asignacion,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.incidencias.asignar(u, incidenciaId, cuerpo, contexto);
+  }
+
+  @Post(':id/resolver')
+  @HttpCode(200)
+  @Requiere('incidencias-internas', 'EDITAR')
+  @Devuelve(r.incidenciaSegunRol)
+  @Errores(
+    'NO_ENCONTRADO',
+    'SIN_PERMISO',
+    'VALIDACION',
+    'INCIDENCIA_MODIFICADA',
+    'TRANSICION_INVALIDA',
+    'FOTO_REQUERIDA',
+    'ARCHIVO_INVALIDO',
+  )
+  @ApiOperation({
+    summary:
+      'El responsable la marca Resuelta con fotos y comentario; un bloqueo desbloquea la tarea si su bloqueo sigue abierto (CA-3.2, CA-4.2, H6)',
+  })
+  resolver(
+    @Param('id', id) incidenciaId: string,
+    @Body({ schema: resolucion }) cuerpo: Resolucion,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.incidencias.resolver(u, incidenciaId, cuerpo, contexto);
+  }
+
+  @Post(':id/cerrar')
+  @HttpCode(200)
+  @Requiere('incidencias-internas', 'EDITAR')
+  @Devuelve(r.incidenciaSegunRol)
+  @Errores(
+    'NO_ENCONTRADO',
+    'SIN_PERMISO',
+    'VALIDACION',
+    'INCIDENCIA_MODIFICADA',
+    'TRANSICION_INVALIDA',
+  )
+  @ApiOperation({
+    summary:
+      'La Arquitecta cierra una incidencia Resuelta, con un comentario que puede ver el cliente (CA-3.3, H11)',
+  })
+  cerrar(
+    @Param('id', id) incidenciaId: string,
+    @Body({ schema: cierre }) cuerpo: Cierre,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.incidencias.cerrar(u, incidenciaId, cuerpo, contexto);
+  }
+
+  @Post(':id/reabrir')
+  @HttpCode(200)
+  @Requiere('incidencias-internas', 'EDITAR')
+  @Devuelve(r.incidenciaSegunRol)
+  @Errores(
+    'NO_ENCONTRADO',
+    'SIN_PERMISO',
+    'VALIDACION',
+    'INCIDENCIA_MODIFICADA',
+    'TRANSICION_INVALIDA',
+  )
+  @ApiOperation({
+    summary:
+      'La Arquitecta la reabre con motivo (Resuelta o Cerrada → En gestión, mismo responsable); un bloqueo vuelve a bloquear la tarea en curso o da 409 (CA-3.3, CA-4.3, H7)',
+  })
+  reabrir(
+    @Param('id', id) incidenciaId: string,
+    @Body({ schema: reapertura }) cuerpo: Reapertura,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+  ) {
+    return this.incidencias.reabrir(u, incidenciaId, cuerpo, contexto);
   }
 }

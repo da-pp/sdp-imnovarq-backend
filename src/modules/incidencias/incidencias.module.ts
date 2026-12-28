@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { ObrasModule } from '../obras/obras.module.js';
+import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
 import { AccesoIncidencias } from './acceso.js';
 import { RegistroArchivosIncidencias } from './archivos/registro.js';
 import { AvisosIncidencias } from './avisos/avisos.service.js';
@@ -20,7 +21,12 @@ import { ReclamosService } from './reclamos/reclamos.service.js';
  * (N-056).
  */
 @Module({
-  imports: [IncidenciasPuertosModule, ObrasModule, ArchivosModule],
+  imports: [
+    IncidenciasPuertosModule,
+    TareasPuertosModule,
+    ObrasModule,
+    ArchivosModule,
+  ],
   controllers: [
     IncidenciasObraController,
     IncidenciasController,

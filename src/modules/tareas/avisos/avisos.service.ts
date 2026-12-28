@@ -133,9 +133,13 @@ export class AvisosTareas {
     await this.deContratistaALaArquitecta('TAREA_EN_REVISION', e);
   }
 
-  /** CA-8.3: si bloqueó el contratista, la Arquitecta se entera. */
+  /**
+   * CA-8.3: si bloqueó el contratista, la Arquitecta se entera. Un bloqueo
+   * por incidencia (015) ya tiene su aviso: este no sale (H12).
+   */
   @OnOutboxMessage(EVENTOS_TAREAS.bloqueada, { consumer: 'tareas-avisos' })
   async alBloquear(e: EventoTarea): Promise<void> {
+    if (e.incidenciaId) return;
     const t = await this.tarea(e.tareaId);
     if (!t || e.usuarioId !== t.contratistaPrevisto?.id) return;
     await this.aLaArquitecta({

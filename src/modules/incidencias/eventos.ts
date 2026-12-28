@@ -5,9 +5,8 @@ import type {
 
 /**
  * Eventos de incidencias (plan 015 §6.7), por el outbox. Payload solo con ids
- * y enums; clave `incidencia-<id>`. Solo se declaran: se emiten recién con su
- * consumidor `incidencias-avisos` (T007 a T009), para que ningún tópico quede
- * sin consumidor (N-031).
+ * y enums; clave `incidencia-<id>`. Todos tienen el consumidor
+ * `incidencias-avisos` (N-031).
  */
 export const EVENTOS_INCIDENCIAS = {
   abierta: 'incidencias.abierta',

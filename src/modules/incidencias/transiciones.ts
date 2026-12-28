@@ -8,6 +8,7 @@ import type {
   EstadoIncidencia,
   EstadoObra,
 } from '../../generated/prisma/enums.js';
+import { obraAdmiteGestion } from './dominio/reglas.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -22,17 +23,18 @@ export async function bloquearObraCompartida(
   return o.estado;
 }
 
-/** La incidencia con FOR UPDATE; con otra versión (si viene), 409 INCIDENCIA_MODIFICADA. */
+/** La incidencia con FOR UPDATE (la versión se compara después del rol, exigirVersion). */
 export async function bloquearIncidencia(tx: Tx, id: string) {
   await tx.$executeRaw`SELECT 1 FROM incidencias WHERE id = ${id}::uuid FOR UPDATE`;
   const i = await tx.incidencia.findUnique({
     where: { id },
-    include: { obra: { select: { estado: true } } },
+    include: { obra: { select: { id: true, estado: true, clienteId: true } } },
   });
   if (!i) throw new ErrorNegocio('NO_ENCONTRADO');
   return i;
 }
 
+/** 409 INCIDENCIA_MODIFICADA si la versión pedida no es la vigente. */
 export function exigirVersion(actual: number, pedida: number) {
   if (actual !== pedida) throw new ErrorNegocio('INCIDENCIA_MODIFICADA');
 }
@@ -65,4 +67,13 @@ export function registrarEvento(
       detalle: e.detalle,
     },
   });
+}
+
+/** H9: asignar, resolver, cerrar, reabrir y editar con la obra en cualquier estado salvo Cerrada. */
+export function exigirObraConGestion(estado: EstadoObra) {
+  if (!obraAdmiteGestion(estado))
+    throw new ErrorNegocio(
+      'TRANSICION_INVALIDA',
+      'Con la obra cerrada no se gestionan incidencias',
+    );
 }
