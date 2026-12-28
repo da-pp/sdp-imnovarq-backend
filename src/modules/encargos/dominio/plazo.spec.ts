@@ -32,6 +32,22 @@ describe('fechaEstimada: plazo fijo o en días corridos desde la acreditación (
     ).toBe('2027-03-15');
   });
 
+  it('fijo ya pasado al activarse (T019, R6): null, la fecha queda a confirmar', () => {
+    const plazo = { plazoDias: null, plazoFecha: '2027-01-05' };
+    expect(fechaEstimada(plazo, '2026-12-20', '2027-01-06')).toBeNull();
+    // El mismo día todavía vale; sin `hoy`, como antes.
+    expect(fechaEstimada(plazo, '2026-12-20', '2027-01-05')).toBe('2027-01-05');
+    expect(fechaEstimada(plazo, '2026-12-20')).toBe('2027-01-05');
+    // El relativo no se toca aunque caiga antes de hoy.
+    expect(
+      fechaEstimada(
+        { plazoDias: 5, plazoFecha: null },
+        '2026-12-01',
+        '2027-01-06',
+      ),
+    ).toBe('2026-12-06');
+  });
+
   it('sin plazo: null (fecha de entrega a confirmar)', () => {
     expect(
       fechaEstimada({ plazoDias: null, plazoFecha: null }, '2027-01-10'),

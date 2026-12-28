@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { CobrosPuertosModule } from '../cobros/puertos/cobros-puertos.module.js';
@@ -5,6 +6,11 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { ProveedoresPuertosModule } from '../proveedores/puertos/proveedores-puertos.module.js';
 import { AccesoEncargos } from './acceso.js';
 import { ActivacionEncargos } from './activacion/activacion.service.js';
+import {
+  COLA_ENCARGOS,
+  ReconciliacionEncargos,
+  TrabajosEncargos,
+} from './activacion/reconciliacion.service.js';
 import { RegistroArchivosEncargos } from './archivos/registro.js';
 import { AvisosEncargos } from './avisos/avisos.service.js';
 import { DocumentosEncargoController } from './documentos/documentos-encargo.controller.js';
@@ -31,6 +37,7 @@ import { EncargosPuertosModule } from './puertos/encargos-puertos.module.js';
     EncargosPuertosModule,
     ObrasModule,
     ArchivosModule,
+    BullModule.registerQueue({ name: COLA_ENCARGOS }),
   ],
   controllers: [
     EncargosObraController,
@@ -43,6 +50,8 @@ import { EncargosPuertosModule } from './puertos/encargos-puertos.module.js';
     AccesoEncargos,
     EncargosService,
     ActivacionEncargos,
+    ReconciliacionEncargos,
+    TrabajosEncargos,
     AvisosEncargos,
     RegistroArchivosEncargos,
     DocumentosEncargos,

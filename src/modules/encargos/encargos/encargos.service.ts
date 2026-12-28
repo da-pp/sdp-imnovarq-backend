@@ -36,6 +36,7 @@ import type {
   Reprogramacion,
 } from '../esquemas.js';
 import { diaEnArgentina } from '../fechas.js';
+import { tareasDePartidaDeOtro } from '../instalaciones.js';
 import {
   claveObraEncargos,
   type EventoEncargo,
@@ -393,6 +394,13 @@ export class EncargosService {
           'Con la obra cancelada no se cambia la instalación',
         );
       await bloquearEncargo(tx, id, c.version);
+      // T019 (R2): las tareas con FOR UPDATE (en orden) antes de validar; dos
+      // PUT en paralelo con la misma tarea se serializan y el segundo ve el
+      // vínculo del primero (409), sin chocar con el UNIQUE de tarea_id.
+      if (c.tareaIds.length)
+        await tx.$executeRaw`
+          SELECT 1 FROM tareas WHERE id = ANY(${c.tareaIds}::uuid[])
+          ORDER BY id FOR UPDATE`;
       const tareas = c.tareaIds.length
         ? await tx.tarea.findMany({
             where: { id: { in: c.tareaIds } },
@@ -401,6 +409,7 @@ export class EncargosService {
               obraId: true,
               estado: true,
               instalacionEncargo: { select: { encargoId: true } },
+              partida: { select: { estado: true, presupuestoId: true } },
             },
           })
         : [];
@@ -412,7 +421,8 @@ export class EncargosService {
       if (
         tareas.some(
           (t) => t.instalacionEncargo && t.instalacionEncargo.encargoId !== id,
-        )
+        ) ||
+        (await tareasDePartidaDeOtro(tx, id, tareas)).length
       )
         throw new ErrorNegocio('INSTALACION_EN_OTRO_ENCARGO');
       const antes = await tx.encargoInstalacion.findMany({

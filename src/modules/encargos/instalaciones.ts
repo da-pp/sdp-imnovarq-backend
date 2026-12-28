@@ -38,6 +38,38 @@ export async function tareasDeInstalacion(
   return new Map([...r].map(([k, v]) => [k, [...v]]));
 }
 
+/**
+ * T019 (R2): las tareas que ya son de instalación de otro encargo por su
+ * partida aceptada (H5); no se vinculan a mano a `encargoId`.
+ */
+export async function tareasDePartidaDeOtro(
+  db: Db,
+  encargoId: string,
+  tareas: readonly {
+    id: string;
+    partida: { estado: string; presupuestoId: string } | null;
+  }[],
+): Promise<string[]> {
+  const conPartida = tareas.filter((t) => t.partida?.estado === 'ACEPTADA');
+  if (conPartida.length === 0) return [];
+  const otros = new Set(
+    (
+      await db.encargo.findMany({
+        where: {
+          id: { not: encargoId },
+          presupuestoId: {
+            in: conPartida.map((t) => t.partida!.presupuestoId),
+          },
+        },
+        select: { presupuestoId: true },
+      })
+    ).map((e) => e.presupuestoId),
+  );
+  return conPartida
+    .filter((t) => otros.has(t.partida!.presupuestoId))
+    .map((t) => t.id);
+}
+
 /** Contratistas con la asignación vigente (abierta) de alguna de las tareas. */
 export async function contratistasDe(
   db: Db,

@@ -3,6 +3,7 @@ import {
   type EncargoParaRestriccion,
   fechaVigente,
   primerDiaInstalacion,
+  primerHabil,
 } from './restriccion.js';
 
 const enFabricacion = (
@@ -147,5 +148,28 @@ describe('primerDiaInstalacion: el día siguiente a la entrega vigente (014, CA-
   it('una tarea vinculada que no llegó en la lista de tareas no aparece', () => {
     const r = primerDiaInstalacion([], [enFabricacion('2027-03-12', ['t9'])]);
     expect(r.size).toBe(0);
+  });
+});
+
+describe('primerHabil: el día de instalación es hábil (CA-3.3, T019 R3)', () => {
+  it.each([
+    ['2027-03-08', [], '2027-03-08', 'un lunes hábil queda igual'],
+    ['2027-03-06', [], '2027-03-08', 'sábado → lunes'],
+    ['2027-03-07', [], '2027-03-08', 'domingo → lunes'],
+    [
+      '2027-03-06',
+      ['2027-03-08'],
+      '2027-03-09',
+      'sábado con el lunes feriado → martes',
+    ],
+    [
+      '2027-03-08',
+      ['2027-03-08', '2027-03-09'],
+      '2027-03-10',
+      'dos feriados seguidos',
+    ],
+    ['2027-03-12', ['2027-03-12'], '2027-03-15', 'viernes feriado → lunes'],
+  ])('%s con feriados %j → %s (%s)', (dia, feriados, esperado) => {
+    expect(primerHabil(dia, new Set(feriados))).toBe(esperado);
   });
 });

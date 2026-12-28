@@ -103,6 +103,10 @@ export class DocumentosEncargos {
             );
           await exigirArchivoDocumento(tx, id, d.archivoId, u);
           if (d.reemplazaId) {
+            // T019 (R2): dos reemplazos en paralelo se serializan; el segundo
+            // ve el sucesor (409) y no choca con el UNIQUE de reemplaza_id.
+            await tx.$executeRaw`
+              SELECT 1 FROM documentos_encargo WHERE id = ${d.reemplazaId}::uuid FOR UPDATE`;
             const anterior = await tx.documentoEncargo.findUnique({
               where: { id: d.reemplazaId },
               include: { sucesor: { select: { id: true } } },

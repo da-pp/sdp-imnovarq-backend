@@ -6,7 +6,7 @@ import type {
   EstadoEncargo,
   EstadoTarea,
 } from '../../../generated/prisma/enums.js';
-import { sumarDias } from '../../cronograma/motor/calendario.js';
+import { diaSemana, sumarDias } from '../../cronograma/motor/calendario.js';
 
 type Dia = string;
 
@@ -54,4 +54,12 @@ export function primerDiaInstalacion(
     }
   }
   return r;
+}
+
+/** El primer día hábil desde `d` (incluido): lunes a viernes sin feriados. */
+export function primerHabil(d: Dia, feriados: ReadonlySet<Dia>): Dia {
+  let x = d;
+  while (['SAB', 'DOM'].includes(diaSemana(x)) || feriados.has(x))
+    x = sumarDias(x, 1);
+  return x;
 }

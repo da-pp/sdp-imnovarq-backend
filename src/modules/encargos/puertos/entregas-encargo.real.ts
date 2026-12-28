@@ -7,8 +7,11 @@ import type {
   EntregasEncargoPort,
   HitoEntregaEncargo,
 } from '../../cronograma/puertos/puertos.js';
-import { diaSemana, sumarDias } from '../../cronograma/motor/calendario.js';
-import { fechaVigente, primerDiaInstalacion } from '../dominio/restriccion.js';
+import {
+  fechaVigente,
+  primerDiaInstalacion,
+  primerHabil,
+} from '../dominio/restriccion.js';
 import { tareasDeInstalacion } from '../instalaciones.js';
 
 const SELECT_ENCARGO = {
@@ -117,17 +120,11 @@ export class EntregasEncargoReal implements EntregasEncargoPort {
         })
       ).map((f) => aDia(f.fecha)),
     );
-    const habil = (d: Dia): Dia => {
-      let x = d;
-      while (['SAB', 'DOM'].includes(diaSemana(x)) || feriados.has(x))
-        x = sumarDias(x, 1);
-      return x;
-    };
     const porId = new Map(tareas.map((t) => [t.id, t]));
     const r = new Map<string, Dia>();
     for (const [id, d] of crudo) {
       const t = porId.get(id)!;
-      const dia = habil(d);
+      const dia = primerHabil(d, feriados);
       // Con la obra suspendida (o cerrada) el plan queda congelado (006 N-026):
       // una entrega reprogramada no corre la tarea más allá de su inicio guardado.
       const congelado =

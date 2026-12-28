@@ -68,6 +68,9 @@ export async function exigirComprobantePago(
   archivoId: string,
   u: UsuarioActual,
 ) {
+  // T019 (R2): el mismo comprobante en dos pagos en paralelo se serializa; el
+  // segundo lo ve usado (422) y no choca con el UNIQUE del comprobante.
+  await tx.$executeRaw`SELECT 1 FROM archivos WHERE id = ${archivoId}::uuid FOR UPDATE`;
   const a = await tx.archivo.findUnique({
     where: { id: archivoId },
     include: { pagoProveedorComprobante: { select: { id: true } } },

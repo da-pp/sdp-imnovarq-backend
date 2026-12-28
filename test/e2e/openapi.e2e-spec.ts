@@ -483,7 +483,27 @@ describe('OpenAPI (e2e)', () => {
           'PagoProveedorEncargo',
           'PagoProveedorConResumen',
           'PlanosEncargoTarea',
+          'EncargoAdministracion',
         ]),
+      );
+      // T019 (R7): Administración sin costo ni margen; la Arquitecta con ellos.
+      type Objeto = {
+        properties: Record<string, Objeto>;
+        required?: string[];
+        items?: Objeto;
+      };
+      const esq = doc.components.schemas as Record<string, Objeto>;
+      const adm = esq.EncargoAdministracion;
+      expect(Object.keys(adm.properties)).not.toContain('margen');
+      expect(
+        Object.keys(adm.properties.partidas.items!.properties),
+      ).not.toContain('costo');
+      expect(esq.EncargoEstudio.required).toContain('margen');
+      expect(esq.EncargoEstudio.properties.partidas.items!.required).toContain(
+        'costo',
+      );
+      expect(JSON.stringify(esq.EncargoSegunRol)).toContain(
+        '#/components/schemas/EncargoAdministracion',
       );
       for (const c of ['ENCARGO_MODIFICADO', 'TRANSICION_INVALIDA'])
         expect(codigos('/encargos/{id}/entrega', 'patch', 409)).toContain(c);

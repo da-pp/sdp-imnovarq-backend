@@ -71,7 +71,7 @@ export class EncargosTercerosController {
 
   @Patch(':id/entrega')
   @Requiere('encargos-terceros', 'EDITAR')
-  @Devuelve(r.encargoEstudio)
+  @Devuelve(r.encargoDelEstudio)
   @Errores(
     'NO_ENCONTRADO',
     'SIN_PERMISO',
@@ -95,7 +95,7 @@ export class EncargosTercerosController {
   @Post(':id/recibir')
   @HttpCode(200)
   @Requiere('encargos-terceros', 'EDITAR')
-  @Devuelve(r.encargoEstudio)
+  @Devuelve(r.encargoDelEstudio)
   @Errores(
     'NO_ENCONTRADO',
     'SIN_PERMISO',

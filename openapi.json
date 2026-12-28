@@ -47076,7 +47076,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EncargoEstudio"
+                  "$ref": "#/components/schemas/EncargoDelEstudio"
                 }
               }
             }
@@ -47220,7 +47220,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EncargoEstudio"
+                  "$ref": "#/components/schemas/EncargoDelEstudio"
                 }
               }
             }
@@ -66185,7 +66185,750 @@
                   "pattern": "^-?\\d+\\.\\d{2}$"
                 },
                 "costo": {
-                  "description": "Solo la Arquitecta (CA-1.2)",
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$",
+                  "description": "Solo la Arquitecta (CA-1.2)"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia de la partida (N-072)",
+                  "type": "object",
+                  "properties": {
+                    "archivoId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "archivoId",
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "titulo",
+                "vinietas",
+                "incluye",
+                "noIncluye",
+                "precio",
+                "costo",
+                "plano"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cuotas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "concepto": {
+                  "type": "string"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "PROGRAMADA",
+                    "HABILITADA",
+                    "EN_VALIDACION",
+                    "PAGADA",
+                    "VENCIDA",
+                    "ANULADA"
+                  ]
+                },
+                "disparadorTipo": {
+                  "type": "string"
+                },
+                "disparador": {
+                  "type": "string"
+                },
+                "hito": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fechaPrevista": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "puedoMarcarHito": {
+                  "type": "boolean",
+                  "description": "Hito de evento programado y permiso de la 004 (CA-3.1)"
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "concepto",
+                "monto",
+                "moneda",
+                "estado",
+                "disparadorTipo",
+                "disparador",
+                "hito",
+                "fechaPrevista",
+                "version",
+                "puedoMarcarHito"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totales": {
+            "type": "object",
+            "properties": {
+              "precio": {
+                "type": "string",
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "description": "Partidas aceptadas"
+              },
+              "cobrado": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "saldo": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "precio",
+              "cobrado",
+              "saldo"
+            ],
+            "additionalProperties": false
+          },
+          "pagosProveedor": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "fecha": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "medio": {
+                  "type": "string",
+                  "enum": [
+                    "TRANSFERENCIA",
+                    "EFECTIVO"
+                  ]
+                },
+                "notas": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "REGISTRADO",
+                    "ANULADO"
+                  ]
+                },
+                "motivoAnulacion": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "anuladoEn": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "monto",
+                "moneda",
+                "fecha",
+                "medio",
+                "notas",
+                "estado",
+                "motivoAnulacion",
+                "anuladoEn",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagado": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                }
+              },
+              "required": [
+                "moneda",
+                "monto"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Pagado vigente al proveedor"
+          },
+          "margen": {
+            "type": "object",
+            "properties": {
+              "presupuestado": {
+                "type": "object",
+                "properties": {
+                  "moneda": {
+                    "type": "string",
+                    "enum": [
+                      "ARS",
+                      "USD"
+                    ]
+                  },
+                  "precio": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "costo": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "monto": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "porcentaje": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "moneda",
+                  "precio",
+                  "costo",
+                  "monto",
+                  "porcentaje"
+                ],
+                "additionalProperties": false
+              },
+              "real": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "cobrado": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    },
+                    "pagado": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    },
+                    "margen": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "cobrado",
+                    "pagado",
+                    "margen"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "presupuestado",
+              "real"
+            ],
+            "additionalProperties": false,
+            "description": "Solo la Arquitecta (CA-5.2)"
+          },
+          "instalaciones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tareaId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "inicio": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "fin": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "origen": {
+                  "type": "string",
+                  "enum": [
+                    "PARTIDA",
+                    "MANUAL"
+                  ]
+                }
+              },
+              "required": [
+                "tareaId",
+                "titulo",
+                "inicio",
+                "fin",
+                "origen"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoEncargo"
+            }
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "de": {
+                  "nullable": true,
+                  "type": "string",
+                  "enum": [
+                    "EN_FABRICACION",
+                    "ENTREGADO"
+                  ]
+                },
+                "a": {
+                  "type": "string",
+                  "enum": [
+                    "EN_FABRICACION",
+                    "ENTREGADO"
+                  ]
+                },
+                "fechaAnterior": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "fechaNueva": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "motivo": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "usuarioId": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "en": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "de",
+                "a",
+                "fechaAnterior",
+                "fechaNueva",
+                "motivo",
+                "usuarioId",
+                "en"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "puedo": {
+            "type": "object",
+            "properties": {
+              "reprogramar": {
+                "type": "boolean"
+              },
+              "recibir": {
+                "type": "boolean"
+              },
+              "cambiarProveedor": {
+                "type": "boolean"
+              },
+              "vincularInstalacion": {
+                "type": "boolean"
+              },
+              "subirDocumento": {
+                "type": "boolean"
+              },
+              "registrarPago": {
+                "type": "boolean"
+              },
+              "anularPago": {
+                "type": "boolean"
+              },
+              "marcarHito": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reprogramar",
+              "recibir",
+              "cambiarProveedor",
+              "vincularInstalacion",
+              "subirDocumento",
+              "registrarPago",
+              "anularPago",
+              "marcarHito"
+            ],
+            "additionalProperties": false
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "esAdicional",
+          "presupuesto",
+          "moneda",
+          "estado",
+          "proveedor",
+          "plazo",
+          "fechaAnticipo",
+          "fechaEstimada",
+          "entrega",
+          "partidas",
+          "cuotas",
+          "totales",
+          "pagosProveedor",
+          "pagado",
+          "margen",
+          "instalaciones",
+          "documentos",
+          "historial",
+          "puedo",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "EncargoAdministracion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "esAdicional": {
+            "type": "boolean"
+          },
+          "presupuesto": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "codigo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "codigo"
+            ],
+            "additionalProperties": false
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "EN_FABRICACION",
+              "ENTREGADO"
+            ]
+          },
+          "proveedor": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "cuit": {
+                "nullable": true,
+                "type": "string"
+              },
+              "estado": {
+                "type": "string",
+                "enum": [
+                  "ACTIVO",
+                  "INACTIVO"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "cuit",
+              "estado"
+            ],
+            "additionalProperties": false
+          },
+          "plazo": {
+            "type": "object",
+            "properties": {
+              "dias": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "dias",
+              "fecha"
+            ],
+            "additionalProperties": false
+          },
+          "fechaAnticipo": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "fechaEstimada": {
+            "nullable": true,
+            "description": "null: a confirmar (H3)",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "entrega": {
+            "type": "object",
+            "properties": {
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "entregado": {
+                "type": "boolean"
+              },
+              "desde": {
+                "nullable": true,
+                "type": "string"
+              },
+              "hasta": {
+                "nullable": true,
+                "type": "string"
+              },
+              "entregadoEn": {
+                "nullable": true,
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "entregadoDia": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "fecha",
+              "entregado",
+              "desde",
+              "hasta",
+              "entregadoEn",
+              "entregadoDia"
+            ],
+            "additionalProperties": false
+          },
+          "partidas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "vinietas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "incluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "noIncluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "precio": {
                   "type": "string",
                   "pattern": "^-?\\d+\\.\\d{2}$"
                 },
@@ -66474,87 +67217,6 @@
             },
             "description": "Pagado vigente al proveedor"
           },
-          "margen": {
-            "description": "Solo la Arquitecta (CA-5.2)",
-            "type": "object",
-            "properties": {
-              "presupuestado": {
-                "type": "object",
-                "properties": {
-                  "moneda": {
-                    "type": "string",
-                    "enum": [
-                      "ARS",
-                      "USD"
-                    ]
-                  },
-                  "precio": {
-                    "type": "string",
-                    "pattern": "^-?\\d+\\.\\d{2}$"
-                  },
-                  "costo": {
-                    "type": "string",
-                    "pattern": "^-?\\d+\\.\\d{2}$"
-                  },
-                  "monto": {
-                    "type": "string",
-                    "pattern": "^-?\\d+\\.\\d{2}$"
-                  },
-                  "porcentaje": {
-                    "nullable": true,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "moneda",
-                  "precio",
-                  "costo",
-                  "monto",
-                  "porcentaje"
-                ],
-                "additionalProperties": false
-              },
-              "real": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "moneda": {
-                      "type": "string",
-                      "enum": [
-                        "ARS",
-                        "USD"
-                      ]
-                    },
-                    "cobrado": {
-                      "type": "string",
-                      "pattern": "^-?\\d+\\.\\d{2}$"
-                    },
-                    "pagado": {
-                      "type": "string",
-                      "pattern": "^-?\\d+\\.\\d{2}$"
-                    },
-                    "margen": {
-                      "type": "string",
-                      "pattern": "^-?\\d+\\.\\d{2}$"
-                    }
-                  },
-                  "required": [
-                    "moneda",
-                    "cobrado",
-                    "pagado",
-                    "margen"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "presupuestado",
-              "real"
-            ],
-            "additionalProperties": false
-          },
           "instalaciones": {
             "type": "array",
             "items": {
@@ -66734,6 +67396,16 @@
           "version"
         ],
         "additionalProperties": false
+      },
+      "EncargoDelEstudio": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EncargoEstudio"
+          },
+          {
+            "$ref": "#/components/schemas/EncargoAdministracion"
+          }
+        ]
       },
       "EncargoCliente": {
         "type": "object",
@@ -67104,6 +67776,9 @@
         "anyOf": [
           {
             "$ref": "#/components/schemas/EncargoEstudio"
+          },
+          {
+            "$ref": "#/components/schemas/EncargoAdministracion"
           },
           {
             "$ref": "#/components/schemas/EncargoCliente"

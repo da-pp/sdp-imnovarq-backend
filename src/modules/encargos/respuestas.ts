@@ -80,7 +80,7 @@ const encargoEstudioBase = z.strictObject({
       id: z.uuid(),
       ...textos,
       precio: monto,
-      costo: monto.optional().describe('Solo la Arquitecta (CA-1.2)'),
+      costo: monto.describe('Solo la Arquitecta (CA-1.2)'),
       plano,
     }),
   ),
@@ -140,7 +140,6 @@ const encargoEstudioBase = z.strictObject({
         }),
       ),
     })
-    .optional()
     .describe('Solo la Arquitecta (CA-5.2)'),
   instalaciones: z.array(
     z.strictObject({
@@ -179,7 +178,25 @@ const encargoEstudioBase = z.strictObject({
 export const encargoEstudio = esquema(
   'EncargoEstudio',
   encargoEstudioBase,
-  'Encargo para la Arquitecta (con costo y margen) o Administración (sin ellos)',
+  'Encargo para la Arquitecta, con costo y margen (CA-1.2, CA-5.2)',
+);
+
+/** T019 (R7): lo mismo que la Arquitecta, sin costo ni margen. */
+export const encargoAdministracion = esquema(
+  'EncargoAdministracion',
+  encargoEstudioBase.omit({ margen: true }).extend({
+    partidas: z.array(
+      encargoEstudioBase.shape.partidas.element.omit({ costo: true }),
+    ),
+  }),
+  'Encargo para Administración: sin costo ni margen (CA-1.2, CA-5.1)',
+);
+
+/** Respuesta de las acciones que hacen la Arquitecta o Administración. */
+export const encargoDelEstudio = esquema(
+  'EncargoDelEstudio',
+  z.union([encargoEstudio, encargoAdministracion]),
+  'El encargo para la Arquitecta (con costo y margen) o Administración (sin ellos)',
 );
 
 export const encargoCliente = esquema(
@@ -225,7 +242,12 @@ export const encargoDisenador = esquema(
 
 export const encargoSegunRol = esquema(
   'EncargoSegunRol',
-  z.union([encargoEstudio, encargoCliente, encargoDisenador]),
+  z.union([
+    encargoEstudio,
+    encargoAdministracion,
+    encargoCliente,
+    encargoDisenador,
+  ]),
   'La vista del encargo según el rol (plan §6.8)',
 );
 

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnOutboxMessage, Outbox } from '@nestjs/outbox';
+import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
@@ -10,6 +11,7 @@ import {
 import { aDiaONull, aFecha } from '../../cronograma/dias.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../../obras/eventos.js';
 import { fechaEstimada } from '../dominio/plazo.js';
+import { diaEnArgentina } from '../fechas.js';
 import {
   claveObraEncargos,
   EVENTOS_ENCARGOS,
@@ -53,7 +55,10 @@ function plazoDe(variables: unknown) {
  * una transacción e idempotente por `presupuesto_id` (UNIQUE, más un lock
  * consultivo para los reintentos en paralelo). Comparte la clave `obra-<id>`
  * con los demás `obra.*`: nunca lanza errores (N-031); lo que no aplica, o
- * un fallo inesperado, queda en el log y el mensaje se da por consumido.
+ * un fallo inesperado, queda en el log y el mensaje se da por consumido; la
+ * reconciliación periódica (T019, R1) vuelve a intentar los que no nacieron.
+ * Con la obra Cancelada no se activa (R6); un plazo fijo ya pasado al
+ * activarse deja la fecha a confirmar.
  */
 @Injectable()
 export class ActivacionEncargos {
@@ -64,7 +69,13 @@ export class ActivacionEncargos {
     private readonly outbox: Outbox<Tx>,
     private readonly auditoria: AuditoriaService,
     @Inject(CUOTAS_PRESUPUESTO) private readonly cuotas: CuotasPresupuestoPort,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
+
+  /** Despierta al outbox después de activar fuera de un consumidor. */
+  notificar(): void {
+    this.outbox.notify();
+  }
 
   @OnOutboxMessage(EVENTOS_OBRAS.creada, { consumer: 'encargos' })
   async alCrearObra({ obraId, presupuestoId }: EventoObra): Promise<void> {
@@ -115,12 +126,18 @@ export class ActivacionEncargos {
       if (!p || p.tipo !== 'ENCARGO') return false;
       const obra = await tx.obra.findUnique({
         where: { id: obraId },
-        select: { id: true, clienteId: true },
+        select: { id: true, clienteId: true, estado: true },
       });
       if (!obra || obra.clienteId !== p.clienteId) {
         // H13: el adicional con una obra inexistente o de otro cliente.
         this.log.warn(
           `Encargo del presupuesto ${presupuestoId} sin activar: la obra ${obraId} no existe o es de otro cliente`,
+        );
+        return false;
+      }
+      if (obra.estado === 'CANCELADA') {
+        this.log.warn(
+          `Encargo del presupuesto ${presupuestoId} sin activar: la obra ${obraId} está cancelada`,
         );
         return false;
       }
@@ -135,7 +152,15 @@ export class ActivacionEncargos {
         return false;
       }
       const plazo = plazoDe(p.variables);
-      const estimada = fechaEstimada(plazo, anticipo.fechaAcreditacion);
+      const estimada = fechaEstimada(
+        plazo,
+        anticipo.fechaAcreditacion,
+        diaEnArgentina(this.reloj.ahora()),
+      );
+      if (plazo.plazoFecha && !estimada)
+        this.log.warn(
+          `Encargo del presupuesto ${presupuestoId}: el plazo fijo ${plazo.plazoFecha} ya pasó, la entrega queda a confirmar`,
+        );
       const e = await tx.encargo.create({
         data: {
           obraId,
