@@ -194,9 +194,11 @@ export class AvisosMateriales {
       datos: {
         obra: e.obra.nombre,
         obraId: e.obra.id,
-        faltantes: e.pedidos
-          .map((l) => `${l.pedido.material}: ${l.faltante}`)
-          .join('; '),
+        faltantes:
+          e.faltantesDetalle ??
+          e.pedidos
+            .map((l) => `${l.pedido.material}: ${l.faltante}`)
+            .join('; '),
       },
     });
   }

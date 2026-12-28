@@ -122,7 +122,8 @@ export const recepcion = z.discriminatedUnion('resultado', [
     faltantes: z
       .array(
         z.strictObject({
-          pedidoId: id,
+          /** Obligatorio salvo en una compra directa, que no tiene pedidos (T029). */
+          pedidoId: id.optional(),
           detalle: z.string().trim().min(1).max(500),
           devolver: z.boolean().optional(),
         }),

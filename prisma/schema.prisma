@@ -2068,6 +2068,8 @@ model EntregaMaterial {
   recibidaPor           String?         @map("recibida_por") @db.Uuid
   recibidaEn            DateTime?       @map("recibida_en") @db.Timestamptz(3)
   motivoCancelacion     String?         @map("motivo_cancelacion")
+  /// Faltantes de una compra directa, en texto libre (no tiene pedidos; T029).
+  faltantesDetalle      String?         @map("faltantes_detalle") @db.VarChar(2000)
   googleEventId         String?         @map("google_event_id")
   registradaPor         String          @map("registrada_por") @db.Uuid
   version               Int             @default(0)

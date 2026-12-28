@@ -92,6 +92,7 @@ export function entregaVista(e: EntregaConRelaciones, mirada: Mirada) {
     contactoExterno: e.contactoExterno,
     descripcion: materiales,
     recibidaEn: e.recibidaEn?.toISOString() ?? null,
+    faltantesDetalle: e.faltantesDetalle,
     version: e.version,
   };
   if (mirada === 'CLI')

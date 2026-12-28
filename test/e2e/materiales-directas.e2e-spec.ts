@@ -116,6 +116,43 @@ describe('Compras directas del cliente (RF-7)', () => {
     expect(r.body.estado).toBe('RECIBIDO');
   });
 
+  it('la compra directa se recibe con faltantes en texto libre, sin reposición (CA-7.1, T029)', async () => {
+    const o = await api.obraConPedidos();
+    const cliente = o.cliente as Sesion;
+    const cuerpo = directa();
+    await api.post(`/obras/${o.obra.id}/compras-directas`, cuerpo, cliente);
+    const foto = await api.subirFotoEntrega(cuerpo.id, cliente);
+    esProblema(
+      await api.recibir(cuerpo.id, cliente, {
+        resultado: 'CON_FALTANTES',
+        fotoIds: [foto],
+        faltantes: [{ pedidoId: crypto.randomUUID(), detalle: 'x' }],
+      }),
+      400,
+      'VALIDACION',
+    );
+    const r = await api.recibir(cuerpo.id, cliente, {
+      resultado: 'CON_FALTANTES',
+      fotoIds: [foto],
+      faltantes: [{ detalle: 'El bidet llegó roto' }],
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({
+      estado: 'CON_FALTANTES',
+      faltantesDetalle: 'El bidet llegó roto',
+    });
+    expect(
+      await ctx.prisma.entregaMaterial.count({
+        where: { origenEntregaId: cuerpo.id },
+      }),
+    ).toBe(0);
+    await esperarA(
+      async () =>
+        ctx.dobles.notificador.de(arq.email, 'ENTREGA_CON_FALTANTES').length >
+        0,
+    );
+  });
+
   it('el contacto Completo registra; el de Solo lectura recibe 403 (regla 1)', async () => {
     const o = await api.obraConPedidos();
     const completo = await iniciarSesion(

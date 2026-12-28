@@ -228,11 +228,28 @@ export class EntregasMaterial {
         where: { entregaId: id },
         include: { pedido: true },
       });
+      const lista = r.resultado === 'CON_FALTANTES' ? r.faltantes : [];
+      // T029: una compra directa no tiene pedidos; sus faltantes van en texto libre.
+      const directa = e.tipo === 'DIRECTA';
+      if (lista.some((f) => (directa ? f.pedidoId : !f.pedidoId)))
+        throw new ErrorNegocio(
+          'VALIDACION',
+          directa
+            ? 'Una compra directa no tiene pedidos: contá qué faltó'
+            : 'Cada faltante es de un pedido de la entrega',
+          {
+            errores: [
+              {
+                campo: 'faltantes',
+                mensaje: directa ? 'sin pedidoId' : 'pedidoId obligatorio',
+              },
+            ],
+          },
+        );
+      const faltantesDetalle =
+        directa && lista.length ? lista.map((f) => f.detalle).join('; ') : null;
       const faltantes = new Map(
-        (r.resultado === 'CON_FALTANTES' ? r.faltantes : []).map((f) => [
-          f.pedidoId,
-          f,
-        ]),
+        directa ? [] : lista.map((f) => [f.pedidoId!, f] as const),
       );
       for (const pid of faltantes.keys())
         if (
@@ -277,7 +294,7 @@ export class EntregasMaterial {
       const ahora = this.reloj.ahora();
       await cambiarEntrega(tx, e, a, {
         usuarioId: u.id,
-        extra: { recibidaPor: u.id, recibidaEn: ahora },
+        extra: { recibidaPor: u.id, recibidaEn: ahora, faltantesDetalle },
       });
       if (faltantes.size > 0) {
         // H4: una reposición vinculada, sin fecha, que programa la Arquitecta.

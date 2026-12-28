@@ -119,6 +119,7 @@ const entregaBase = z
       .nullable(),
     descripcion: z.string(),
     recibidaEn: z.iso.datetime().nullable(),
+    faltantesDetalle: z.string().nullable(),
     version: z.number().int(),
   })
   .passthrough();
