@@ -171,6 +171,9 @@ export const MATRIZ_BASE = {
     nombre: 'Encargos a terceros',
     // Adm registra pagos sin ver costo ni margen (spec 014).
     niveles: ['E', 'P', 'A', 'P', 'P', '—'],
+    // Adm registra pagos al proveedor y opera la entrega (spec 014, N-070);
+    // marca hitos de evento con comprobantes-recibos.
+    parcial: { ADMINISTRACION: ['EDITAR'] },
   },
   proveedores: {
     nombre: 'Proveedores (encargos)',
