@@ -6,6 +6,8 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { AccesoGastosCliente } from './acceso.js';
 import { RegistroArchivosGastosCliente } from './archivos/registro.js';
 import { AvisosGastosCliente } from './avisos/avisos.service.js';
+import { CuentasController } from './cuentas/cuentas.controller.js';
+import { CuentasService } from './cuentas/cuentas.service.js';
 import { GastosClientePuertosModule } from './gastos-cliente-puertos.module.js';
 
 /**
@@ -21,7 +23,9 @@ import { GastosClientePuertosModule } from './gastos-cliente-puertos.module.js';
     ArchivosModule,
     ClientesModule,
   ],
+  controllers: [CuentasController],
   providers: [
+    CuentasService,
     AccesoCobros,
     AccesoGastosCliente,
     RegistroArchivosGastosCliente,
