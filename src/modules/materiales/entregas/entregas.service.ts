@@ -43,6 +43,38 @@ import {
 } from '../vistas.js';
 import { resolverProgramacion } from './programacion.js';
 
+/** Reposición sin fecha vinculada a `origen`, con quien recibía (H4, T026). */
+async function reposicion(
+  tx: Tx,
+  origen: {
+    id: string;
+    obraId: string;
+    recibe: EntregaConRelaciones['recibe'];
+    receptorUsuarioId: string | null;
+    contactoExternoId: string | null;
+  },
+  pedidoIds: string[],
+  usuarioId: string,
+  motivo: string,
+) {
+  const repo = await tx.entregaMaterial.create({
+    data: {
+      obraId: origen.obraId,
+      tipo: 'REPOSICION',
+      origenEntregaId: origen.id,
+      recibe: origen.recibe,
+      receptorUsuarioId: origen.receptorUsuarioId,
+      contactoExternoId: origen.contactoExternoId,
+      registradaPor: usuarioId,
+      pedidos: { create: pedidoIds.map((pedidoId) => ({ pedidoId })) },
+    },
+  });
+  await tx.cambioEstadoEntrega.create({
+    data: { entregaId: repo.id, de: null, a: 'EN_TRANSITO', usuarioId, motivo },
+  });
+  return repo;
+}
+
 type EntregaConObra = EntregaConRelaciones & {
   obra: { id: string; clienteId: string; estado: EstadoObra };
 };
@@ -261,29 +293,13 @@ export class EntregasMaterial {
       });
       if (faltantes.size > 0) {
         // H4: una reposición vinculada, sin fecha, que programa la Arquitecta.
-        const repo = await tx.entregaMaterial.create({
-          data: {
-            obraId: e.obraId,
-            tipo: 'REPOSICION',
-            origenEntregaId: e.id,
-            recibe: e.recibe,
-            receptorUsuarioId: e.receptorUsuarioId,
-            contactoExternoId: e.contactoExternoId,
-            registradaPor: u.id,
-            pedidos: {
-              create: [...faltantes.keys()].map((pedidoId) => ({ pedidoId })),
-            },
-          },
-        });
-        await tx.cambioEstadoEntrega.create({
-          data: {
-            entregaId: repo.id,
-            de: null,
-            a: 'EN_TRANSITO',
-            usuarioId: u.id,
-            motivo: 'Reposición de faltantes',
-          },
-        });
+        await reposicion(
+          tx,
+          e,
+          [...faltantes.keys()],
+          u.id,
+          'Reposición de faltantes',
+        );
       }
       await this.auditoria.registrar(
         {
@@ -468,6 +484,22 @@ export class EntregasMaterial {
         motivo: c.motivo,
         extra: { motivoCancelacion: c.motivo },
       });
+      // T026: lo comprado que no llegó pasa a una reposición sin fecha, para
+      // que la tarea no quede frenada sin entrega que programar.
+      if (e.tipo !== 'DIRECTA') {
+        const lineas = await tx.entregaMaterialPedido.findMany({
+          where: { entregaId: id, pedido: { estado: 'COMPRADO' } },
+          select: { pedidoId: true },
+        });
+        if (lineas.length)
+          await reposicion(
+            tx,
+            e,
+            lineas.map((l) => l.pedidoId),
+            u.id,
+            `Reposición por cancelación: ${c.motivo}`,
+          );
+      }
       await this.auditoria.registrar(
         {
           accion: 'MATERIALES_ENTREGA_CANCELADA',

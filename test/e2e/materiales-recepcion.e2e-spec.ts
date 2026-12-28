@@ -334,4 +334,50 @@ describe('Recepción de materiales (RF-4)', () => {
       'TRANSICION_INVALIDA',
     );
   });
+
+  it('lo cancelado pasa a una reposición sin fecha: la tarea no queda frenada (H5, T026)', async () => {
+    const o = await api.obraConCompra();
+    await enCurso(o.obra.id);
+    await api.post(`/materiales/entregas/${o.entregaId}/cancelar`, {
+      version: await api.versionEntrega(o.entregaId),
+      motivo: 'El proveedor no tiene stock',
+    });
+    const repo = await ctx.prisma.entregaMaterial.findFirstOrThrow({
+      where: { origenEntregaId: o.entregaId },
+      include: { pedidos: true },
+    });
+    expect(repo).toMatchObject({
+      tipo: 'REPOSICION',
+      estado: 'EN_TRANSITO',
+      fecha: null,
+    });
+    expect(repo.pedidos.map((l) => l.pedidoId).sort()).toEqual(
+      [...o.pedidoIds].sort(),
+    );
+    const p = await api.get('/materiales/pendientes');
+    const deLaObra = p.body.find(
+      (x: { obraId: string }) => x.obraId === o.obra.id,
+    );
+    expect(deLaObra.reposiciones.map((x: { id: string }) => x.id)).toEqual([
+      repo.id,
+    ]);
+
+    const prog = await api.patch(
+      `/materiales/entregas/${repo.id}/programacion`,
+      {
+        version: repo.version,
+        ...api.entrega(o.contratista.usuarioId, { fecha: '2027-01-08' }),
+      },
+    );
+    expect(prog.status, JSON.stringify(prog.body)).toBe(200);
+    const foto = await api.subirFotoEntrega(repo.id, o.contratista);
+    const r = await api.recibir(repo.id, o.contratista, {
+      resultado: 'RECIBIDO',
+      fotoIds: [foto],
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect((await api.accion(o.tareaId, 'iniciar', o.contratista)).status).toBe(
+      200,
+    );
+  });
 });
