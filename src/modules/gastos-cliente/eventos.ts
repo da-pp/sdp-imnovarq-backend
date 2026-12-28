@@ -1,9 +1,11 @@
 /**
  * Eventos de gastos del cliente (plan 012 §6.8), por el outbox. Payload solo
  * con ids, salvo la reposición, que lleva montos para el email. Clave
- * `cuenta-cliente-<cuentaId>` (N-022). Solo se declaran: se emiten recién con
- * sus consumidores (`gastos-cliente-avisos` y `gastos-cliente-recibos`, T011),
- * para que ningún tópico quede sin consumidor (N-031).
+ * `cuenta-cliente-<cuentaId>` (N-022). Cada tópico se emite recién cuando
+ * existe su consumidor, para que ninguno quede sin consumir (N-031):
+ * `gastos-cliente-avisos` (avisos/avisos.service.ts) nace con la reposición en
+ * T008 y suma los de solicitudes y gastos en T010; los de movimientos y
+ * `gastos-cliente-recibos` llegan con T011.
  */
 export const EVENTOS_GASTOS_CLIENTE = {
   solicitudEnviada: 'gastos-cliente.solicitud-enviada',
