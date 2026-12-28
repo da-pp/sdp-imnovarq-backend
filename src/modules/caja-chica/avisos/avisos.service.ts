@@ -2,7 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { OnOutboxMessage } from '@nestjs/outbox';
 import { NOTIFICADOR, type NotificadorPort } from '../../../common/puertos.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
-import { EVENTOS_CAJA_CHICA, type EventoGastoRechazado } from '../eventos.js';
+import { aDia } from '../../cronograma/dias.js';
+import {
+  EVENTOS_CAJA_CHICA,
+  type EventoGastoRechazado,
+  type EventoReintegroRegistrado,
+} from '../eventos.js';
 import { pesos } from '../vistas.js';
 
 /**
@@ -46,6 +51,49 @@ export class AvisosCajaChica {
         concepto: g.concepto,
         monto: pesos(g.monto),
         motivo: g.motivo,
+      },
+    });
+  }
+
+  /**
+   * REINTEGRO_CAJA_CHICA_REGISTRADO al responsable actual del fondo: es un
+   * pago, aviso obligatorio (permisos.md §4).
+   */
+  @OnOutboxMessage(EVENTOS_CAJA_CHICA.reintegroRegistrado, {
+    consumer: 'caja-chica-avisos',
+  })
+  async alRegistrarReintegro(e: EventoReintegroRegistrado): Promise<void> {
+    const r = await this.prisma.reintegroCajaChica.findUnique({
+      where: { id: e.reintegroId },
+      select: {
+        monto: true,
+        medio: true,
+        fecha: true,
+        registradoPor: true,
+        _count: { select: { gastos: true } },
+        fondo: {
+          select: {
+            obra: { select: { id: true, nombre: true } },
+            responsable: { select: { id: true, email: true, nombre: true } },
+          },
+        },
+      },
+    });
+    if (!r) return;
+    const para = r.fondo.responsable;
+    if (para.id === r.registradoPor || !para.email) return;
+    await this.notificador.enviar({
+      tipo: 'REINTEGRO_CAJA_CHICA_REGISTRADO',
+      para: para.email,
+      datos: {
+        destinatario: para.nombre,
+        reintegroId: e.reintegroId,
+        obra: r.fondo.obra.nombre,
+        obraId: r.fondo.obra.id,
+        monto: pesos(r.monto),
+        medio: r.medio,
+        fecha: aDia(r.fecha),
+        gastos: r._count.gastos,
       },
     });
   }

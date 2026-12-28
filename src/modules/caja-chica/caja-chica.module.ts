@@ -7,6 +7,8 @@ import { FondosService } from './fondos/fondos.service.js';
 import { GastosController } from './gastos/gastos.controller.js';
 import { GastosService } from './gastos/gastos.service.js';
 import { ParametrosCajaChica } from './parametros.js';
+import { ReintegrosController } from './reintegros/reintegros.controller.js';
+import { ReintegrosService } from './reintegros/reintegros.service.js';
 
 /**
  * Spec 011 (plan §4): fondo de caja chica por obra, gastos con recibo,
@@ -15,12 +17,13 @@ import { ParametrosCajaChica } from './parametros.js';
  */
 @Module({
   imports: [ArchivosModule],
-  controllers: [FondosController, GastosController],
+  controllers: [FondosController, GastosController, ReintegrosController],
   providers: [
     ParametrosCajaChica,
     RegistroArchivosCajaChica,
     FondosService,
     GastosService,
+    ReintegrosService,
     AvisosCajaChica,
   ],
 })

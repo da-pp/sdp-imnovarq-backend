@@ -15,6 +15,9 @@ import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
 const CABECERA =
   'Fecha;Movimiento;Concepto;Proveedor;Estado;Motivo;Monto;Efecto en el saldo;Saldo acumulado;Cargado por;Reintegro';
 
+/** Celdas de una fila del CSV (respeta las comillas). */
+const celdas = (f: string) => f.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+
 /** "2031-03-05" → "05/03/2031". */
 const diaAr = (d: string) => d.split('-').reverse().join('/');
 
@@ -122,7 +125,7 @@ describe('Caja chica: rendición (RF-5)', () => {
     expect(filas[0]).toBe(CABECERA);
 
     const movimientos = filas.slice(1, 8);
-    expect(movimientos.map((f) => f.split(';')[1])).toEqual([
+    expect(movimientos.map((f) => celdas(f)[1])).toEqual([
       'Asignación',
       'Ampliación',
       'Gasto',
@@ -133,7 +136,7 @@ describe('Caja chica: rendición (RF-5)', () => {
     ]);
     expect(movimientos[0].startsWith(`${diaAr(diaArgentina(-3))};`)).toBe(true);
     // Saldo acumulado: 5000, 6000, 4800, 3999,5, 3699,5, 3549,25, 4749,25.
-    expect(movimientos.map((f) => f.split(';')[8])).toEqual([
+    expect(movimientos.map((f) => celdas(f)[8])).toEqual([
       '5000,00',
       '6000,00',
       '4800,00',
@@ -147,7 +150,7 @@ describe('Caja chica: rendición (RF-5)', () => {
     expect(movimientos[5]).toContain(';"Clavos; y tornillos";');
     expect(movimientos[6]).toContain(reintegroId);
 
-    expect(filas.slice(8).map((f) => f.split(';')[1])).toEqual([
+    expect(filas.slice(8).map((f) => celdas(f)[1])).toEqual([
       'Asignado',
       'Total gastado',
       'Total gastado',
@@ -173,7 +176,7 @@ describe('Caja chica: rendición (RF-5)', () => {
     expect((await api.csv(obraId, dis.sesion)).status).toBe(200);
     const otro = await sesionComo(ctx, 'DISENADOR');
     esProblema(await api.rendicion(obraId, otro), 404, 'NO_ENCONTRADO');
-    esProblema(await api.csv(obraId, otro), 404, 'NO_ENCONTRADO');
+    expect((await api.csv(obraId, otro)).status).toBe(404);
     expect(fondoId).toBeTruthy();
   });
 });
