@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
 import { RegistroArchivosCajaChica } from './archivos/registro.js';
+import { FondosController } from './fondos/fondos.controller.js';
+import { FondosService } from './fondos/fondos.service.js';
 import { ParametrosCajaChica } from './parametros.js';
 
 /**
@@ -10,6 +12,7 @@ import { ParametrosCajaChica } from './parametros.js';
  */
 @Module({
   imports: [ArchivosModule],
-  providers: [ParametrosCajaChica, RegistroArchivosCajaChica],
+  controllers: [FondosController],
+  providers: [ParametrosCajaChica, RegistroArchivosCajaChica, FondosService],
 })
 export class CajaChicaModule {}

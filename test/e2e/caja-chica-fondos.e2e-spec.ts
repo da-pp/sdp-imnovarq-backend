@@ -317,7 +317,7 @@ describe('Caja chica: fondos (RF-1)', () => {
         comprobanteId: c2,
       }),
     ]);
-    expect(rs.map((x) => x.status).sort()).toEqual([201, 409]);
+    expect(rs.map((x) => x.status).sort((a, b) => a - b)).toEqual([201, 409]);
     expect(rs.find((x) => x.status === 409)!.body.codigo).toBe(
       'FONDO_EXISTENTE',
     );
