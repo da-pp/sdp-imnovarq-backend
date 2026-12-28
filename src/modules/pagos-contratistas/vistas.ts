@@ -20,6 +20,23 @@ export const sumarPesos = (vs: readonly { toString(): string }[]) =>
 const PERSONA = { select: { id: true, nombre: true, apellido: true } } as const;
 const OBRA = { select: { id: true, nombre: true } } as const;
 
+// D-015: se copian los campos para no devolver tipos de Prisma (T025).
+export const persona = (p: {
+  id: string;
+  nombre: string;
+  apellido: string;
+}) => ({
+  id: p.id,
+  nombre: p.nombre,
+  apellido: p.apellido,
+});
+export const obraRef = (o: { id: string; nombre: string }) => ({
+  id: o.id,
+  nombre: o.nombre,
+});
+const tareaRef = (t: { id: string; titulo: string } | null) =>
+  t && { id: t.id, titulo: t.titulo };
+
 export const INCLUDE_PAGO = {
   contratista: PERSONA,
   tareas: {
@@ -50,7 +67,7 @@ export function pagoVista(p: PagoConDetalle, mirada: MiradaPago) {
   );
   return {
     id: p.id,
-    contratista: p.contratista,
+    contratista: persona(p.contratista),
     totalTareas: pesos(p.totalTareas),
     totalDescontado: pesos(p.totalDescontado),
     monto: pesos(p.monto),
@@ -68,7 +85,7 @@ export function pagoVista(p: PagoConDetalle, mirada: MiradaPago) {
     tareas: tareas.map((t) => ({
       tareaId: t.tareaId,
       titulo: t.tarea.titulo,
-      obra: t.tarea.obra,
+      obra: obraRef(t.tarea.obra),
       monto: pesos(t.monto),
       descontado: sumarPesos(
         p.descuentos.filter((d) => d.tareaId === t.tareaId).map((d) => d.monto),
@@ -95,9 +112,9 @@ export type AnticipoConDetalle = Prisma.AnticipoGetPayload<{
 export function anticipoVista(a: AnticipoConDetalle) {
   return {
     id: a.id,
-    contratista: a.contratista,
-    obra: a.obra,
-    tarea: a.tarea,
+    contratista: persona(a.contratista),
+    obra: obraRef(a.obra),
+    tarea: tareaRef(a.tarea),
     monto: pesos(a.monto),
     saldo: pesos(a.saldo),
     medio: a.medio,
@@ -112,8 +129,8 @@ export function anticipoVista(a: AnticipoConDetalle) {
 /** Anticipo con saldo, para a pagar y mis cobros. */
 export const anticipoPendienteVista = (a: AnticipoConDetalle) => ({
   id: a.id,
-  obra: a.obra,
-  tarea: a.tarea,
+  obra: obraRef(a.obra),
+  tarea: tareaRef(a.tarea),
   monto: pesos(a.monto),
   saldo: pesos(a.saldo),
   fecha: aDia(a.fecha),

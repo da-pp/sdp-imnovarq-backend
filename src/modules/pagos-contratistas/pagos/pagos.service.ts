@@ -51,6 +51,7 @@ import {
   anticipoPendienteVista,
   INCLUDE_ANTICIPO,
   INCLUDE_PAGO,
+  obraRef,
   type PagoConDetalle,
   pagoVista,
   pesos,
@@ -159,7 +160,7 @@ export class PagosContratistasService {
         tareas: tareas.map((t) => ({
           tareaId: t.id,
           titulo: t.titulo,
-          obra: t.obra,
+          obra: obraRef(t.obra),
           monto: pesos(t.montoContratista ?? '0'),
           aprobadaEn: t.aprobadaEn?.toISOString() ?? null,
         })),

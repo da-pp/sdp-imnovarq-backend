@@ -28,4 +28,20 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // T025 (spec 010, Const. II y V): legajos, credenciales y pagos a
+  // contratistas tampoco devuelven entidades ni Decimal sin convertir.
+  it('ningún controlador de legajos o pagos a contratistas devuelve entidades', () => {
+    const archivos = controladores(raiz, [
+      'src/modules/legajos',
+      'src/modules/pagos-contratistas',
+    ]);
+    expect(archivos.length).toBeGreaterThanOrEqual(10);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(32);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);

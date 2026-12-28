@@ -145,7 +145,12 @@ export class CambiosCbuService {
     });
     return cs.map(({ legajo, ...c }) => ({
       ...cambioCbuVista(c),
-      usuario: legajo.usuario,
+      // D-015: se copian los campos para no devolver tipos de Prisma (T025).
+      usuario: {
+        id: legajo.usuario.id,
+        nombre: legajo.usuario.nombre,
+        apellido: legajo.usuario.apellido,
+      },
     }));
   }
 

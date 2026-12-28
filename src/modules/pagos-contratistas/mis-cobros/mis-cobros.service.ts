@@ -13,6 +13,7 @@ import {
 import {
   anticipoPendienteVista,
   INCLUDE_ANTICIPO,
+  obraRef,
   pesos,
   sumarPesos,
 } from '../vistas.js';
@@ -104,7 +105,7 @@ export class MisCobrosService {
         return {
           tareaId: t.id,
           titulo: t.titulo,
-          obra: t.obra,
+          obra: obraRef(t.obra),
           estado: t.estado,
           aprobado,
           anticipos: descontado,
