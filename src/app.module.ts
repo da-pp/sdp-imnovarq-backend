@@ -28,6 +28,8 @@ import { CronogramaModule } from './modules/cronograma/cronograma.module.js';
 import { TareasModule } from './modules/tareas/tareas.module.js';
 import { DisenoModule } from './modules/diseno/diseno.module.js';
 import { MaterialesModule } from './modules/materiales/materiales.module.js';
+import { LegajosModule } from './modules/legajos/legajos.module.js';
+import { PagosContratistasModule } from './modules/pagos-contratistas/pagos-contratistas.module.js';
 
 @Module({
   imports: [
@@ -55,6 +57,8 @@ import { MaterialesModule } from './modules/materiales/materiales.module.js';
     TareasModule,
     DisenoModule,
     MaterialesModule,
+    LegajosModule,
+    PagosContratistasModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).
