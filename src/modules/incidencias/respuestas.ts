@@ -184,3 +184,10 @@ export const reclamosDeObra = esquema(
     reclamos: z.array(reclamoCliente),
   }),
 );
+
+export const adicionalIncidencia = esquema(
+  'AdicionalIncidencia',
+  z.strictObject({
+    presupuesto: z.strictObject({ id: z.uuid(), numero: z.string() }),
+  }),
+);

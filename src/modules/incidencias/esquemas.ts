@@ -171,3 +171,13 @@ export const reapertura = z.strictObject({
     .describe('El cliente ve el motivo (H11)'),
 });
 export type Reapertura = z.output<typeof reapertura>;
+
+/** POST /incidencias/:id/adicional (CA-5.1, H15): id del presupuesto generado en el cliente. */
+export const pedidoAdicional = z.strictObject({
+  presupuestoId: z
+    .uuid()
+    .describe(
+      'Id del presupuesto nuevo, generado en el cliente; si la incidencia ya tiene adicional se devuelve ese',
+    ),
+});
+export type PedidoAdicional = z.output<typeof pedidoAdicional>;

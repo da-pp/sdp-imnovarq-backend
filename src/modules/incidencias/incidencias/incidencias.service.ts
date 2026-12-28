@@ -51,6 +51,7 @@ import type {
   FiltroBandeja,
   FiltroLista,
   NuevaIncidencia,
+  PedidoAdicional,
   Reapertura,
   Resolucion,
 } from '../esquemas.js';
@@ -65,6 +66,10 @@ import {
   exigirFotos,
   vincularFotos,
 } from '../fotos.js';
+import {
+  ADICIONAL_INCIDENCIA,
+  type AdicionalIncidenciaPort,
+} from '../puertos/puertos.js';
 import { candidatos, exigirCandidato } from '../responsables.js';
 import {
   bloquearIncidencia,
@@ -144,6 +149,12 @@ export type DatosAlta = {
 
 const LIMITE_BANDEJA = 200;
 
+/** H15: "Adicional: <descripción>", recortado a 300 caracteres con "…". */
+export function objetoAdicional(descripcion: string): string {
+  const s = `Adicional: ${descripcion}`;
+  return s.length > 300 ? `${s.slice(0, 299)}…` : s;
+}
+
 /**
  * RF-1, RF-3, RF-4 y RF-6: alta, gestión y lecturas de incidencias (estudio y
  * contratista). El alta es idempotente con el id del cliente y nace ABIERTA
@@ -160,6 +171,8 @@ export class IncidenciasService {
     private readonly acceso: AccesoIncidencias,
     private readonly archivos: ArchivosService,
     @Inject(BLOQUEO_TAREAS) private readonly bloqueo: BloqueoTareasPort,
+    @Inject(ADICIONAL_INCIDENCIA)
+    private readonly adicionales: AdicionalIncidenciaPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
@@ -847,6 +860,81 @@ export class IncidenciasService {
         },
         tx,
       );
+    });
+  }
+
+  // ------------------------------------------------------------ adicional
+
+  /**
+   * POST /incidencias/:id/adicional (CA-5.1, H15): solo la Arquitecta y en un
+   * problema técnico, con la obra en un estado de apertura y en cualquier
+   * estado de la incidencia. Uno solo por incidencia: con FOR UPDATE, si ya
+   * tiene adicional devuelve ese (200); si no, ADICIONAL_INCIDENCIA crea el
+   * presupuesto OBRA en Borrador con el objeto y la dirección (201).
+   */
+  async adicional(
+    u: UsuarioActual,
+    id: string,
+    d: PedidoAdicional,
+    contexto?: ContextoPeticion,
+  ): Promise<ResultadoAlta<{ presupuesto: { id: string; numero: string } }>> {
+    await this.acceso.interna(u, id);
+    exigirArquitecta(u);
+    return this.prisma.$transaction(async (tx) => {
+      const inc = await bloquearIncidencia(tx, id);
+      if (inc.tipo !== 'PROBLEMA_TECNICO')
+        throw new ErrorNegocio(
+          'TRANSICION_INVALIDA',
+          'Solo un problema técnico genera un adicional',
+        );
+      if (!obraAdmiteApertura(inc.obra.estado))
+        throw new ErrorNegocio(
+          'TRANSICION_INVALIDA',
+          'La obra no admite adicionales en su estado',
+        );
+      if (inc.presupuestoAdicionalId) {
+        const p = await tx.presupuesto.findUniqueOrThrow({
+          where: { id: inc.presupuestoAdicionalId },
+          select: { id: true, numero: true },
+        });
+        return { recurso: { presupuesto: p }, existente: true };
+      }
+      const obra = await tx.obra.findUniqueOrThrow({
+        where: { id: inc.obraId },
+        select: {
+          clienteId: true,
+          ficha: { select: { direccion: true } },
+          presupuesto: { select: { direccion: true } },
+        },
+      });
+      const p = await this.adicionales.crear(
+        tx,
+        {
+          id: d.presupuestoId,
+          clienteId: obra.clienteId,
+          obraId: inc.obraId,
+          objeto: objetoAdicional(inc.descripcion),
+          direccion: obra.ficha?.direccion ?? obra.presupuesto.direccion,
+        },
+        u,
+      );
+      await tx.incidencia.update({
+        where: { id },
+        data: { presupuestoAdicionalId: p.id },
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'INCIDENCIA_ADICIONAL_GENERADO',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'incidencia',
+          entidadId: id,
+          obraId: inc.obraId,
+          detalle: { presupuestoId: p.id, numero: p.numero },
+        },
+        tx,
+      );
+      return { recurso: { presupuesto: p }, existente: false };
     });
   }
 }

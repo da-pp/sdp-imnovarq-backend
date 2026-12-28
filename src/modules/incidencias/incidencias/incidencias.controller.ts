@@ -7,9 +7,12 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { Contexto, type ContextoPeticion } from '../../../common/contexto.js';
+import { responderAlta } from '../../../common/idempotencia.js';
 import {
   Binario,
   Devuelve,
@@ -28,6 +31,8 @@ import {
   type FiltroBandeja,
   filtroBandeja,
   type FiltroFoto,
+  type PedidoAdicional,
+  pedidoAdicional,
   filtroFoto,
   type Reapertura,
   reapertura,
@@ -212,5 +217,33 @@ export class IncidenciasController {
     @Contexto() contexto: ContextoPeticion,
   ) {
     return this.incidencias.reabrir(u, incidenciaId, cuerpo, contexto);
+  }
+
+  @Post(':id/adicional')
+  @HttpCode(201)
+  @Requiere('adicionales', 'EDITAR')
+  @Devuelve(r.adicionalIncidencia, [200, 201])
+  @Errores(
+    'NO_ENCONTRADO',
+    'SIN_PERMISO',
+    'VALIDACION',
+    'TRANSICION_INVALIDA',
+    'ID_EN_USO',
+  )
+  @ApiOperation({
+    summary:
+      'La Arquitecta genera desde un problema técnico un presupuesto adicional de la obra en Borrador, con el objeto prellenado; uno solo por incidencia: la segunda vez devuelve el mismo (200) (CA-5.1, H15)',
+  })
+  async adicional(
+    @Param('id', id) incidenciaId: string,
+    @Body({ schema: pedidoAdicional }) cuerpo: PedidoAdicional,
+    @Actual() u: UsuarioActual,
+    @Contexto() contexto: ContextoPeticion,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return responderAlta(
+      res,
+      await this.incidencias.adicional(u, incidenciaId, cuerpo, contexto),
+    );
   }
 }
