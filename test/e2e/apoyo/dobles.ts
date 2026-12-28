@@ -130,6 +130,12 @@ export type TipoMensaje =
   | 'ENCARGO_EN_FABRICACION' // al titular: encargoId, obraId, obra, titulo, fechaEstimada (null = a confirmar)
   | 'ENTREGA_ENCARGO_REPROGRAMADA' // al titular, contratistas de la instalación, Arquitecta y Administración: encargoId, obraId, obra, titulo, fechaAnterior, fechaNueva, motivo, destino (CLIENTE | ESTUDIO | CONTRATISTA)
   | 'ENCARGO_ENTREGADO' // a la Arquitecta y contratistas de la instalación: encargoId, obraId, obra, titulo, fecha, destino (ESTUDIO | CONTRATISTA)
+  | 'INCIDENCIA_CRITICA' // a cada Arquitecta activa: incidenciaId, obraId, obra, tipo, descripcion, suspender (obra EN_CURSO: enlace ?suspender=1)
+  | 'INCIDENCIA_ALTA' // a cada Arquitecta activa: incidenciaId, obraId, obra, tipo, descripcion
+  | 'INCIDENCIA_ASIGNADA' // al responsable: incidenciaId, obraId, obra, tipo, descripcion, comentario
+  | 'INCIDENCIA_RESUELTA' // a la Arquitecta: incidenciaId, obraId, obra, tipo, descripcion, responsable, comentario
+  | 'INCIDENCIA_REABIERTA' // al responsable: incidenciaId, obraId, obra, tipo, descripcion, motivo
+  | 'RECLAMO_CERRADO' // al titular: incidenciaId, obraId, obra, descripcion, comentario (solo el visible)
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

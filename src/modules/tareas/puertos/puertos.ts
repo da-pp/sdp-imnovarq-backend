@@ -48,6 +48,31 @@ export interface IncidenciasTareaPort {
   bloqueoAbierto(tareaId: string): Promise<{ incidenciaId: string } | null>;
 }
 
+/**
+ * Spec 015 (plan §6.4, regla 4): la incidencia `Bloqueo de tarea` bloquea y
+ * desbloquea la tarea dentro de su propia transacción. Lo implementa
+ * `BloqueoTareasReal` en TareasPuertosModule (T008).
+ */
+export const BLOQUEO_TAREAS = 'BloqueoTareasPort';
+
+export interface BloqueoTareasPort {
+  /** 015 CA-4.1 y CA-4.3: EN_CURSO → BLOQUEADA (obra EN_CURSO); 409 TRANSICION_INVALIDA si no. */
+  bloquear(
+    tx: Prisma.TransactionClient,
+    d: {
+      tareaId: string;
+      incidenciaId: string;
+      motivo: string;
+      usuarioId: string | null;
+    },
+  ): Promise<void>;
+  /** 015 CA-4.2: cierra el bloqueo de esa incidencia; false si ya no estaba (reasignada o cancelada, H6). */
+  desbloquear(
+    tx: Prisma.TransactionClient,
+    d: { incidenciaId: string; usuarioId: string; comentario: string | null },
+  ): Promise<boolean>;
+}
+
 @Injectable()
 export class MaterialesTareaNulo implements MaterialesTareaPort {
   entregados(): Promise<boolean> {

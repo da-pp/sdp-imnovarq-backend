@@ -247,6 +247,14 @@ const esquema = z
       .min(100_000)
       .max(100 * 1024 * 1024)
       .default(25 * 1024 * 1024),
+    // Spec 015 (N-083): tamaño de cada foto de incidencia o reclamo, con el
+    // mismo tope y valor por defecto que TAREAS_FOTO_MAX_BYTES. Pasa a la 020.
+    INCIDENCIAS_FOTO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(50 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

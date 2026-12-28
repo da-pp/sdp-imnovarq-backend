@@ -263,6 +263,21 @@ describe('validarEntorno', () => {
     }
   });
 
+  it('tamaño de fotos de incidencias con valor por defecto y rango (015, N-083)', () => {
+    expect(validarEntorno(base).INCIDENCIAS_FOTO_MAX_BYTES).toBe(
+      10 * 1024 * 1024,
+    );
+    expect(
+      validarEntorno({ ...base, INCIDENCIAS_FOTO_MAX_BYTES: '5000000' })
+        .INCIDENCIAS_FOTO_MAX_BYTES,
+    ).toBe(5_000_000);
+    for (const malo of ['10', '1.5', 'mucho', String(60 * 1024 * 1024)]) {
+      expect(() =>
+        validarEntorno({ ...base, INCIDENCIAS_FOTO_MAX_BYTES: malo }),
+      ).toThrow(/INCIDENCIAS_FOTO_MAX_BYTES/);
+    }
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

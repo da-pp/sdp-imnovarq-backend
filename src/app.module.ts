@@ -36,6 +36,7 @@ import { CatalogoEstudioModule } from './modules/catalogo-estudio/catalogo-estud
 import { TerminacionesModule } from './modules/terminaciones/terminaciones.module.js';
 import { ProveedoresModule } from './modules/proveedores/proveedores.module.js';
 import { EncargosModule } from './modules/encargos/encargos.module.js';
+import { IncidenciasModule } from './modules/incidencias/incidencias.module.js';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { EncargosModule } from './modules/encargos/encargos.module.js';
     TerminacionesModule,
     ProveedoresModule,
     EncargosModule,
+    IncidenciasModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).
