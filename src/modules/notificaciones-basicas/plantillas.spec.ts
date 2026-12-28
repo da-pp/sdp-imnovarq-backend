@@ -304,3 +304,108 @@ describe('plantillas de materiales (009)', () => {
     expect(e.texto).toContain('09:00 a 12:00');
   });
 });
+
+describe('plantillas de legajos y pagos a contratistas (010)', () => {
+  const comun = { destinatario: 'Ana', legajoId: 'l-1' };
+  it.each([
+    [
+      'DOCUMENTO_POR_VENCER',
+      {
+        ...comun,
+        persona: 'Juan Pérez',
+        documento: 'ART',
+        vencimiento: '2031-03-10',
+        dias: 15,
+      },
+      '/legajos/l-1',
+    ],
+    [
+      'DOCUMENTO_VENCE_HOY',
+      { ...comun, persona: 'Juan Pérez', documento: 'Seguro de RC' },
+      '/legajos/l-1',
+    ],
+    [
+      'CONTRATISTA_NO_HABILITADO',
+      {
+        ...comun,
+        contratista: 'Juan Pérez',
+        documento: 'ART',
+        tareas: [
+          { obra: 'Casa Belgrano', tarea: 'Pintura', inicio: '2031-03-12' },
+        ],
+      },
+      '/legajos/l-1',
+    ],
+    [
+      'CAMBIO_CBU_PENDIENTE',
+      { ...comun, titular: 'Juan Pérez', cuentaNueva: '****5201' },
+      '/legajos/l-1',
+    ],
+    ['CAMBIO_CBU_CONFIRMADO', { destinatario: 'Juan' }, '/mi-legajo'],
+    [
+      'CAMBIO_CBU_RECHAZADO',
+      { destinatario: 'Juan', motivo: 'No coincide el titular' },
+      '/mi-legajo',
+    ],
+    [
+      'PAGO_CONTRATISTA_REGISTRADO',
+      {
+        destinatario: 'Juan',
+        monto: '150000.5',
+        fecha: '2031-03-10',
+        medio: 'TRANSFERENCIA',
+        tareas: ['Pintura', 'Durlock'],
+      },
+      '/mis-cobros',
+    ],
+  ] as const)('%s', (tipo, datos, ruta) => {
+    const e = plantilla({ tipo, para: 'a@a.test', datos }, WEB);
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).toContain('Innovarq');
+    expect(e.texto).toContain(`${WEB}${ruta}`);
+    expect(e.texto).not.toMatch(/undefined/);
+  });
+
+  it('el pago lleva monto en pesos, fecha argentina, medio y tareas', () => {
+    const e = plantilla(
+      {
+        tipo: 'PAGO_CONTRATISTA_REGISTRADO',
+        para: 'a@a.test',
+        datos: {
+          destinatario: 'Juan',
+          monto: '150000.5',
+          fecha: '2031-03-10',
+          medio: 'EFECTIVO',
+          tareas: ['Pintura', 'Durlock'],
+        },
+      },
+      WEB,
+    );
+    expect(e.texto).toContain('$ 150.000,50');
+    expect(e.texto).toContain('10/03/2031');
+    expect(e.texto).toContain('efectivo');
+    expect(e.texto).toContain('Pintura');
+    expect(e.texto).toContain('Durlock');
+  });
+
+  it('el vencido con tareas futuras lista obra, tarea e inicio sin reasignar', () => {
+    const e = plantilla(
+      {
+        tipo: 'CONTRATISTA_NO_HABILITADO',
+        para: 'a@a.test',
+        datos: {
+          ...comun,
+          contratista: 'Juan Pérez',
+          documento: 'ART',
+          tareas: [
+            { obra: 'Casa Belgrano', tarea: 'Pintura', inicio: '2031-03-12' },
+          ],
+        },
+      },
+      WEB,
+    );
+    expect(e.texto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('Pintura');
+    expect(e.texto).toContain('12/03/2031');
+  });
+});

@@ -170,6 +170,28 @@ const esquema = z
       .min(1)
       .max(50)
       .default(10),
+    // Spec 010: tamaño de documentos, fotos y comprobantes de legajos y pagos, y días de aviso
+    // antes del vencimiento de un documento (además del día). Pasan a la 020.
+    LEGAJOS_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
+    LEGAJOS_DIAS_AVISO: z
+      .string()
+      .default('30,15')
+      .transform((v, ctx) => {
+        const dias = v.split(',').map((d) => Number(d.trim()));
+        if (dias.some((d) => !Number.isInteger(d) || d < 1 || d > 365)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'días entre 1 y 365 separados por comas',
+          });
+          return z.NEVER;
+        }
+        return [...new Set(dias)].sort((a, b) => b - a);
+      }),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

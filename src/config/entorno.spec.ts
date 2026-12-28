@@ -167,6 +167,25 @@ describe('validarEntorno', () => {
     ).toThrow(/MATERIALES_FOTOS_POR_RECEPCION/);
   });
 
+  it('parámetros de legajos con valores por defecto y rango (010)', () => {
+    const e = validarEntorno(base);
+    expect(e.LEGAJOS_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    expect(e.LEGAJOS_DIAS_AVISO).toEqual([30, 15]);
+    expect(
+      validarEntorno({ ...base, LEGAJOS_DIAS_AVISO: ' 7, 45 ,15,7' })
+        .LEGAJOS_DIAS_AVISO,
+    ).toEqual([45, 15, 7]);
+    expect(() =>
+      validarEntorno({ ...base, LEGAJOS_DIAS_AVISO: '30,cero' }),
+    ).toThrow(/LEGAJOS_DIAS_AVISO/);
+    expect(() => validarEntorno({ ...base, LEGAJOS_DIAS_AVISO: '0' })).toThrow(
+      /LEGAJOS_DIAS_AVISO/,
+    );
+    expect(() =>
+      validarEntorno({ ...base, LEGAJOS_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/LEGAJOS_ARCHIVO_MAX_BYTES/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

@@ -18,6 +18,15 @@ export function enmascararTelefono(telefono: string | null): string | null {
 }
 
 /**
+ * Spec 010 (regla 5): CBU o alias para la auditoría y los avisos, con los
+ * últimos 4 caracteres a la vista. `2850590940090418135201` → `****5201`.
+ */
+export function enmascararCbu(valor: string | null): string | null {
+  if (valor === null) return null;
+  return valor.length > 4 ? `****${valor.slice(-4)}` : '****';
+}
+
+/**
  * Si quien lee es Sis (fuera del modo soporte) y el dato es de un cliente o
  * contacto, devuelve email y teléfono enmascarados. Para verlos completos hay
  * que entrar en modo soporte (RF-11), que queda auditado.
