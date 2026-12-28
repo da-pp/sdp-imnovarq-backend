@@ -44,4 +44,17 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // T012 (spec 011, Const. II y V): la caja chica tampoco devuelve entidades
+  // ni Decimal sin convertir (fondos, gastos y reintegros).
+  it('ningún controlador de caja chica devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/caja-chica']);
+    expect(archivos.length).toBeGreaterThanOrEqual(3);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(16);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);
