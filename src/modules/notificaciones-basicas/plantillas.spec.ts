@@ -218,3 +218,89 @@ describe('plantillas del diseño (008)', () => {
     expect(de('DISENO_REABIERTO').texto).toContain('?pestana=DISENO');
   });
 });
+
+describe('plantillas de materiales (009)', () => {
+  const comun = { destinatario: 'Ana', obra: 'Casa Belgrano', obraId: 'o-1' };
+  it.each([
+    [
+      'PEDIDOS_MATERIAL_NUEVOS',
+      { ...comun, tarea: 'Pintura', cantidad: 2 },
+      '/obras/o-1',
+    ],
+    [
+      'PEDIDO_MATERIAL_RECHAZADO',
+      { ...comun, material: 'Látex', motivo: 'Ya hay', tareaId: 't-1' },
+      '/mis-tareas/t-1',
+    ],
+    [
+      'ENTREGA_PROGRAMADA',
+      {
+        ...comun,
+        fecha: '2031-03-10',
+        desde: '09:00',
+        hasta: '12:00',
+        descripcion: 'Látex',
+        url: '/mis-tareas',
+      },
+      '/mis-tareas',
+    ],
+    [
+      'ENTREGA_REPROGRAMADA',
+      {
+        ...comun,
+        fecha: '2031-03-11',
+        desde: '09:00',
+        hasta: '12:00',
+        descripcion: 'Látex',
+        url: '/mi-obra/entregas',
+      },
+      '/mi-obra/entregas',
+    ],
+    [
+      'ENTREGA_CON_FALTANTES',
+      { ...comun, faltantes: 'Látex: faltan 2' },
+      '/obras/o-1',
+    ],
+    [
+      'ENTREGA_CANCELADA',
+      { ...comun, fecha: '2031-03-10', motivo: 'No llega', url: '/mis-tareas' },
+      '/mis-tareas',
+    ],
+    [
+      'COMPRA_DIRECTA_REGISTRADA',
+      {
+        ...comun,
+        proveedor: 'Corralón',
+        fecha: '2031-03-10',
+        desde: '09:00',
+        hasta: '12:00',
+      },
+      '/obras/o-1',
+    ],
+  ] as const)('%s', (tipo, datos, ruta) => {
+    const e = plantilla({ tipo, para: 'a@a.test', datos }, WEB);
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).toContain('Innovarq');
+    expect(e.texto).toContain(`${WEB}${ruta}`);
+    expect(e.texto).not.toMatch(/undefined/);
+  });
+  it('la entrega muestra el día en formato argentino y la franja', () => {
+    const e = plantilla(
+      {
+        tipo: 'ENTREGA_PROGRAMADA',
+        para: 'a@a.test',
+        datos: {
+          ...comun,
+          fecha: '2031-03-10',
+          desde: '09:00',
+          hasta: '12:00',
+          descripcion: 'Látex',
+          url: '/mis-tareas',
+        },
+      },
+      WEB,
+    );
+    expect(e.texto).toContain('10/03/2031');
+    expect(e.texto).toContain('09:00 a 12:00');
+  });
+});
