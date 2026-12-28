@@ -248,7 +248,8 @@ describe('OpenAPI (e2e)', () => {
         // diseño, de la 008; materiales, compras y entregas, de la 009; la
         // caja chica, de la 011; la cuenta del cliente, de la 012;
         // selecciones, visitas de compras y lista de compras, de la 013;
-        // los encargos, de la 014 (etiquetas propias).
+        // los encargos, de la 014; incidencias y reclamos, de la 015
+        // (etiquetas propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
@@ -264,7 +265,9 @@ describe('OpenAPI (e2e)', () => {
             !p.includes('/selecciones') &&
             !p.includes('/visitas-compras') &&
             !p.includes('/lista-compras') &&
-            !p.includes('/encargos')) ||
+            !p.includes('/encargos') &&
+            !p.includes('/incidencias') &&
+            !p.includes('/reclamos')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
@@ -521,6 +524,70 @@ describe('OpenAPI (e2e)', () => {
       );
       expect(codigos('/proveedores/{id}', 'delete', 409)).toContain(
         'PROVEEDOR_EN_USO',
+      );
+    });
+
+    it('documenta las rutas de incidencias y reclamos de la spec 015 (T010)', () => {
+      const etiqueta = (p: string) =>
+        p.includes('/reclamos') ? 'reclamos' : 'incidencias';
+      const rutas = Object.entries(doc.paths).filter(
+        ([p]) => p.includes('/incidencias') || p.includes('/reclamos'),
+      );
+      expect(rutas.length).toBeGreaterThanOrEqual(13);
+      for (const [p, ops] of rutas)
+        for (const [m, o] of Object.entries(
+          ops as Record<
+            string,
+            { summary?: string; tags?: string[]; responses?: object }
+          >,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain(etiqueta(p));
+          expect(Object.keys(o.responses ?? {}), `${m} ${p}`).toContain('403');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'IncidenciaResumen',
+          'IncidenciaArquitecta',
+          'IncidenciaInterna',
+          'IncidenciaSegunRol',
+          'IncidenciasDeObra',
+          'BandejaIncidencias',
+          'ResponsablesIncidencia',
+          'ReclamoCliente',
+          'ReclamosDeObra',
+          'AdicionalIncidencia',
+        ]),
+      );
+      // T008 (regla 4): el bloqueo manual de la 007 ya no existe.
+      expect(Object.keys(doc.paths)).not.toContain('/tareas/{id}/bloquear');
+      expect(Object.keys(doc.paths)).not.toContain('/tareas/{id}/desbloquear');
+      expect(Object.keys(doc.components.schemas)).not.toContain('Desbloqueo');
+      // Alta e idempotencia del adicional: 201 la primera vez, 200 después.
+      for (const [ruta, s] of [
+        ['/obras/{obraId}/incidencias', 'post'],
+        ['/obras/{obraId}/reclamos', 'post'],
+        ['/incidencias/{id}/adicional', 'post'],
+      ] as const)
+        expect(Object.keys(op(ruta, s).responses)).toEqual(
+          expect.arrayContaining(['200', '201']),
+        );
+      for (const c of ['INCIDENCIA_MODIFICADA', 'TRANSICION_INVALIDA'])
+        expect(codigos('/incidencias/{id}/asignar', 'post', 409)).toContain(c);
+      expect(codigos('/incidencias/{id}/asignar', 'post', 422)).toContain(
+        'RESPONSABLE_INVALIDO',
+      );
+      expect(codigos('/obras/{obraId}/incidencias', 'post', 422)).toContain(
+        'TIPO_INCIDENCIA_NO_PERMITIDO',
+      );
+      expect(codigos('/obras/{obraId}/incidencias', 'post', 422)).toContain(
+        'TAREA_INVALIDA',
+      );
+      expect(codigos('/incidencias/{id}/resolver', 'post', 422)).toContain(
+        'FOTO_REQUERIDA',
+      );
+      expect(codigos('/incidencias/{id}/adicional', 'post', 409)).toContain(
+        'TRANSICION_INVALIDA',
       );
     });
 
