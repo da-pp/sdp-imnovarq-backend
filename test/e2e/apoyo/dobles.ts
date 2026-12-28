@@ -101,6 +101,7 @@ export type TipoMensaje =
   | 'CAMBIO_CBU_PENDIENTE' // a Adm: titular, cuentaNueva (enmascarada), legajoId, cambioId
   | 'CAMBIO_CBU_CONFIRMADO' // al titular: legajoId, cambioId
   | 'CAMBIO_CBU_RECHAZADO' // al titular: legajoId, cambioId, motivo
+  | 'PAGO_CONTRATISTA_REGISTRADO' // al contratista: pagoId, monto, medio, fecha, tareas (sin CBU)
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

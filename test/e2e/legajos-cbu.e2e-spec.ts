@@ -11,7 +11,9 @@ import {
 } from './apoyo/app-de-prueba.js';
 import { crearUsuario } from './apoyo/datos.js';
 import { apiLegajos, DATOS_LEGAJO } from './apoyo/legajos.js';
+import { apiPagosContratistas } from './apoyo/pagos-contratistas.js';
 import { iniciarSesion, type Sesion, sesionComo } from './apoyo/sesion.js';
+import { apiTareas } from './apoyo/tareas.js';
 
 const NUEVO_CBU = '0170099240000001234563';
 const OTRO_CBU = '0072000140000001234563';
@@ -294,9 +296,34 @@ describe('Mi legajo y cambios de CBU (RF-4)', () => {
     );
   });
 
-  // CA-4.2: "hasta entonces los pagos usan el CBU anterior" se prueba con
-  // `GET /pagos-contratistas/a-pagar` (T023, e2e pagos-contratistas).
-  it.todo(
-    'a pagar muestra la cuenta confirmada mientras el cambio está pendiente (T023)',
-  );
+  // CA-4.2: "hasta entonces los pagos usan el CBU anterior".
+  it('a pagar muestra la cuenta confirmada mientras el cambio está pendiente (CA-4.2)', async () => {
+    const c = await contratista();
+    const arq = await sesionComo(ctx, 'ARQUITECTA');
+    const { obra } = await apiTareas(ctx, arq, adm).obraConCronograma();
+    await apiPagosContratistas(ctx, adm).tareaAprobada(
+      obra.id,
+      c.usuario.id,
+      '100.00',
+    );
+    const cuenta = async () =>
+      (
+        await api.get(
+          `/pagos-contratistas/a-pagar?contratistaId=${c.usuario.id}`,
+          adm,
+        )
+      ).body[0].cuenta;
+    const p = await pedir(c.sesion, { cbu: NUEVO_CBU });
+    expect(p.status, JSON.stringify(p.body)).toBe(201);
+    expect(await cuenta()).toMatchObject({
+      cbu: DATOS_LEGAJO.cbu,
+      cambioPendiente: true,
+    });
+    const ok = await api.post(`/cambios-cbu/${p.body.id}/confirmar`, {}, adm);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await cuenta()).toMatchObject({
+      cbu: NUEVO_CBU,
+      cambioPendiente: false,
+    });
+  });
 });
