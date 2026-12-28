@@ -83,4 +83,17 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // Spec 013 (plan §6.7, Const. II y V): terminaciones (selecciones, visitas
+  // y lista de compras) tampoco devuelve entidades ni Decimal sin convertir.
+  it('ningún controlador de terminaciones devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/terminaciones']);
+    expect(archivos.length).toBeGreaterThanOrEqual(3);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(15);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);

@@ -4,7 +4,7 @@
 // las obras, contactos, descargas, auditoría y emails del apoyo de la 012.
 import { randomUUID } from 'node:crypto';
 import { BarridoTerminaciones } from '../../../src/modules/terminaciones/avisos/barrido.js';
-import type { Contexto } from './app-de-prueba.js';
+import { type Contexto, esperarA } from './app-de-prueba.js';
 import { apiGastosCliente } from './gastos-cliente.js';
 import { apiLegajos, PDF } from './legajos.js';
 import { type Sesion, sesionComo } from './sesion.js';
@@ -97,9 +97,38 @@ export function apiTerminaciones(ctx: Contexto, arq: Sesion, adm: Sesion) {
   const ahoraMas = (ms: number) =>
     new Date(ctx.dobles.reloj.ahora().getTime() + ms);
 
+  /**
+   * Obra Pendiente de inicio con su titular. Espera a que terminen los efectos
+   * asíncronos de la aceptación y la seña (PDF archivado, outbox vacío y el
+   * presupuesto quieto): si no, mueven `actualizadoEn` del presupuesto en
+   * medio de los tests que lo comparan antes y después (regla 3).
+   */
+  async function obraConCliente() {
+    const o = await g.obraConCliente();
+    const marca = async () => {
+      const p = await ctx.prisma.presupuesto.findUnique({
+        where: { id: o.presupuesto.id },
+        select: { pdfKey: true, updatedAt: true },
+      });
+      const [{ n }] = await ctx.prisma.$queryRawUnsafe<{ n: number }[]>(
+        'SELECT count(*)::int AS n FROM nest_outbox.messages',
+      );
+      return p?.pdfKey && n === 0 ? p.updatedAt.getTime() : null;
+    };
+    await esperarA(
+      async () => {
+        const antes = await marca();
+        await new Promise((ok) => setTimeout(ok, 250));
+        return antes !== null && antes === (await marca());
+      },
+      { timeoutMs: 10_000 },
+    ).catch(() => undefined); // Un mensaje ajeno que reintenta no traba el test.
+    return o;
+  }
+
   /** Obra Pendiente de inicio con su Diseñador asignado (como `apoyo/diseno.ts`). */
   async function obraConDisenador() {
-    const o = await g.obraConCliente();
+    const o = await obraConCliente();
     const dis = await sesionComo(ctx, 'DISENADOR');
     await ctx.prisma.obra.update({
       where: { id: o.obra.id },
@@ -601,7 +630,7 @@ export function apiTerminaciones(ctx: Contexto, arq: Sesion, adm: Sesion) {
     exigir,
     hoy,
     ahoraMas,
-    obraConCliente: g.obraConCliente,
+    obraConCliente,
     obraConDisenador,
     forzarEstado: g.forzarEstado,
     contacto: g.contacto,

@@ -13,6 +13,8 @@ import {
   TrabajosTerminaciones,
 } from './avisos/barrido.js';
 import { COLA_TERMINACIONES } from './eventos.js';
+import { ListaComprasObraController } from './lista/lista-compras-obra.controller.js';
+import { ListaComprasService } from './lista/lista.service.js';
 import { ParametrosTerminaciones } from './parametros.js';
 import { SeleccionesTerminacionesController } from './selecciones/selecciones-terminaciones.controller.js';
 import { SeleccionesService } from './selecciones/selecciones.service.js';
@@ -34,7 +36,11 @@ import { VisitasService } from './visitas/visitas.service.js';
     ClientesModule,
     BullModule.registerQueue({ name: COLA_TERMINACIONES }),
   ],
-  controllers: [SeleccionesTerminacionesController, VisitasComprasController],
+  controllers: [
+    SeleccionesTerminacionesController,
+    VisitasComprasController,
+    ListaComprasObraController,
+  ],
   providers: [
     ParametrosTerminaciones,
     AccesoCobros,
@@ -45,6 +51,7 @@ import { VisitasService } from './visitas/visitas.service.js';
     VisitasService,
     BarridoTerminaciones,
     TrabajosTerminaciones,
+    ListaComprasService,
   ],
 })
 export class TerminacionesModule {}

@@ -213,3 +213,38 @@ export const visitasAgenda = esquema(
   ),
   'Visitas de compras agendadas del rango, para la agenda de la Arquitecta (N-062)',
 );
+
+export const listaCompras = esquema(
+  'ListaComprasObra',
+  z.strictObject({
+    items: z.array(
+      z.strictObject({
+        origen: z.enum(['PEDIDO', 'ELECCION', 'COMPRA_DIRECTA']),
+        id: z.uuid(),
+        descripcion: z.string(),
+        detalle: z.string().nullable(),
+        estado: z.enum(['POR_COMPRAR', 'COMPRADO', 'ENTREGADO']),
+        via,
+        fecha: z.string().nullable().describe('Día "AAAA-MM-DD"'),
+        venta: z
+          .strictObject({
+            id: z.uuid(),
+            total: monto,
+            estado: z.enum(['POR_COBRAR', 'COBRADA', 'ANULADA']),
+          })
+          .nullable(),
+        enlace: z.union([
+          z.strictObject({ pedidoId: z.uuid() }),
+          z.strictObject({ seleccionId: z.uuid() }),
+          z.strictObject({ entregaId: z.uuid() }),
+        ]),
+      }),
+    ),
+    resumen: z.strictObject({
+      porComprar: z.number().int(),
+      comprado: z.number().int(),
+      entregado: z.number().int(),
+    }),
+  }),
+  'Lista de compras consolidada de la obra (CA-6.1, regla 5, N-061)',
+);
