@@ -77,6 +77,20 @@ describe('N-067: encargos usa proveedores y cobros solo por sus puertos', () => 
     expect(hallazgos).toEqual([]);
   });
 
+  it('cronograma y google-calendar conocen de encargos solo sus eventos y su módulo de puertos (T010)', () => {
+    const permitidas =
+      /(^|\/)encargos\/(eventos|puertos\/encargos-puertos\.module)\.js$/;
+    const hallazgos = [
+      ...archivos(join(raiz, 'src/modules/cronograma')),
+      ...archivos(join(raiz, 'src/modules/google-calendar')),
+    ].flatMap((a) =>
+      importaciones(readFileSync(a, 'utf8'))
+        .filter((i) => /(^|\/)encargos\//.test(i) && !permitidas.test(i))
+        .map((i) => `${relative(raiz, a)}: ${i}`),
+    );
+    expect(hallazgos).toEqual([]);
+  });
+
   it('encargos no lee las tablas de cuotas, pagos ni proveedores con Prisma', () => {
     const tablas =
       /\.(cuota|pago|comprobante|recibo|proveedor)\.(find|count|create|update|delete|upsert|aggregate|groupBy)/;

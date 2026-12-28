@@ -114,7 +114,8 @@ describe('Regla de serializadores (D-015)', () => {
   // ni Decimal sin convertir.
   it('ningún controlador de encargos devuelve entidades', () => {
     const archivos = controladores(raiz, ['src/modules/encargos']);
-    expect(archivos.length).toBeGreaterThanOrEqual(2);
+    // T011: obra, encargo, documentos, planos por tarea y pagos al proveedor.
+    expect(archivos.length).toBeGreaterThanOrEqual(5);
     const resultado = entidadesCrudas(raiz, archivos);
     expect(resultado.revisados).toBeGreaterThanOrEqual(3);
     const hallazgos = resultado.map(

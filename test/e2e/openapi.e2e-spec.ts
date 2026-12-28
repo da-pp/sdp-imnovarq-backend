@@ -247,8 +247,8 @@ describe('OpenAPI (e2e)', () => {
         // Las del cronograma son de la 006; tareas y galería, de la 007; el
         // diseño, de la 008; materiales, compras y entregas, de la 009; la
         // caja chica, de la 011; la cuenta del cliente, de la 012;
-        // selecciones, visitas de compras y lista de compras, de la 013
-        // (etiquetas propias).
+        // selecciones, visitas de compras y lista de compras, de la 013;
+        // los encargos, de la 014 (etiquetas propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
@@ -263,7 +263,8 @@ describe('OpenAPI (e2e)', () => {
             !p.includes('/terminaciones') &&
             !p.includes('/selecciones') &&
             !p.includes('/visitas-compras') &&
-            !p.includes('/lista-compras')) ||
+            !p.includes('/lista-compras') &&
+            !p.includes('/encargos')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
@@ -448,6 +449,59 @@ describe('OpenAPI (e2e)', () => {
       expect(
         codigos('/catalogo-estudio/ventas/{id}/pagos', 'post', 409),
       ).toContain('PAGO_VENTA_EN_CURSO');
+    });
+
+    it('documenta las rutas de proveedores y encargos de la spec 014 (T012)', () => {
+      const etiqueta = (p: string) =>
+        p.startsWith('/proveedores') ? 'proveedores' : 'encargos';
+      const rutas = Object.entries(doc.paths).filter(
+        ([p]) =>
+          p.startsWith('/proveedores') ||
+          p.includes('/encargos') ||
+          p.startsWith('/pagos-proveedor') ||
+          p.includes('/planos-encargo'),
+      );
+      expect(rutas.length).toBeGreaterThanOrEqual(13);
+      for (const [p, ops] of rutas)
+        for (const [m, o] of Object.entries(
+          ops as Record<
+            string,
+            { summary?: string; tags?: string[]; responses?: object }
+          >,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain(etiqueta(p));
+          expect(Object.keys(o.responses ?? {}), `${m} ${p}`).toContain('403');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'EncargoEstudio',
+          'EncargoCliente',
+          'EncargoDisenador',
+          'EncargosDeObra',
+          'DocumentoEncargo',
+          'PagoProveedorEncargo',
+          'PagoProveedorConResumen',
+          'PlanosEncargoTarea',
+        ]),
+      );
+      for (const c of ['ENCARGO_MODIFICADO', 'TRANSICION_INVALIDA'])
+        expect(codigos('/encargos/{id}/entrega', 'patch', 409)).toContain(c);
+      expect(codigos('/encargos/{id}/instalaciones', 'put', 422)).toContain(
+        'INSTALACION_INVALIDA',
+      );
+      expect(codigos('/encargos/{id}/instalaciones', 'put', 409)).toContain(
+        'INSTALACION_EN_OTRO_ENCARGO',
+      );
+      expect(codigos('/encargos/{id}/pagos-proveedor', 'post', 409)).toContain(
+        'ENCARGO_SIN_PROVEEDOR',
+      );
+      expect(codigos('/pagos-proveedor/{id}/anular', 'post', 409)).toContain(
+        'PAGO_PROVEEDOR_MODIFICADO',
+      );
+      expect(codigos('/proveedores/{id}', 'delete', 409)).toContain(
+        'PROVEEDOR_EN_USO',
+      );
     });
 
     it('documenta los cuerpos que no se validan con @Body({ schema })', () => {
