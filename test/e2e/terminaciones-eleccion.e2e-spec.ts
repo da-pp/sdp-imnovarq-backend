@@ -363,4 +363,93 @@ describe('Terminaciones: elección y comentarios (RF-2)', () => {
       1,
     );
   });
+
+  it('comentar exige APROBAR de catalogo-estudio-ventas al cliente: sin él, 403 y puedo.comentar en false; la Arquitecta sigue comentando (T019, N-060)', async () => {
+    const o = await api.obraConCliente();
+    const s = await api.seleccion(o.obra.id);
+    const fila = {
+      perfil: 'CLIENTE',
+      recurso: 'catalogo-estudio-ventas',
+      accion: 'APROBAR',
+    } as const;
+    const antes = await ctx.prisma.permiso.findUniqueOrThrow({
+      where: { perfil_recurso_accion: fila },
+    });
+    await ctx.prisma.permiso.update({
+      where: { perfil_recurso_accion: fila },
+      data: { permitido: false },
+    });
+    try {
+      esProblema(
+        await api.comentar(s.id, '¿Hay en gris?', o.cliente),
+        403,
+        'SIN_PERMISO',
+      );
+      const d = await api.detalle(s.id, o.cliente);
+      expect((d.body as Seleccion).puedo).toMatchObject({
+        elegir: false,
+        comentar: false,
+      });
+      expect((await api.comentar(s.id, 'Sí, hay', arq)).status).toBe(201);
+    } finally {
+      await ctx.prisma.permiso.update({
+        where: { perfil_recurso_accion: fila },
+        data: { permitido: antes.permitido },
+      });
+    }
+    expect((await api.comentar(s.id, '¿Hay en gris?', o.cliente)).status).toBe(
+      201,
+    );
+  });
+
+  it('reabrir exige la obra en movimiento: en Finalizada y Cancelada 409 TRANSICION_INVALIDA y puedo.reabrir en false (H11, T019)', async () => {
+    const obtenido: Record<string, number> = {};
+    for (const estado of ['SUSPENDIDA', 'FINALIZADA', 'CANCELADA'] as const) {
+      const o = await api.obraConCliente();
+      const s = await api.seleccion(o.obra.id);
+      await api.elegir(s.id, s.opciones[0].id, o.cliente);
+      await api.forzarEstado(o.obra.id, estado);
+      const d = await api.detalle(s.id, arq);
+      expect((d.body as Seleccion).puedo.reabrir, estado).toBe(
+        estado === 'SUSPENDIDA',
+      );
+      const r = await api.reabrir(s.id, 'Cambio de idea');
+      obtenido[estado] = r.status;
+      if (r.status === 409) esProblema(r, 409, 'TRANSICION_INVALIDA');
+    }
+    expect(obtenido).toEqual({
+      SUSPENDIDA: 200,
+      FINALIZADA: 409,
+      CANCELADA: 409,
+    });
+  }, 60_000);
+
+  it('concurrencia: la Arquitecta reabre y el cliente paga a la vez; gana uno, el otro 409 y la venta queda coherente (H5, T019)', async () => {
+    const o = await api.obraConCliente();
+    const a = await api.ventaElegida(o);
+    const comprobanteId = await api.subirComprobanteVenta(o.obra.id, o.cliente);
+    const [reabrir, pagar] = await Promise.all([
+      api.reabrir(a.seleccion.id, 'Otro modelo'),
+      api.pagarVenta(a.ventaId, o.obra.id, o.cliente, { comprobanteId }),
+    ]);
+    const venta = await ctx.prisma.venta.findUniqueOrThrow({
+      where: { id: a.ventaId },
+      include: { pagos: true },
+    });
+    const sel = await ctx.prisma.seleccion.findUniqueOrThrow({
+      where: { id: a.seleccion.id },
+    });
+    if (reabrir.status === 200) {
+      expect(pagar.status, JSON.stringify(pagar.body)).toBe(409);
+      expect(venta.estado).toBe('ANULADA');
+      expect(venta.pagos).toEqual([]);
+      expect(sel).toMatchObject({ estado: 'ABIERTA', ventaId: null });
+    } else {
+      expect(pagar.status, JSON.stringify(pagar.body)).toBe(201);
+      esProblema(reabrir, 409, 'VENTA_CON_COBRO');
+      expect(venta.estado).toBe('POR_COBRAR');
+      expect(venta.pagos.map((x) => x.estado)).toEqual(['SUBIDO']);
+      expect(sel).toMatchObject({ estado: 'ELEGIDA', ventaId: a.ventaId });
+    }
+  });
 });

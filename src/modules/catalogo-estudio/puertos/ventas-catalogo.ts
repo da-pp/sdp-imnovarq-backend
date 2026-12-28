@@ -7,6 +7,7 @@ import type { ContextoPeticion } from '../../../common/contexto.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type {
   EstadoPagoVenta,
+  EstadoProducto,
   EstadoVenta,
 } from '../../../generated/prisma/enums.js';
 
@@ -46,6 +47,18 @@ export type ResumenVentaCatalogo = {
   } | null;
 };
 
+/** Lo que terminaciones muestra de un producto ofrecido (regla 2: no lee las tablas del catálogo). */
+export type ProductoCatalogo = {
+  id: string;
+  nombre: string;
+  medidas: string | null;
+  /** Costo unitario vigente, con dos decimales. */
+  costo: string;
+  estado: EstadoProducto;
+  /** Fotos del producto, en su orden. */
+  fotos: { archivoId: string; miniatura: boolean }[];
+};
+
 export interface VentasCatalogoPort {
   /** Al ofrecer (CA-4.1): producto ACTIVO con FOR SHARE, o 422 PRODUCTO_INACTIVO. */
   ofrecer(
@@ -74,4 +87,11 @@ export interface VentasCatalogoPort {
     ventaIds: readonly string[],
     tx?: Prisma.TransactionClient,
   ): Promise<Map<string, ResumenVentaCatalogo>>;
+  /** Para las vistas: los productos de las opciones de una lista, en una consulta. */
+  productos(
+    productoIds: readonly string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Map<string, ProductoCatalogo>>;
+  /** Si `archivoId` es una foto del producto (para servirla desde la opción). */
+  esFotoDeProducto(productoId: string, archivoId: string): Promise<boolean>;
 }

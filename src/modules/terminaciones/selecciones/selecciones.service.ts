@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
 import type { ContextoPeticion } from '../../../common/contexto.js';
+import { ArchivoInvalido422 } from '../../../common/errores/archivo-invalido-422.js';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { altaIdempotente, mismoCuerpo } from '../../../common/idempotencia.js';
 import { RELOJ, type RelojPort } from '../../../common/puertos.js';
@@ -15,7 +16,6 @@ import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { ArchivosService } from '../../archivos/archivos.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
-import { ArchivoInvalido422 } from '../../catalogo-estudio/archivos/registro.js';
 import {
   VENTAS_CATALOGO,
   type VentasCatalogoPort,
@@ -101,14 +101,21 @@ export class SeleccionesService {
     const ventaIds = ss.map((s) => s.ventaId).filter((v) => v !== null);
     const ventas =
       r === 'DIS' ? new Map() : await this.ventas.resumen(ventaIds, db);
+    const productos = await this.ventas.productos(
+      ss.flatMap((s) => s.opciones.flatMap((o) => o.productoId ?? [])),
+      db,
+    );
     const decide =
       r === 'CLI' && (await this.acceso.puedeDecidir(u, obra.clienteId));
+    const aprueba = decide && (await this.acceso.aprueba(u));
     const ctx = {
       rol: r,
       decide,
+      aprueba,
       estadoObra: obra.estado,
       hoy: hoy(this.reloj),
       ventas,
+      productos,
     };
     return ss.map((s) => seleccionVista(s, ctx));
   }
@@ -451,7 +458,8 @@ export class SeleccionesService {
 
   /**
    * H5: la Arquitecta reabre con motivo una ELEGIDA con la compra Por
-   * comprar; si tiene venta, la anula (409 VENTA_CON_COBRO si tiene pago).
+   * comprar, con la obra en movimiento (H11); si tiene venta, la anula (409
+   * VENTA_CON_COBRO si tiene pago).
    */
   async reabrir(
     u: UsuarioActual,
@@ -462,6 +470,7 @@ export class SeleccionesService {
     exigirArquitecta(u);
     const obra = await this.acceso.seleccion(u, id);
     const r = await this.prisma.$transaction(async (tx) => {
+      exigirObraConMovimiento(await bloquearObraCompartida(tx, obra.id));
       const s = await bloquearSeleccion(tx, id, p.version);
       const a = exigir(
         transicionSeleccion(s.estado, 'REABRIR', 'ARQ', {
@@ -528,7 +537,7 @@ export class SeleccionesService {
     if (r0 !== 'ARQ' && r0 !== 'CLI') throw new ErrorNegocio('SIN_PERMISO');
     const obra = await this.acceso.seleccion(u, id);
     if (r0 === 'CLI')
-      await this.acceso.exigirClienteQueDecide(u, obra.clienteId);
+      await this.acceso.exigirClienteQueComenta(u, obra.clienteId);
     const publicar = async (c: { id: string }, db: Tx = this.prisma) =>
       comentarioVista(
         await db.comentarioSeleccion.findUniqueOrThrow({
@@ -660,10 +669,9 @@ export class SeleccionesService {
     await this.acceso.obra(u, o.seleccion.obraId);
     const propia = o.fotoArchivoId === archivoId;
     const delProducto =
+      !propia &&
       o.productoId !== null &&
-      (await this.prisma.fotoProductoCatalogo.count({
-        where: { productoId: o.productoId, archivoId },
-      })) > 0;
+      (await this.ventas.esFotoDeProducto(o.productoId, archivoId));
     if (!propia && !delProducto) throw new ErrorNegocio('NO_ENCONTRADO');
     return this.archivos.abrir(archivoId, miniatura);
   }

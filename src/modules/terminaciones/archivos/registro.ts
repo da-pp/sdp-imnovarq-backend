@@ -1,11 +1,11 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { ArchivoInvalido422 } from '../../../common/errores/archivo-invalido-422.js';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { carpetaDeCliente } from '../../archivos/archivos.service.js';
 import { sinMetadatos } from '../../archivos/imagenes.js';
 import { RegistroEntidadesArchivo } from '../../archivos/registro.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
-import { ArchivoInvalido422 } from '../../catalogo-estudio/archivos/registro.js';
 import {
   AccesoTerminaciones,
   esUuid,

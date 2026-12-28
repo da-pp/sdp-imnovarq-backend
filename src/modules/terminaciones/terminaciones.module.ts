@@ -1,7 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ArchivosModule } from '../archivos/archivos.module.js';
-import { CatalogoEstudioPuertosModule } from '../catalogo-estudio/catalogo-estudio-puertos.module.js';
+import { CatalogoEstudioPuertosModule } from '../catalogo-estudio/puertos/catalogo-estudio-puertos.module.js';
 import { ClientesModule } from '../clientes/clientes.module.js';
 import { AccesoCobros } from '../cobros/acceso.js';
 import { ObrasModule } from '../obras/obras.module.js';

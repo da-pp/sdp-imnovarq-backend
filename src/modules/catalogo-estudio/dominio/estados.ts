@@ -42,7 +42,11 @@ export type AccionVenta = keyof typeof ACCIONES_VENTA;
 
 export const FINALES_VENTA: readonly EstadoVenta[] = ['COBRADA', 'ANULADA'];
 
-/** `pagoVivo`: estado del pago SUBIDO o VALIDADO de la venta, si hay (H5, H7). */
+/**
+ * `pagoVivo`: estado del pago SUBIDO o VALIDADO de la venta, si hay (H5, H7).
+ * Anular una venta COBRADA o con pago vivo es VENTA_CON_COBRO (antes que
+ * TRANSICION_INVALIDA), para quien puede anular.
+ */
 export function transicionVenta(
   estado: EstadoVenta,
   accion: AccionVenta,
@@ -50,7 +54,8 @@ export function transicionVenta(
   { pagoVivo = null }: { pagoVivo?: EstadoPagoVenta | null } = {},
 ): Resultado<EstadoVenta> {
   const r = aplicar<EstadoVenta>(ACCIONES_VENTA[accion], estado, rol);
-  if (r.ok && accion === 'ANULAR' && pagoVivo !== null)
+  if (r.ok === false && r.error === 'SIN_PERMISO') return r;
+  if (accion === 'ANULAR' && (estado === 'COBRADA' || pagoVivo !== null))
     return { ok: false, error: 'VENTA_CON_COBRO' };
   return r;
 }

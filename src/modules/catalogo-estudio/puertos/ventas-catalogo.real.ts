@@ -18,6 +18,7 @@ import { bloquearVenta } from '../transiciones.js';
 import { monto, reciboDe } from '../vistas.js';
 import type {
   NuevaVentaCatalogo,
+  ProductoCatalogo,
   ProductoOfrecido,
   ResumenVentaCatalogo,
   VentasCatalogoPort,
@@ -195,5 +196,56 @@ export class VentasCatalogoReal implements VentasCatalogoPort {
         ];
       }),
     );
+  }
+
+  async productos(
+    productoIds: readonly string[],
+    tx: Tx = this.prisma,
+  ): Promise<Map<string, ProductoCatalogo>> {
+    const ids = [...new Set(productoIds)];
+    if (ids.length === 0) return new Map();
+    const ps = await tx.productoCatalogo.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        nombre: true,
+        medidas: true,
+        costo: true,
+        estado: true,
+        fotos: {
+          orderBy: [{ orden: 'asc' }, { id: 'asc' }],
+          select: {
+            archivoId: true,
+            archivo: { select: { miniaturaKey: true } },
+          },
+        },
+      },
+    });
+    return new Map(
+      ps.map((p) => [
+        p.id,
+        {
+          id: p.id,
+          nombre: p.nombre,
+          medidas: p.medidas,
+          costo: monto(p.costo),
+          estado: p.estado,
+          fotos: p.fotos.map((f) => ({
+            archivoId: f.archivoId,
+            miniatura: Boolean(f.archivo.miniaturaKey),
+          })),
+        },
+      ]),
+    );
+  }
+
+  async esFotoDeProducto(
+    productoId: string,
+    archivoId: string,
+  ): Promise<boolean> {
+    const n = await this.prisma.fotoProductoCatalogo.count({
+      where: { productoId, archivoId },
+    });
+    return n > 0;
   }
 }

@@ -7,7 +7,7 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { AccesoCatalogoEstudio } from './acceso.js';
 import { RegistroArchivosCatalogoEstudio } from './archivos/registro.js';
 import { AvisosCatalogoEstudio } from './avisos/avisos.service.js';
-import { CatalogoEstudioPuertosModule } from './catalogo-estudio-puertos.module.js';
+import { CatalogoEstudioPuertosModule } from './puertos/catalogo-estudio-puertos.module.js';
 import { ProductosCatalogoEstudioController } from './productos/productos-catalogo-estudio.controller.js';
 import { ProductosService } from './productos/productos.service.js';
 import { PagosVentaCatalogoController } from './ventas/pagos-venta-catalogo.controller.js';

@@ -59,7 +59,7 @@ describe('Terminaciones: visitas de compras (RF-5)', () => {
       : undefined;
   };
 
-  it('al conectar Google Calendar se publican las visitas futuras, no las pasadas ni las canceladas (CA-5.1)', async () => {
+  it('al conectar Google Calendar se publican las visitas futuras, no las pasadas, las canceladas ni las de obras canceladas (CA-5.1, T019)', async () => {
     await ctx.prisma.conexionGoogle.deleteMany({
       where: { usuarioId: arq.usuarioId },
     });
@@ -79,6 +79,9 @@ describe('Terminaciones: visitas de compras (RF-5)', () => {
         creadaPor: arq.usuarioId,
       },
     });
+    const oCancelada = await api.obraConCliente();
+    const deObraCancelada = await api.visita(oCancelada.obra.id);
+    await api.forzarEstado(oCancelada.obra.id, 'CANCELADA');
     // Sin conexión no hay evento.
     await new Promise((ok) => setTimeout(ok, 300));
     expect(await evento(futura.id)).toBeUndefined();
@@ -96,6 +99,7 @@ describe('Terminaciones: visitas de compras (RF-5)', () => {
     expect(e.titulo).toContain(o.obra.nombre);
     expect(await evento(pasada.id)).toBeUndefined();
     expect(await evento(cancelada.id)).toBeUndefined();
+    expect(await evento(deObraCancelada.id)).toBeUndefined();
   });
 
   it('agendar: AGENDADA con fin según la duración, idempotente, auditada; email al titular con fecha, lugar y lista; evento en Google; en la agenda de la Arquitecta y en la obra del cliente (CA-5.1, CA-5.1b)', async () => {

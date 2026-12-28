@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ParametrosCatalogoEstudio } from './parametros.js';
-import { VENTAS_CATALOGO } from './puertos/ventas-catalogo.js';
-import { VentasCatalogoReal } from './puertos/ventas-catalogo.real.js';
+import { ParametrosCatalogoEstudio } from '../parametros.js';
+import { VENTAS_CATALOGO } from './ventas-catalogo.js';
+import { VentasCatalogoReal } from './ventas-catalogo.real.js';
 
 /**
  * Lo que el catálogo del estudio cumple para terminaciones (plan 013 §4,

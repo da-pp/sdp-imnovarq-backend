@@ -15,6 +15,7 @@ import { AccesoCobros } from '../cobros/acceso.js';
 import { esUuid } from '../legajos/acceso.js';
 import { hoyDe } from '../legajos/vistas.js';
 import { AccesoObras, esCliente } from '../obras/acceso.js';
+import { PermisosGuard } from '../permisos/permisos.guard.js';
 import type { RolTerminaciones } from './dominio/estados.js';
 
 export { esCliente, esUuid };
@@ -42,6 +43,7 @@ export class AccesoTerminaciones {
     private readonly prisma: PrismaService,
     private readonly obras: AccesoObras,
     private readonly cobros: AccesoCobros,
+    private readonly permisos: PermisosGuard,
   ) {}
 
   /** La obra con el alcance de la 005 (ajena: 404); sin rol: 403. */
@@ -86,7 +88,24 @@ export class AccesoTerminaciones {
     await this.cobros.exigirTitularOCompleto(u, clienteId);
   }
 
-  /** Lo mismo, como booleano (para `puedo`). */
+  /**
+   * Si la matriz le da `catalogo-estudio-ventas/APROBAR` (con el recorte del
+   * contacto): lo exige elegir (en el controlador) y comentar (T019, N-060).
+   */
+  aprueba(u: UsuarioActual): Promise<boolean> {
+    return this.permisos.permite(u, {
+      recurso: 'catalogo-estudio-ventas',
+      accion: 'APROBAR',
+    });
+  }
+
+  /** Comentar (CA-2.1, H16): quien decide y, además, con APROBAR en la matriz. */
+  async exigirClienteQueComenta(u: UsuarioActual, clienteId: string) {
+    await this.exigirClienteQueDecide(u, clienteId);
+    if (!(await this.aprueba(u))) throw new ErrorNegocio('SIN_PERMISO');
+  }
+
+  /** `exigirClienteQueDecide` como booleano (para `puedo`). */
   puedeDecidir(u: UsuarioActual, clienteId: string): Promise<boolean> {
     if (!esCliente(u)) return Promise.resolve(false);
     return this.exigirClienteQueDecide(u, clienteId).then(

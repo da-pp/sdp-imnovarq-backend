@@ -6,7 +6,10 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { EstadoObra } from '../../generated/prisma/enums.js';
 import { margen, totalLinea } from '../catalogo-estudio/dominio/margen.js';
-import type { ResumenVentaCatalogo } from '../catalogo-estudio/puertos/ventas-catalogo.js';
+import type {
+  ProductoCatalogo,
+  ResumenVentaCatalogo,
+} from '../catalogo-estudio/puertos/ventas-catalogo.js';
 import { aDia } from '../cronograma/dias.js';
 import { dec, texto } from '../presupuestos/dominio/decimal.js';
 import type { RolTerminaciones } from './dominio/estados.js';
@@ -18,25 +21,11 @@ export const monto = (v: { toString(): string }) => texto(dec(v.toString()));
 const montoONull = (v: { toString(): string } | null) =>
   v === null ? null : monto(v);
 
-const FOTOS = {
-  orderBy: [{ orden: 'asc' }, { id: 'asc' }],
-  select: { archivoId: true, archivo: { select: { miniaturaKey: true } } },
-} satisfies Prisma.ProductoCatalogo$fotosArgs;
-
 export const INCLUDE_SELECCION = {
   opciones: {
     orderBy: { orden: 'asc' },
     include: {
       foto: { select: { id: true, miniaturaKey: true } },
-      producto: {
-        select: {
-          id: true,
-          nombre: true,
-          costo: true,
-          estado: true,
-          fotos: FOTOS,
-        },
-      },
     },
   },
   comentarios: {
@@ -59,24 +48,30 @@ export type ContextoVista = {
   rol: RolTerminaciones;
   /** Titular o contacto Completo (solo CLI). */
   decide: boolean;
+  /** Si la matriz le da `catalogo-estudio-ventas/APROBAR` (elegir y comentar, N-060). */
+  aprueba: boolean;
   estadoObra: EstadoObra;
   hoy: string;
   ventas: Map<string, ResumenVentaCatalogo>;
+  /** Los productos de las opciones del catálogo (por VENTAS_CATALOGO, regla 2). */
+  productos: Map<string, ProductoCatalogo>;
 };
 
-const fotosDe = (o: OpcionConDetalle) =>
-  o.producto
-    ? o.producto.fotos.map((f) => ({
-        archivoId: f.archivoId,
-        miniatura: Boolean(f.archivo.miniaturaKey),
-      }))
+const fotosDe = (o: OpcionConDetalle, producto: ProductoCatalogo | null) =>
+  producto
+    ? producto.fotos
     : o.foto
       ? [{ archivoId: o.foto.id, miniatura: Boolean(o.foto.miniaturaKey) }]
       : [];
 
 /** Opción (plan §6.7) con las claves del rol. */
-export function opcionVista(o: OpcionConDetalle, rol: RolTerminaciones) {
+export function opcionVista(
+  o: OpcionConDetalle,
+  rol: RolTerminaciones,
+  productos: Map<string, ProductoCatalogo>,
+) {
   const delCatalogo = o.productoId !== null;
+  const producto = o.productoId ? (productos.get(o.productoId) ?? null) : null;
   const base = {
     id: o.id,
     orden: o.orden,
@@ -84,7 +79,7 @@ export function opcionVista(o: OpcionConDetalle, rol: RolTerminaciones) {
     medidas: o.medidas,
     notas: o.notas,
     recomendada: o.recomendada,
-    fotos: fotosDe(o),
+    fotos: fotosDe(o, producto),
     delCatalogo,
     cantidad: montoONull(o.cantidad),
   };
@@ -102,13 +97,13 @@ export function opcionVista(o: OpcionConDetalle, rol: RolTerminaciones) {
   if (rol === 'CLI') return precios;
   return {
     ...precios,
-    producto: o.producto
+    producto: producto
       ? {
-          id: o.producto.id,
-          nombre: o.producto.nombre,
-          costo: monto(o.producto.costo),
-          margen: margen(o.precioVenta ?? '0', o.producto.costo),
-          estado: o.producto.estado,
+          id: producto.id,
+          nombre: producto.nombre,
+          costo: producto.costo,
+          margen: margen(o.precioVenta ?? '0', producto.costo),
+          estado: producto.estado,
         }
       : null,
   };
@@ -133,8 +128,8 @@ export function seleccionVista(s: SeleccionConDetalle, c: ContextoVista) {
   const elegida = s.estado === 'ELEGIDA';
   const venta = s.ventaId ? (c.ventas.get(s.ventaId) ?? null) : null;
   const puedo = {
-    elegir: cli && abierta && admiteMovimiento(c.estadoObra),
-    comentar: (arq || cli) && (abierta || elegida),
+    elegir: cli && c.aprueba && abierta && admiteMovimiento(c.estadoObra),
+    comentar: (arq || (cli && c.aprueba)) && (abierta || elegida),
     pagar:
       cli &&
       venta !== null &&
@@ -147,7 +142,8 @@ export function seleccionVista(s: SeleccionConDetalle, c: ContextoVista) {
       arq &&
       elegida &&
       s.estadoCompra === 'POR_COMPRAR' &&
-      (venta === null || venta.pagoVivo === null),
+      (venta === null || venta.pagoVivo === null) &&
+      admiteMovimiento(c.estadoObra),
     marcarCompra:
       arq &&
       elegida &&
@@ -163,7 +159,7 @@ export function seleccionVista(s: SeleccionConDetalle, c: ContextoVista) {
     fechaLimite,
     vencida: abierta && estaVencida(fechaLimite, c.hoy),
     estado: s.estado,
-    opciones: s.opciones.map((o) => opcionVista(o, c.rol)),
+    opciones: s.opciones.map((o) => opcionVista(o, c.rol, c.productos)),
     opcionElegidaId: s.opcionElegidaId,
     elegidaEn: s.elegidaEn?.toISOString() ?? null,
     estadoCompra: s.estadoCompra,

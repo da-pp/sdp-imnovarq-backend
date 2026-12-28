@@ -464,6 +464,21 @@ describe('Catálogo del estudio: ventas y cobro (RF-4)', () => {
         })
       ).estado,
     ).toBe('ELEGIDA');
+
+    // Con el pago validado (venta COBRADA): también 409 VENTA_CON_COBRO (T019).
+    const pago = await ctx.prisma.pagoVenta.findFirstOrThrow({
+      where: { ventaId: nueva },
+    });
+    expect((await api.validarPago(pago.id)).status).toBe(200);
+    esProblema(
+      await api.reabrir(a.seleccion.id, 'Ya pagó'),
+      409,
+      'VENTA_CON_COBRO',
+    );
+    expect(
+      (await ctx.prisma.venta.findUniqueOrThrow({ where: { id: nueva } }))
+        .estado,
+    ).toBe('COBRADA');
   });
 
   it('lista de ventas cobradas para el contador: líneas, costo, margen y resumen exactos; Administración la ve, el cliente 403 (CA-4.3)', async () => {

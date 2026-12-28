@@ -390,12 +390,14 @@ export class GoogleCalendarService implements OcupadosPort {
       orderBy: { fecha: 'asc' },
     });
     for (const { id } of entregas) await this.publicarEntrega(id);
-    // 013 (CA-5.1, N-062): las visitas de compras futuras.
+    // 013 (CA-5.1, N-062): las visitas de compras futuras, salvo las de obras
+    // canceladas (T019; las entregas no miran la obra: solo se excluye Cancelada).
     const visitas = await this.prisma.visitaCompras.findMany({
       where: {
         estado: 'AGENDADA',
         googleEventId: null,
         inicio: { gt: this.reloj.ahora() },
+        obra: { estado: { not: 'CANCELADA' } },
       },
       select: { id: true },
       orderBy: { inicio: 'asc' },

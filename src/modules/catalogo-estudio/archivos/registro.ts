@@ -1,4 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { ArchivoInvalido422 } from '../../../common/errores/archivo-invalido-422.js';
 import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
 import type { Archivo } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
@@ -24,22 +25,6 @@ export const ENTIDAD_RECIBO_VENTA = 'catalogo-venta-recibo';
 export const CARPETA_CATALOGO_ESTUDIO = 'catalogo-estudio';
 /** H17: hasta 8 fotos por producto. */
 export const MAX_FOTOS_PRODUCTO = 8;
-
-/**
- * ARCHIVO_INVALIDO responde 400 en el catálogo de errores (004: archivo que
- * no es imagen ni PDF), pero el plan 013 (§6.2) y sus e2e piden 422 para un
- * archivo bien formado que no se puede usar (fotos de más, ajenas o usadas).
- * Mismo código, status 422: el filtro de problemas toma `getStatus()`.
- */
-export class ArchivoInvalido422 extends ErrorNegocio {
-  constructor(detalle?: string) {
-    super('ARCHIVO_INVALIDO', detalle);
-  }
-
-  override getStatus(): number {
-    return 422;
-  }
-}
 
 const fotosCompletas = () =>
   new ArchivoInvalido422(`El producto ya tiene ${MAX_FOTOS_PRODUCTO} fotos`);
