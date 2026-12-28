@@ -22,7 +22,7 @@ const id = new IdPipe();
 
 @ApiTags('gastos-cliente')
 @Controller()
-export class SolicitudesController {
+export class SolicitudesClienteController {
   constructor(private readonly solicitudes: SolicitudesService) {}
 
   @Post('cuentas-cliente/:cuentaId/solicitudes')

@@ -39042,7 +39042,7 @@
     },
     "/obras/{obraId}/cuenta-cliente/{moneda}": {
       "put": {
-        "operationId": "CuentasController_configurar",
+        "operationId": "CuentasClienteController_configurar",
         "parameters": [
           {
             "name": "obraId",
@@ -39222,7 +39222,7 @@
     },
     "/obras/{obraId}/cuenta-cliente": {
       "get": {
-        "operationId": "CuentasController_vista",
+        "operationId": "CuentasClienteController_vista",
         "parameters": [
           {
             "name": "obraId",
@@ -39327,7 +39327,7 @@
     },
     "/gastos-cliente/cuentas": {
       "get": {
-        "operationId": "CuentasController_lista",
+        "operationId": "CuentasClienteController_lista",
         "parameters": [],
         "responses": {
           "200": {
@@ -39401,7 +39401,7 @@
     },
     "/cuentas-cliente/{cuentaId}/solicitudes": {
       "post": {
-        "operationId": "SolicitudesController_enviar",
+        "operationId": "SolicitudesClienteController_enviar",
         "parameters": [
           {
             "name": "cuentaId",
@@ -39572,7 +39572,7 @@
     },
     "/solicitudes-gasto/{id}/aprobar": {
       "post": {
-        "operationId": "SolicitudesController_aprobar",
+        "operationId": "SolicitudesClienteController_aprobar",
         "parameters": [
           {
             "name": "id",
@@ -39712,7 +39712,7 @@
     },
     "/solicitudes-gasto/{id}/rechazar": {
       "post": {
-        "operationId": "SolicitudesController_rechazar",
+        "operationId": "SolicitudesClienteController_rechazar",
         "parameters": [
           {
             "name": "id",
@@ -39858,7 +39858,7 @@
     },
     "/cuentas-cliente/{cuentaId}/gastos": {
       "post": {
-        "operationId": "GastosController_cargar",
+        "operationId": "GastosDelClienteController_cargar",
         "parameters": [
           {
             "name": "cuentaId",
@@ -40064,7 +40064,7 @@
     },
     "/gastos-cliente/{id}/aceptar": {
       "post": {
-        "operationId": "GastosController_aceptar",
+        "operationId": "GastosDelClienteController_aceptar",
         "parameters": [
           {
             "name": "id",
@@ -40204,7 +40204,7 @@
     },
     "/gastos-cliente/{id}/rechazar": {
       "post": {
-        "operationId": "GastosController_rechazar",
+        "operationId": "GastosDelClienteController_rechazar",
         "parameters": [
           {
             "name": "id",
@@ -40350,7 +40350,7 @@
     },
     "/gastos-cliente/{id}/ticket": {
       "get": {
-        "operationId": "GastosController_ticket",
+        "operationId": "GastosDelClienteController_ticket",
         "parameters": [
           {
             "name": "id",
@@ -40470,7 +40470,7 @@
     },
     "/cuentas-cliente/{cuentaId}/pagos": {
       "post": {
-        "operationId": "MovimientosController_pagar",
+        "operationId": "MovimientosClienteController_pagar",
         "parameters": [
           {
             "name": "cuentaId",
@@ -40652,7 +40652,7 @@
     },
     "/gastos-cliente/comprobantes": {
       "get": {
-        "operationId": "MovimientosController_comprobantes",
+        "operationId": "MovimientosClienteController_comprobantes",
         "parameters": [
           {
             "name": "estado",
@@ -40754,7 +40754,7 @@
     },
     "/movimientos-cuenta/{id}/validar": {
       "post": {
-        "operationId": "MovimientosController_validar",
+        "operationId": "MovimientosClienteController_validar",
         "parameters": [
           {
             "name": "id",
@@ -40904,7 +40904,7 @@
     },
     "/movimientos-cuenta/{id}/rechazar": {
       "post": {
-        "operationId": "MovimientosController_rechazar",
+        "operationId": "MovimientosClienteController_rechazar",
         "parameters": [
           {
             "name": "id",
@@ -41049,7 +41049,7 @@
     },
     "/cuentas-cliente/{cuentaId}/pagos-manuales": {
       "post": {
-        "operationId": "MovimientosController_pagoManual",
+        "operationId": "MovimientosClienteController_pagoManual",
         "parameters": [
           {
             "name": "cuentaId",
@@ -41236,7 +41236,7 @@
     },
     "/cuentas-cliente/{cuentaId}/devoluciones": {
       "post": {
-        "operationId": "MovimientosController_devolver",
+        "operationId": "MovimientosClienteController_devolver",
         "parameters": [
           {
             "name": "cuentaId",
@@ -41425,7 +41425,7 @@
     },
     "/movimientos-cuenta/{id}/comprobante": {
       "get": {
-        "operationId": "MovimientosController_comprobante",
+        "operationId": "MovimientosClienteController_comprobante",
         "parameters": [
           {
             "name": "id",
@@ -41531,7 +41531,7 @@
     },
     "/movimientos-cuenta/{id}/recibo": {
       "get": {
-        "operationId": "MovimientosController_recibo",
+        "operationId": "MovimientosClienteController_recibo",
         "parameters": [
           {
             "name": "id",

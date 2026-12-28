@@ -40,7 +40,7 @@ const id = new IdPipe();
 
 @ApiTags('gastos-cliente')
 @Controller()
-export class GastosController {
+export class GastosDelClienteController {
   constructor(private readonly gastos: GastosService) {}
 
   @Post('cuentas-cliente/:cuentaId/gastos')

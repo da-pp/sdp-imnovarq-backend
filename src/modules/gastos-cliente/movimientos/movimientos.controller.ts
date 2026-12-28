@@ -44,7 +44,7 @@ const id = new IdPipe();
 
 @ApiTags('gastos-cliente')
 @Controller()
-export class MovimientosController {
+export class MovimientosClienteController {
   constructor(
     private readonly movimientos: MovimientosService,
     private readonly recibos: RecibosGastosCliente,

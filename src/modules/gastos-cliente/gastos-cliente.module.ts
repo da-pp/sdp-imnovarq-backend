@@ -7,14 +7,14 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { AccesoGastosCliente } from './acceso.js';
 import { RegistroArchivosGastosCliente } from './archivos/registro.js';
 import { AvisosGastosCliente } from './avisos/avisos.service.js';
-import { CuentasController } from './cuentas/cuentas.controller.js';
+import { CuentasClienteController } from './cuentas/cuentas.controller.js';
 import { CuentasService } from './cuentas/cuentas.service.js';
-import { GastosController } from './gastos/gastos.controller.js';
+import { GastosDelClienteController } from './gastos/gastos.controller.js';
 import { GastosService } from './gastos/gastos.service.js';
-import { MovimientosController } from './movimientos/movimientos.controller.js';
+import { MovimientosClienteController } from './movimientos/movimientos.controller.js';
 import { MovimientosService } from './movimientos/movimientos.service.js';
 import { RecibosGastosCliente } from './movimientos/recibos.service.js';
-import { SolicitudesController } from './solicitudes/solicitudes.controller.js';
+import { SolicitudesClienteController } from './solicitudes/solicitudes.controller.js';
 import { SolicitudesService } from './solicitudes/solicitudes.service.js';
 import { GastosClientePuertosModule } from './gastos-cliente-puertos.module.js';
 
@@ -34,10 +34,10 @@ import { GastosClientePuertosModule } from './gastos-cliente-puertos.module.js';
     PdfModule,
   ],
   controllers: [
-    CuentasController,
-    SolicitudesController,
-    GastosController,
-    MovimientosController,
+    CuentasClienteController,
+    SolicitudesClienteController,
+    GastosDelClienteController,
+    MovimientosClienteController,
   ],
   providers: [
     CuentasService,

@@ -40,7 +40,7 @@ class MonedaPipe implements PipeTransform<string, MonedaCuenta> {
 
 @ApiTags('gastos-cliente')
 @Controller()
-export class CuentasController {
+export class CuentasClienteController {
   constructor(private readonly cuentas: CuentasService) {}
 
   @Put('obras/:obraId/cuenta-cliente/:moneda')
