@@ -32,7 +32,13 @@ import {
   exigir,
   type Tx,
 } from '../transiciones.js';
-import { pedidoVista } from '../vistas.js';
+import {
+  compraVista,
+  entregaVista,
+  INCLUDE_COMPRA,
+  INCLUDE_ENTREGA,
+  pedidoVista,
+} from '../vistas.js';
 
 /** H16: después de aceptar, se piden más materiales mientras la tarea no se apruebe. */
 const TAREA_ADMITE_PEDIDOS: readonly EstadoTarea[] = [
@@ -243,11 +249,25 @@ export class PedidosMaterial {
     if (u.perfil !== 'ARQUITECTA' && u.perfil !== 'ADMINISTRACION')
       throw new ErrorNegocio('NO_ENCONTRADO');
     await this.acceso.obra(u, obraId);
-    const pedidos =
-      u.perfil === 'ARQUITECTA'
-        ? await this.deObra(obraId)
-        : { pedidos: [], listaCompras: [] };
-    return { ...pedidos, compras: [], entregas: [] };
+    const arq = u.perfil === 'ARQUITECTA';
+    const [pedidos, compras, entregas] = await Promise.all([
+      arq ? this.deObra(obraId) : { pedidos: [], listaCompras: [] },
+      this.prisma.compraMaterial.findMany({
+        where: { obraId },
+        include: INCLUDE_COMPRA,
+        orderBy: { registradaEn: 'asc' },
+      }),
+      this.prisma.entregaMaterial.findMany({
+        where: { obraId },
+        include: INCLUDE_ENTREGA,
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+    return {
+      ...pedidos,
+      compras: compras.map(compraVista),
+      entregas: entregas.map((e) => entregaVista(e, arq ? 'ARQ' : 'ADM')),
+    };
   }
 
   /** Pedidos de la obra para la pestaña Materiales (Arquitecta). */

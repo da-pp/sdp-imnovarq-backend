@@ -50,3 +50,52 @@ export type AprobacionPedido = z.infer<typeof aprobacionPedido>;
 
 export const rechazoPedido = z.strictObject({ version, motivo });
 export type RechazoPedido = z.infer<typeof rechazoPedido>;
+
+const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'hora HH:MM');
+const monto = z
+  .string()
+  .trim()
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, 'monto con hasta 2 decimales')
+  .refine((m) => Number(m) > 0, 'tiene que ser mayor a cero');
+
+/** Fecha, franja y quién recibe (CA-3.2, CA-6.2, CA-6.3; H8). */
+export const programacionEntrega = z
+  .strictObject({
+    fecha: dia,
+    desde: hora,
+    hasta: hora,
+    /** CA-6.3: obligatorio si la franja queda fuera de los horarios permitidos. */
+    motivoFueraReglamento: motivo.optional(),
+    recibe: z.enum(['CONTRATISTA', 'ENCARGADO', 'CLIENTE', 'ARQUITECTA']),
+    receptorUsuarioId: id.optional(),
+    contactoExternoId: id.optional(),
+  })
+  .refine((p) => p.desde < p.hasta, {
+    path: ['hasta'],
+    message: 'tiene que ser después de «desde»',
+  });
+export type ProgramacionEntrega = z.infer<typeof programacionEntrega>;
+
+/** CA-3.1: pedidos aprobados de una obra, proveedor, monto, moneda y quién paga. */
+export const nuevaCompra = z.strictObject({
+  id: id.describe('Id generado en el cliente (idempotencia, Const. VI)'),
+  pedidoIds: z.array(id).min(1).max(200),
+  proveedor: z.string().trim().min(1).max(200),
+  monto,
+  moneda: z.enum(['ARS', 'USD']),
+  paga: z.enum(['ESTUDIO', 'CLIENTE']),
+  comprobanteId: id.optional(),
+  entrega: programacionEntrega,
+});
+export type NuevaCompra = z.infer<typeof nuevaCompra>;
+
+export const cambioComprobante = z.strictObject({ version, comprobanteId: id });
+export type CambioComprobante = z.infer<typeof cambioComprobante>;
+
+export const filtroCompras = z.strictObject({
+  obraId: id.optional(),
+  moneda: z.enum(['ARS', 'USD']).optional(),
+  desde: dia.optional(),
+  hasta: dia.optional(),
+});
+export type FiltroCompras = z.infer<typeof filtroCompras>;

@@ -72,6 +72,76 @@ export const materialesDeObra = esquema(
     listaCompras: z.array(pedidoBase),
     compras: z.array(z.object({ id: z.uuid() }).passthrough()),
     entregas: z.array(z.object({ id: z.uuid() }).passthrough()),
+    // Detalle en CompraMaterialConEntrega y EntregaMaterial.
   }),
   'Pestaña Materiales de la obra',
+);
+
+const archivo = z.strictObject({
+  archivoId: z.uuid(),
+  nombre: z.string(),
+  mime: z.string(),
+});
+
+const compraBase = z.strictObject({
+  id: z.uuid(),
+  obraId: z.uuid(),
+  obra: z.string().optional(),
+  proveedor: z.string(),
+  monto: z.string(),
+  moneda: z.enum(['ARS', 'USD']),
+  paga: z.enum(['ESTUDIO', 'CLIENTE']),
+  comprobante: archivo.nullable(),
+  registradaEn: z.iso.datetime(),
+  pedidoIds: z.array(z.uuid()),
+  version: z.number().int(),
+});
+
+/** Entrega proyectada por perfil (plan §6.4): los campos dependen de quién mira. */
+const entregaBase = z
+  .object({
+    id: z.uuid(),
+    obraId: z.uuid(),
+    tipo: z.enum(['COMPRA', 'REPOSICION', 'DIRECTA']),
+    estado: z.enum(['EN_TRANSITO', 'RECIBIDO', 'CON_FALTANTES', 'CANCELADA']),
+    fecha: dia.nullable(),
+    desde: z.string().nullable(),
+    hasta: z.string().nullable(),
+    recibe: z.enum(['CONTRATISTA', 'ENCARGADO', 'CLIENTE', 'ARQUITECTA']),
+    receptorUsuarioId: z.uuid().nullable(),
+    contactoExterno: z
+      .object({
+        id: z.uuid(),
+        nombre: z.string(),
+        telefono: z.string().nullable(),
+      })
+      .nullable(),
+    descripcion: z.string(),
+    recibidaEn: z.iso.datetime().nullable(),
+    version: z.number().int(),
+  })
+  .passthrough();
+
+export const entrega = esquema(
+  'EntregaMaterial',
+  entregaBase,
+  'Entrega de materiales, según quién mira (sin montos para contratista y cliente)',
+);
+
+export const entregas = esquema(
+  'EntregasMaterial',
+  z.array(entregaBase),
+  'Entregas de materiales',
+);
+
+export const compraConEntrega = esquema(
+  'CompraMaterialConEntrega',
+  compraBase.extend({ entrega: entregaBase }),
+  'Compra registrada con su entrega (CA-3.1, CA-3.2)',
+);
+
+export const compras = esquema(
+  'ComprasMaterial',
+  z.array(compraBase),
+  'Compras de materiales en lectura (CA-3.5)',
 );

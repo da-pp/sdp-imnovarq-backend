@@ -6,8 +6,10 @@ import {
   type NotificadorPort,
 } from '../../../common/puertos.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
+import { aDiaONull } from '../../cronograma/dias.js';
 import {
   EVENTOS_MATERIALES,
+  type EventoEntrega,
   type EventoPedidoRechazado,
   type EventoPedidosCargados,
 } from '../eventos.js';
@@ -98,5 +100,76 @@ export class AvisosMateriales {
         tareaId: e.tareaId,
       },
     });
+  }
+
+  /** Usuarios que se enteran de una entrega: quien recibe y los contratistas de sus pedidos (CA-3.2). */
+  private async interesados(entregaId: string) {
+    const e = await this.prisma.entregaMaterial.findUniqueOrThrow({
+      where: { id: entregaId },
+      include: {
+        obra: { select: { id: true, nombre: true } },
+        pedidos: {
+          select: {
+            pedido: {
+              select: { material: true, cargadoPor: true, tareaId: true },
+            },
+          },
+        },
+      },
+    });
+    const ids = new Map<string, string>();
+    for (const l of e.pedidos)
+      ids.set(l.pedido.cargadoPor, `/mis-tareas/${l.pedido.tareaId}`);
+    if (e.receptorUsuarioId && !ids.has(e.receptorUsuarioId)) {
+      const r = await this.prisma.usuario.findUnique({
+        where: { id: e.receptorUsuarioId },
+        select: { perfil: true },
+      });
+      ids.set(
+        e.receptorUsuarioId,
+        r?.perfil === 'CLIENTE' || r?.perfil === 'CONTACTO'
+          ? '/mi-obra/entregas'
+          : r?.perfil === 'ARQUITECTA'
+            ? `/obras/${e.obraId}/materiales`
+            : '/mis-tareas',
+      );
+    }
+    const datos = {
+      obra: e.obra.nombre,
+      obraId: e.obra.id,
+      fecha: aDiaONull(e.fecha),
+      desde: e.franjaDesde,
+      hasta: e.franjaHasta,
+      descripcion:
+        e.descripcion ?? e.pedidos.map((l) => l.pedido.material).join(', '),
+    };
+    return { e, ids, datos };
+  }
+
+  private async avisarEntrega(
+    entregaId: string,
+    tipo: 'ENTREGA_PROGRAMADA' | 'ENTREGA_REPROGRAMADA',
+  ) {
+    const { e, ids, datos } = await this.interesados(entregaId);
+    if (!e.fecha) return;
+    for (const [id, url] of ids)
+      await this.enviar(await this.usuario(id), {
+        tipo,
+        datos: { ...datos, url },
+      });
+  }
+
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaProgramada, {
+    consumer: 'materiales-avisos',
+  })
+  alProgramar(e: EventoEntrega): Promise<void> {
+    return this.avisarEntrega(e.entregaId, 'ENTREGA_PROGRAMADA');
+  }
+
+  @OnOutboxMessage(EVENTOS_MATERIALES.entregaReprogramada, {
+    consumer: 'materiales-avisos',
+  })
+  alReprogramar(e: EventoEntrega): Promise<void> {
+    return this.avisarEntrega(e.entregaId, 'ENTREGA_REPROGRAMADA');
   }
 }
