@@ -239,6 +239,14 @@ const esquema = z
       .min(100_000)
       .max(100 * 1024 * 1024)
       .default(10 * 1024 * 1024),
+    // Spec 014 (N-073): tamaño de planos de partida, documentos del encargo y
+    // comprobantes de pagos al proveedor (planos en PDF). Pasa a la 020.
+    ENCARGOS_ARCHIVO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(100_000)
+      .max(100 * 1024 * 1024)
+      .default(25 * 1024 * 1024),
     OBRAS_SIMULAR_CONDICIONES: z
       .enum(['true', 'false'])
       .default('false')

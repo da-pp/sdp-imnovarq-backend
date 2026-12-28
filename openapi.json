@@ -10338,6 +10338,11 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "proveedorId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "origen": {
                     "oneOf": [
                       {
@@ -10833,9 +10838,22 @@
                             "pattern": "^\\d+$"
                           }
                         ]
+                      },
+                      "fecha_entrega": {
+                        "nullable": true,
+                        "description": "Spec 014: plazo fijo del encargo (AAAA-MM-DD), no pasado",
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "proveedorId": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "actualizadoEn": {
                     "type": "string",
@@ -12420,6 +12438,236 @@
         "description": "Requiere el permiso `presupuesto-costos` · `EDITAR` de la matriz (RF-9)."
       }
     },
+    "/presupuestos/{id}/partidas/{partidaId}/plano": {
+      "get": {
+        "operationId": "PresupuestosController_plano",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partidaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plano de la partida: imagen sin EXIF o PDF",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Plano de referencia de la partida (inline), con el alcance del presupuesto (spec 014, N-072)",
+        "tags": [
+          "presupuestos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `presupuesto-cliente` · `LEER` de la matriz (RF-9)."
+      },
+      "delete": {
+        "operationId": "PresupuestosController_quitarPlano",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partidaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PRESUPUESTO_NO_EDITABLE`: El presupuesto ya no se puede editar: generá una versión nueva",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Quita el plano de la partida en Borrador; el archivo queda (spec 014, N-072)",
+        "tags": [
+          "presupuestos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PRESUPUESTO_NO_EDITABLE",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `presupuesto-costos` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
     "/presupuestos/{id}/cuotas": {
       "put": {
         "operationId": "PlanController_reemplazar",
@@ -13940,6 +14188,92 @@
           }
         },
         "summary": "Versión cliente por el link; registra la apertura y la primera lo pasa a Visto (CA-13.1, CA-14.1)",
+        "tags": [
+          "publico"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_ENCONTRADO",
+          "VALIDACION"
+        ]
+      }
+    },
+    "/publico/presupuestos/{token}/partidas/{partidaId}/plano": {
+      "get": {
+        "operationId": "PublicoPresupuestosController_plano",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partidaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plano de la partida: imagen sin EXIF o PDF",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Plano de referencia de la partida por el link, sin cuenta (003 CA-7.1, spec 014 N-072)",
         "tags": [
           "publico"
         ],
@@ -45755,6 +46089,2350 @@
         "description": "Requiere el permiso `catalogo-estudio-ventas` · `LEER` de la matriz (RF-9)."
       }
     },
+    "/proveedores": {
+      "get": {
+        "operationId": "ProveedoresEstudioController_listar",
+        "parameters": [
+          {
+            "name": "estado",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVO",
+                "INACTIVO"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Busca en el nombre",
+            "schema": {
+              "description": "Busca en el nombre",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedoresEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Proveedores del estudio por estado o nombre, con su contacto externo y si ya se usaron; Arquitecta y Administración (CA-6.1)",
+        "tags": [
+          "proveedores"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `proveedores` · `LEER` de la matriz (RF-9)."
+      },
+      "post": {
+        "operationId": "ProveedoresEstudioController_crear",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el recurso existente (200); con otro cuerpo, 409 ID_EN_USO",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "cuit": {
+                    "nullable": true,
+                    "description": "11 dígitos, con o sin guiones; se valida el dígito verificador",
+                    "type": "string"
+                  },
+                  "telefono": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "email": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 200,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "contactoExternoId": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "notas": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "nombre"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorEstudio"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ID_EN_USO`: Ese id ya se usó para un alta con otros datos. `PROVEEDOR_DUPLICADO`: Ya hay un proveedor con ese CUIT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Alta de un proveedor ACTIVO con CUIT válido y único y contacto externo opcional (CA-6.1, H14); idempotente",
+        "tags": [
+          "proveedores"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "ID_EN_USO",
+          "NO_AUTENTICADO",
+          "PROVEEDOR_DUPLICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `proveedores` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/proveedores/{id}": {
+      "patch": {
+        "operationId": "ProveedoresEstudioController_editar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "nombre": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "cuit": {
+                    "nullable": true,
+                    "description": "11 dígitos, con o sin guiones; se valida el dígito verificador",
+                    "type": "string"
+                  },
+                  "telefono": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "email": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 200,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "contactoExternoId": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "notas": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "estado": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVO",
+                      "INACTIVO"
+                    ]
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PROVEEDOR_DUPLICADO`: Ya hay un proveedor con ese CUIT. `PROVEEDOR_MODIFICADO`: El proveedor cambió mientras lo mirabas; recargalo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Edita, inactiva o activa el proveedor con versión; no toca presupuestos ni encargos existentes (CA-6.2)",
+        "tags": [
+          "proveedores"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PROVEEDOR_DUPLICADO",
+          "PROVEEDOR_MODIFICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `proveedores` · `EDITAR` de la matriz (RF-9)."
+      },
+      "delete": {
+        "operationId": "ProveedoresEstudioController_borrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PROVEEDOR_EN_USO`: Ya se usó en un encargo: inactivalo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Borra un proveedor que nunca se usó; si ya se usó, 409 PROVEEDOR_EN_USO: hay que inactivarlo (CA-6.2)",
+        "tags": [
+          "proveedores"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PROVEEDOR_EN_USO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `proveedores` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/obras/{obraId}/encargos": {
+      "get": {
+        "operationId": "EncargosObraController_listar",
+        "parameters": [
+          {
+            "name": "obraId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncargosDeObra"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Encargos a terceros de la obra con la vista de cada rol; el contratista entra por su tarea (403), la obra ajena es 404 (plan §6.5, §6.8)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}": {
+      "get": {
+        "operationId": "EncargosTercerosController_detalle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncargoSegunRol"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Detalle del encargo por rol: la Arquitecta con costo y margen, Administración sin ellos, el cliente sin proveedor ni pagos al proveedor, el Diseñador sin montos (plan §6.8)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/proveedor": {
+      "patch": {
+        "operationId": "EncargosTercerosController_cambiarProveedor",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "proveedorId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "version",
+                  "proveedorId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncargoEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENCARGO_MODIFICADO`: El encargo cambió mientras lo mirabas; recargalo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`PROVEEDOR_INACTIVO`: Ese proveedor está inactivo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta elige o cambia el proveedor (activo) del encargo con versión; no toca el presupuesto enviado (H2)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENCARGO_MODIFICADO",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PROVEEDOR_INACTIVO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/entrega": {
+      "patch": {
+        "operationId": "EncargosTercerosController_reprogramar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "fecha": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "desde": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "hasta": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "version",
+                  "fecha",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncargoDelEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENCARGO_MODIFICADO`: El encargo cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta o Administración programan o reprograman la entrega (fecha, franja opcional y motivo) con versión; el cronograma mueve la instalación y avisa (CA-3.2, CA-3.4, H6)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENCARGO_MODIFICADO",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/recibir": {
+      "post": {
+        "operationId": "EncargosTercerosController_recibir",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "fecha": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncargoDelEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENCARGO_MODIFICADO`: El encargo cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta o Administración reciben la entrega con la fecha de hoy o anterior: EN_FABRICACION → ENTREGADO; no habilita cuotas sola (H6, H8)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENCARGO_MODIFICADO",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/instalaciones": {
+      "put": {
+        "operationId": "EncargosTercerosController_vincular",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "tareaIds": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "version",
+                  "tareaIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncargoEstudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENCARGO_MODIFICADO`: El encargo cambió mientras lo mirabas; recargalo. `INSTALACION_EN_OTRO_ENCARGO`: La tarea ya es la instalación de otro encargo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`INSTALACION_INVALIDA`: La tarea no es de esta obra o está cancelada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta reemplaza las tareas de instalación vinculadas a mano (adicionales): de la obra, no canceladas y de ningún otro encargo (CA-3.2, H5)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ENCARGO_MODIFICADO",
+          "ERROR_INTERNO",
+          "INSTALACION_EN_OTRO_ENCARGO",
+          "INSTALACION_INVALIDA",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/documentos": {
+      "post": {
+        "operationId": "DocumentosEncargoController_crear",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el registro existente (200); con otro cuerpo, 409 ID_EN_USO"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "PLANO",
+                      "ESPECIFICACION"
+                    ]
+                  },
+                  "titulo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "archivoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Archivo subido por tus (encargo-documento, entidadId = encargo)"
+                  },
+                  "reemplazaId": {
+                    "description": "Documento del encargo que este reemplaza (queda Reemplazado)",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "tipo",
+                  "titulo",
+                  "archivoId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoEncargo"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoEncargo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`ARCHIVO_INVALIDO`: El archivo debe ser una imagen o un PDF de hasta 10 MB. `VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ID_EN_USO`: Ese id ya se usó para un alta con otros datos. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "La Arquitecta registra un plano o una especificación subido por tus (encargo-documento); inmutable, se versiona por reemplazo (CA-4.1, H11)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "ARCHIVO_INVALIDO",
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "ID_EN_USO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/archivos/{archivoId}": {
+      "get": {
+        "operationId": "DocumentosEncargoController_archivo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archivoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documento o plano de partida (imagen o PDF)",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Un documento del encargo o el plano de una partida aceptada, con el alcance del rol; cualquier otro archivo, 404 (plan §6.8)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/tareas/{tareaId}/planos-encargo": {
+      "get": {
+        "operationId": "PlanosEncargoTareaController_listar",
+        "parameters": [
+          {
+            "name": "tareaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanosEncargoTarea"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "El contratista con la asignación vigente de una tarea de instalación ve los planos de esos encargos (documentos PLANO y planos de partida), sin especificaciones ni montos; si no, 404 (CA-4.2, H16)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/tareas/{tareaId}/planos-encargo/{archivoId}": {
+      "get": {
+        "operationId": "PlanosEncargoTareaController_archivo",
+        "parameters": [
+          {
+            "name": "tareaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archivoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plano del encargo (imagen o PDF)",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Un plano del encargo desde la tarea de instalación del contratista (CA-4.2)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `LEER` de la matriz (RF-9)."
+      }
+    },
+    "/encargos/{id}/pagos-proveedor": {
+      "post": {
+        "operationId": "PagosProveedorEncargoController_registrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el registro existente (200); con otro cuerpo, 409 ID_EN_USO"
+                  },
+                  "monto": {
+                    "type": "string",
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "moneda": {
+                    "type": "string",
+                    "enum": [
+                      "ARS",
+                      "USD"
+                    ],
+                    "description": "Libre: el margen va por moneda"
+                  },
+                  "fecha": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "description": "De hoy o anterior (Argentina)"
+                  },
+                  "medio": {
+                    "type": "string",
+                    "enum": [
+                      "TRANSFERENCIA",
+                      "EFECTIVO"
+                    ]
+                  },
+                  "comprobanteId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Comprobante subido por tus (encargo-pago-proveedor, entidadId = encargo)"
+                  },
+                  "notas": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "id",
+                  "monto",
+                  "moneda",
+                  "fecha",
+                  "medio",
+                  "comprobanteId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoProveedorConResumen"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoProveedorConResumen"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`ARCHIVO_INVALIDO`: El archivo debe ser una imagen o un PDF de hasta 10 MB. `VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ENCARGO_SIN_PROVEEDOR`: Elegí el proveedor del encargo antes de registrar pagos. `ID_EN_USO`: Ese id ya se usó para un alta con otros datos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Administración registra un pago al proveedor con comprobante (encargo-pago-proveedor), moneda libre y fecha no futura, en cualquier estado de la obra; responde con lo cobrado y lo pagado por moneda (CA-5.1, H9)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "ARCHIVO_INVALIDO",
+          "DEMASIADOS_INTENTOS",
+          "ENCARGO_SIN_PROVEEDOR",
+          "ERROR_INTERNO",
+          "ID_EN_USO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/pagos-proveedor/{id}/anular": {
+      "post": {
+        "operationId": "PagosProveedorEncargoController_anular",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "version",
+                  "motivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoProveedorEncargo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción. `SOPORTE_SOLO_LECTURA`: El modo soporte es de solo lectura",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PAGO_PROVEEDOR_MODIFICADO`: El pago al proveedor cambió mientras lo mirabas; recargalo. `TRANSICION_INVALIDA`: Transición de estado no permitida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Administración anula un pago al proveedor con motivo y versión: deja de sumar y no se borra (CA-5.1, H9)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "PAGO_PROVEEDOR_MODIFICADO",
+          "SIN_PERMISO",
+          "SOPORTE_SOLO_LECTURA",
+          "TRANSICION_INVALIDA",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `EDITAR` de la matriz (RF-9)."
+      }
+    },
+    "/pagos-proveedor/{id}/comprobante": {
+      "get": {
+        "operationId": "PagosProveedorEncargoController_comprobante",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comprobante (imagen o PDF)",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDACION`: Datos inválidos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NO_AUTENTICADO`: Se requiere iniciar sesión",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: No tenés permiso para esta acción",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NO_ENCONTRADO`: Recurso no encontrado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`: Demasiados intentos",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`ERROR_INTERNO`: Error interno",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Comprobante del pago al proveedor, solo para la Arquitecta y Administración con el alcance de la obra; el resto, 404 (plan §6.5)",
+        "tags": [
+          "encargos"
+        ],
+        "x-codigos-error": [
+          "DEMASIADOS_INTENTOS",
+          "ERROR_INTERNO",
+          "NO_AUTENTICADO",
+          "NO_ENCONTRADO",
+          "SIN_PERMISO",
+          "VALIDACION"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Requiere el permiso `encargos-terceros` · `LEER` de la matriz (RF-9)."
+      }
+    },
     "/salud": {
       "get": {
         "operationId": "SaludController_verificar",
@@ -45925,7 +48603,16 @@
           "OPCION_INVALIDA",
           "PRODUCTO_INACTIVO",
           "PAGO_VENTA_EN_CURSO",
-          "VENTA_CON_COBRO"
+          "VENTA_CON_COBRO",
+          "PROVEEDOR_MODIFICADO",
+          "ENCARGO_MODIFICADO",
+          "PAGO_PROVEEDOR_MODIFICADO",
+          "PROVEEDOR_DUPLICADO",
+          "PROVEEDOR_EN_USO",
+          "PROVEEDOR_INACTIVO",
+          "ENCARGO_SIN_PROVEEDOR",
+          "INSTALACION_INVALIDA",
+          "INSTALACION_EN_OTRO_ENCARGO"
         ]
       },
       "ErrorDeCampo": {
@@ -48563,8 +51250,36 @@
             "type": "object",
             "additionalProperties": {
               "nullable": true,
-              "type": "number"
-            }
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "dias_entrega y meses_garantia; fecha_entrega (AAAA-MM-DD) en encargos"
+          },
+          "proveedor": {
+            "nullable": true,
+            "description": "Spec 014 (H2): proveedor del encargo, solo para la Arquitecta",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre"
+            ],
+            "additionalProperties": false
           },
           "ambientes": {
             "type": "array",
@@ -48689,7 +51404,95 @@
           "partidas": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Partida"
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "vinietas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "incluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "noIncluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "costo": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$",
+                  "description": "Decimal exacto con 2 decimales, como texto"
+                },
+                "precio": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$",
+                  "description": "Decimal exacto con 2 decimales, como texto"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "PENDIENTE",
+                    "ACEPTADA"
+                  ]
+                },
+                "venceEn": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia (spec 014); se descarga en …/plano",
+                  "type": "object",
+                  "properties": {
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "titulo",
+                "vinietas",
+                "incluye",
+                "noIncluye",
+                "costo",
+                "precio",
+                "estado",
+                "venceEn",
+                "plano"
+              ],
+              "additionalProperties": false
             }
           },
           "cuotas": {
@@ -49036,6 +51839,7 @@
           "pctImprevistos",
           "discriminaIva",
           "variables",
+          "proveedor",
           "ambientes",
           "partidas",
           "cuotas",
@@ -49343,6 +52147,24 @@
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia (spec 014); se descarga en …/plano",
+                  "type": "object",
+                  "properties": {
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -49354,7 +52176,8 @@
                 "noIncluye",
                 "precio",
                 "estado",
-                "venceEn"
+                "venceEn",
+                "plano"
               ],
               "additionalProperties": false
             }
@@ -50098,6 +52921,24 @@
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia (spec 014); se descarga en …/plano",
+                  "type": "object",
+                  "properties": {
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -50109,7 +52950,8 @@
                 "noIncluye",
                 "precio",
                 "estado",
-                "venceEn"
+                "venceEn",
+                "plano"
               ],
               "additionalProperties": false
             }
@@ -53514,6 +56356,47 @@
               "desvioDias"
             ],
             "additionalProperties": false
+          },
+          "entregasEncargo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "encargoId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "fecha": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "entregado": {
+                  "type": "boolean"
+                },
+                "tareaIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                }
+              },
+              "required": [
+                "encargoId",
+                "titulo",
+                "fecha",
+                "entregado",
+                "tareaIds"
+              ],
+              "additionalProperties": false
+            },
+            "description": "014 CA-2.2, CA-3.3: hitos de entrega de los encargos a terceros"
           }
         },
         "required": [
@@ -53527,7 +56410,8 @@
           "dependencias",
           "rutaCritica",
           "conflictos",
-          "lineaBase"
+          "lineaBase",
+          "entregasEncargo"
         ],
         "additionalProperties": false
       },
@@ -53849,6 +56733,32 @@
               ],
               "additionalProperties": false
             }
+          },
+          "entregasEncargo": {
+            "description": "014 CA-2.2: entregas de encargos; no viene para el diseñador",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "titulo": {
+                  "type": "string"
+                },
+                "fecha": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "entregado": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "titulo",
+                "fecha",
+                "entregado"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -54010,13 +56920,66 @@
               ],
               "additionalProperties": false
             }
+          },
+          "entregasEncargo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "encargoId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "obraId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "obra": {
+                  "type": "string"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "fecha": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "desde": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "hasta": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "entregado": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "encargoId",
+                "obraId",
+                "obra",
+                "titulo",
+                "fecha",
+                "desde",
+                "hasta",
+                "entregado"
+              ],
+              "additionalProperties": false
+            },
+            "description": "014 CA-3.2: entregas de encargos a terceros de la semana"
           }
         },
         "required": [
           "desde",
           "hasta",
           "turnos",
-          "entregas"
+          "entregas",
+          "entregasEncargo"
         ],
         "additionalProperties": false
       },
@@ -62930,6 +65893,2200 @@
           "resumen"
         ],
         "additionalProperties": false
+      },
+      "ProveedorEstudio": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "cuit": {
+            "nullable": true,
+            "description": "11 dígitos sin guiones",
+            "type": "string"
+          },
+          "telefono": {
+            "nullable": true,
+            "type": "string"
+          },
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "contactoExterno": {
+            "nullable": true,
+            "description": "Contacto externo de la 002, opcional",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "telefono": {
+                "nullable": true,
+                "type": "string"
+              },
+              "email": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "telefono",
+              "email"
+            ],
+            "additionalProperties": false
+          },
+          "notas": {
+            "nullable": true,
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ACTIVO",
+              "INACTIVO"
+            ]
+          },
+          "enUso": {
+            "type": "boolean",
+            "description": "Usado en un presupuesto o un encargo: no se borra (CA-6.2)"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "cuit",
+          "telefono",
+          "email",
+          "contactoExterno",
+          "notas",
+          "estado",
+          "enUso",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "ProveedoresEstudio": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ProveedorEstudio"
+        }
+      },
+      "EncargoEstudio": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "esAdicional": {
+            "type": "boolean"
+          },
+          "presupuesto": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "codigo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "codigo"
+            ],
+            "additionalProperties": false
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "EN_FABRICACION",
+              "ENTREGADO"
+            ]
+          },
+          "proveedor": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "cuit": {
+                "nullable": true,
+                "type": "string"
+              },
+              "estado": {
+                "type": "string",
+                "enum": [
+                  "ACTIVO",
+                  "INACTIVO"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "cuit",
+              "estado"
+            ],
+            "additionalProperties": false
+          },
+          "plazo": {
+            "type": "object",
+            "properties": {
+              "dias": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "dias",
+              "fecha"
+            ],
+            "additionalProperties": false
+          },
+          "fechaAnticipo": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "fechaEstimada": {
+            "nullable": true,
+            "description": "null: a confirmar (H3)",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "entrega": {
+            "type": "object",
+            "properties": {
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "entregado": {
+                "type": "boolean"
+              },
+              "desde": {
+                "nullable": true,
+                "type": "string"
+              },
+              "hasta": {
+                "nullable": true,
+                "type": "string"
+              },
+              "entregadoEn": {
+                "nullable": true,
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "entregadoDia": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "fecha",
+              "entregado",
+              "desde",
+              "hasta",
+              "entregadoEn",
+              "entregadoDia"
+            ],
+            "additionalProperties": false
+          },
+          "partidas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "vinietas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "incluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "noIncluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "precio": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "costo": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$",
+                  "description": "Solo la Arquitecta (CA-1.2)"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia de la partida (N-072)",
+                  "type": "object",
+                  "properties": {
+                    "archivoId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "archivoId",
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "titulo",
+                "vinietas",
+                "incluye",
+                "noIncluye",
+                "precio",
+                "costo",
+                "plano"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cuotas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "concepto": {
+                  "type": "string"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "PROGRAMADA",
+                    "HABILITADA",
+                    "EN_VALIDACION",
+                    "PAGADA",
+                    "VENCIDA",
+                    "ANULADA"
+                  ]
+                },
+                "disparadorTipo": {
+                  "type": "string"
+                },
+                "disparador": {
+                  "type": "string"
+                },
+                "hito": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fechaPrevista": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "puedoMarcarHito": {
+                  "type": "boolean",
+                  "description": "Hito de evento programado y permiso de la 004 (CA-3.1)"
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "concepto",
+                "monto",
+                "moneda",
+                "estado",
+                "disparadorTipo",
+                "disparador",
+                "hito",
+                "fechaPrevista",
+                "version",
+                "puedoMarcarHito"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totales": {
+            "type": "object",
+            "properties": {
+              "precio": {
+                "type": "string",
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "description": "Partidas aceptadas"
+              },
+              "cobrado": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "saldo": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "precio",
+              "cobrado",
+              "saldo"
+            ],
+            "additionalProperties": false
+          },
+          "pagosProveedor": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "fecha": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "medio": {
+                  "type": "string",
+                  "enum": [
+                    "TRANSFERENCIA",
+                    "EFECTIVO"
+                  ]
+                },
+                "notas": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "REGISTRADO",
+                    "ANULADO"
+                  ]
+                },
+                "motivoAnulacion": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "anuladoEn": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "monto",
+                "moneda",
+                "fecha",
+                "medio",
+                "notas",
+                "estado",
+                "motivoAnulacion",
+                "anuladoEn",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagado": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                }
+              },
+              "required": [
+                "moneda",
+                "monto"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Pagado vigente al proveedor"
+          },
+          "margen": {
+            "type": "object",
+            "properties": {
+              "presupuestado": {
+                "type": "object",
+                "properties": {
+                  "moneda": {
+                    "type": "string",
+                    "enum": [
+                      "ARS",
+                      "USD"
+                    ]
+                  },
+                  "precio": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "costo": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "monto": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "porcentaje": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "moneda",
+                  "precio",
+                  "costo",
+                  "monto",
+                  "porcentaje"
+                ],
+                "additionalProperties": false
+              },
+              "real": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "cobrado": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    },
+                    "pagado": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    },
+                    "margen": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "cobrado",
+                    "pagado",
+                    "margen"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "presupuestado",
+              "real"
+            ],
+            "additionalProperties": false,
+            "description": "Solo la Arquitecta (CA-5.2)"
+          },
+          "instalaciones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tareaId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "inicio": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "fin": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "origen": {
+                  "type": "string",
+                  "enum": [
+                    "PARTIDA",
+                    "MANUAL"
+                  ]
+                }
+              },
+              "required": [
+                "tareaId",
+                "titulo",
+                "inicio",
+                "fin",
+                "origen"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoEncargo"
+            }
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "de": {
+                  "nullable": true,
+                  "type": "string",
+                  "enum": [
+                    "EN_FABRICACION",
+                    "ENTREGADO"
+                  ]
+                },
+                "a": {
+                  "type": "string",
+                  "enum": [
+                    "EN_FABRICACION",
+                    "ENTREGADO"
+                  ]
+                },
+                "fechaAnterior": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "fechaNueva": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "motivo": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "usuarioId": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "en": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "de",
+                "a",
+                "fechaAnterior",
+                "fechaNueva",
+                "motivo",
+                "usuarioId",
+                "en"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "puedo": {
+            "type": "object",
+            "properties": {
+              "reprogramar": {
+                "type": "boolean"
+              },
+              "recibir": {
+                "type": "boolean"
+              },
+              "cambiarProveedor": {
+                "type": "boolean"
+              },
+              "vincularInstalacion": {
+                "type": "boolean"
+              },
+              "subirDocumento": {
+                "type": "boolean"
+              },
+              "registrarPago": {
+                "type": "boolean"
+              },
+              "anularPago": {
+                "type": "boolean"
+              },
+              "marcarHito": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reprogramar",
+              "recibir",
+              "cambiarProveedor",
+              "vincularInstalacion",
+              "subirDocumento",
+              "registrarPago",
+              "anularPago",
+              "marcarHito"
+            ],
+            "additionalProperties": false
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "esAdicional",
+          "presupuesto",
+          "moneda",
+          "estado",
+          "proveedor",
+          "plazo",
+          "fechaAnticipo",
+          "fechaEstimada",
+          "entrega",
+          "partidas",
+          "cuotas",
+          "totales",
+          "pagosProveedor",
+          "pagado",
+          "margen",
+          "instalaciones",
+          "documentos",
+          "historial",
+          "puedo",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "EncargoAdministracion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "esAdicional": {
+            "type": "boolean"
+          },
+          "presupuesto": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "codigo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "codigo"
+            ],
+            "additionalProperties": false
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "EN_FABRICACION",
+              "ENTREGADO"
+            ]
+          },
+          "proveedor": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "cuit": {
+                "nullable": true,
+                "type": "string"
+              },
+              "estado": {
+                "type": "string",
+                "enum": [
+                  "ACTIVO",
+                  "INACTIVO"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "cuit",
+              "estado"
+            ],
+            "additionalProperties": false
+          },
+          "plazo": {
+            "type": "object",
+            "properties": {
+              "dias": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "dias",
+              "fecha"
+            ],
+            "additionalProperties": false
+          },
+          "fechaAnticipo": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "fechaEstimada": {
+            "nullable": true,
+            "description": "null: a confirmar (H3)",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "entrega": {
+            "type": "object",
+            "properties": {
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "entregado": {
+                "type": "boolean"
+              },
+              "desde": {
+                "nullable": true,
+                "type": "string"
+              },
+              "hasta": {
+                "nullable": true,
+                "type": "string"
+              },
+              "entregadoEn": {
+                "nullable": true,
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "entregadoDia": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "fecha",
+              "entregado",
+              "desde",
+              "hasta",
+              "entregadoEn",
+              "entregadoDia"
+            ],
+            "additionalProperties": false
+          },
+          "partidas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "vinietas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "incluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "noIncluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "precio": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia de la partida (N-072)",
+                  "type": "object",
+                  "properties": {
+                    "archivoId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "archivoId",
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "titulo",
+                "vinietas",
+                "incluye",
+                "noIncluye",
+                "precio",
+                "plano"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cuotas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "concepto": {
+                  "type": "string"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "PROGRAMADA",
+                    "HABILITADA",
+                    "EN_VALIDACION",
+                    "PAGADA",
+                    "VENCIDA",
+                    "ANULADA"
+                  ]
+                },
+                "disparadorTipo": {
+                  "type": "string"
+                },
+                "disparador": {
+                  "type": "string"
+                },
+                "hito": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fechaPrevista": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "puedoMarcarHito": {
+                  "type": "boolean",
+                  "description": "Hito de evento programado y permiso de la 004 (CA-3.1)"
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "concepto",
+                "monto",
+                "moneda",
+                "estado",
+                "disparadorTipo",
+                "disparador",
+                "hito",
+                "fechaPrevista",
+                "version",
+                "puedoMarcarHito"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totales": {
+            "type": "object",
+            "properties": {
+              "precio": {
+                "type": "string",
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "description": "Partidas aceptadas"
+              },
+              "cobrado": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "saldo": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "precio",
+              "cobrado",
+              "saldo"
+            ],
+            "additionalProperties": false
+          },
+          "pagosProveedor": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "fecha": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "medio": {
+                  "type": "string",
+                  "enum": [
+                    "TRANSFERENCIA",
+                    "EFECTIVO"
+                  ]
+                },
+                "notas": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "REGISTRADO",
+                    "ANULADO"
+                  ]
+                },
+                "motivoAnulacion": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "anuladoEn": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "monto",
+                "moneda",
+                "fecha",
+                "medio",
+                "notas",
+                "estado",
+                "motivoAnulacion",
+                "anuladoEn",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagado": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                }
+              },
+              "required": [
+                "moneda",
+                "monto"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Pagado vigente al proveedor"
+          },
+          "instalaciones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tareaId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "inicio": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "fin": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "origen": {
+                  "type": "string",
+                  "enum": [
+                    "PARTIDA",
+                    "MANUAL"
+                  ]
+                }
+              },
+              "required": [
+                "tareaId",
+                "titulo",
+                "inicio",
+                "fin",
+                "origen"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoEncargo"
+            }
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "de": {
+                  "nullable": true,
+                  "type": "string",
+                  "enum": [
+                    "EN_FABRICACION",
+                    "ENTREGADO"
+                  ]
+                },
+                "a": {
+                  "type": "string",
+                  "enum": [
+                    "EN_FABRICACION",
+                    "ENTREGADO"
+                  ]
+                },
+                "fechaAnterior": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "fechaNueva": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "motivo": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "usuarioId": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "en": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "de",
+                "a",
+                "fechaAnterior",
+                "fechaNueva",
+                "motivo",
+                "usuarioId",
+                "en"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "puedo": {
+            "type": "object",
+            "properties": {
+              "reprogramar": {
+                "type": "boolean"
+              },
+              "recibir": {
+                "type": "boolean"
+              },
+              "cambiarProveedor": {
+                "type": "boolean"
+              },
+              "vincularInstalacion": {
+                "type": "boolean"
+              },
+              "subirDocumento": {
+                "type": "boolean"
+              },
+              "registrarPago": {
+                "type": "boolean"
+              },
+              "anularPago": {
+                "type": "boolean"
+              },
+              "marcarHito": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reprogramar",
+              "recibir",
+              "cambiarProveedor",
+              "vincularInstalacion",
+              "subirDocumento",
+              "registrarPago",
+              "anularPago",
+              "marcarHito"
+            ],
+            "additionalProperties": false
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "esAdicional",
+          "presupuesto",
+          "moneda",
+          "estado",
+          "proveedor",
+          "plazo",
+          "fechaAnticipo",
+          "fechaEstimada",
+          "entrega",
+          "partidas",
+          "cuotas",
+          "totales",
+          "pagosProveedor",
+          "pagado",
+          "instalaciones",
+          "documentos",
+          "historial",
+          "puedo",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "EncargoDelEstudio": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EncargoEstudio"
+          },
+          {
+            "$ref": "#/components/schemas/EncargoAdministracion"
+          }
+        ]
+      },
+      "EncargoCliente": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "EN_FABRICACION",
+              "ENTREGADO"
+            ]
+          },
+          "fechaEstimada": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "entrega": {
+            "type": "object",
+            "properties": {
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "entregado": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "fecha",
+              "entregado"
+            ],
+            "additionalProperties": false
+          },
+          "partidas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "vinietas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "incluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "noIncluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "precio": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia de la partida (N-072)",
+                  "type": "object",
+                  "properties": {
+                    "archivoId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "archivoId",
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "numero",
+                "titulo",
+                "vinietas",
+                "incluye",
+                "noIncluye",
+                "precio",
+                "plano"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cuotas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "concepto": {
+                  "type": "string"
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "PROGRAMADA",
+                    "HABILITADA",
+                    "EN_VALIDACION",
+                    "PAGADA",
+                    "VENCIDA",
+                    "ANULADA"
+                  ]
+                },
+                "disparador": {
+                  "type": "string"
+                },
+                "fechaPrevista": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                }
+              },
+              "required": [
+                "numero",
+                "concepto",
+                "monto",
+                "estado",
+                "disparador",
+                "fechaPrevista"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagado": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                }
+              },
+              "required": [
+                "moneda",
+                "monto"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "saldo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "ARS",
+                    "USD"
+                  ]
+                },
+                "monto": {
+                  "type": "string",
+                  "pattern": "^-?\\d+\\.\\d{2}$"
+                }
+              },
+              "required": [
+                "moneda",
+                "monto"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoEncargo"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "moneda",
+          "estado",
+          "fechaEstimada",
+          "entrega",
+          "partidas",
+          "cuotas",
+          "pagado",
+          "saldo",
+          "documentos"
+        ],
+        "additionalProperties": false
+      },
+      "EncargoDisenador": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "EN_FABRICACION",
+              "ENTREGADO"
+            ]
+          },
+          "fechaEstimada": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "entrega": {
+            "type": "object",
+            "properties": {
+              "fecha": {
+                "nullable": true,
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": [
+              "fecha"
+            ],
+            "additionalProperties": false
+          },
+          "partidas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "vinietas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "incluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "noIncluye": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "plano": {
+                  "nullable": true,
+                  "description": "Plano de referencia de la partida (N-072)",
+                  "type": "object",
+                  "properties": {
+                    "archivoId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "mime": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "archivoId",
+                    "nombre",
+                    "mime"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "numero",
+                "titulo",
+                "vinietas",
+                "incluye",
+                "noIncluye",
+                "plano"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoEncargo"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "estado",
+          "fechaEstimada",
+          "entrega",
+          "partidas",
+          "documentos"
+        ],
+        "additionalProperties": false
+      },
+      "EncargoSegunRol": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EncargoEstudio"
+          },
+          {
+            "$ref": "#/components/schemas/EncargoAdministracion"
+          },
+          {
+            "$ref": "#/components/schemas/EncargoCliente"
+          },
+          {
+            "$ref": "#/components/schemas/EncargoDisenador"
+          }
+        ]
+      },
+      "EncargosDeObra": {
+        "type": "object",
+        "properties": {
+          "obra": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "estado": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "estado"
+            ],
+            "additionalProperties": false
+          },
+          "encargos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EncargoSegunRol"
+            }
+          }
+        },
+        "required": [
+          "obra",
+          "encargos"
+        ],
+        "additionalProperties": false
+      },
+      "DocumentoEncargo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "PLANO",
+              "ESPECIFICACION"
+            ]
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "archivo": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "mime": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "mime"
+            ],
+            "additionalProperties": false
+          },
+          "subidoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "reemplazado": {
+            "type": "boolean",
+            "description": "Tiene un documento que lo reemplaza"
+          },
+          "reemplazaId": {
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "titulo",
+          "archivo",
+          "subidoEn",
+          "reemplazado",
+          "reemplazaId"
+        ],
+        "additionalProperties": false
+      },
+      "PagoProveedorEncargo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "monto": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$"
+          },
+          "moneda": {
+            "type": "string",
+            "enum": [
+              "ARS",
+              "USD"
+            ]
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "medio": {
+            "type": "string",
+            "enum": [
+              "TRANSFERENCIA",
+              "EFECTIVO"
+            ]
+          },
+          "notas": {
+            "nullable": true,
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "REGISTRADO",
+              "ANULADO"
+            ]
+          },
+          "motivoAnulacion": {
+            "nullable": true,
+            "type": "string"
+          },
+          "anuladoEn": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "monto",
+          "moneda",
+          "fecha",
+          "medio",
+          "notas",
+          "estado",
+          "motivoAnulacion",
+          "anuladoEn",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "PagoProveedorConResumen": {
+        "type": "object",
+        "properties": {
+          "pago": {
+            "$ref": "#/components/schemas/PagoProveedorEncargo"
+          },
+          "resumen": {
+            "type": "object",
+            "properties": {
+              "cobrado": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagado": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "moneda": {
+                      "type": "string",
+                      "enum": [
+                        "ARS",
+                        "USD"
+                      ]
+                    },
+                    "monto": {
+                      "type": "string",
+                      "pattern": "^-?\\d+\\.\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "moneda",
+                    "monto"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Pagado vigente al proveedor"
+              }
+            },
+            "required": [
+              "cobrado",
+              "pagado"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "pago",
+          "resumen"
+        ],
+        "additionalProperties": false
+      },
+      "PlanosEncargoTarea": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "encargoId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "titulo": {
+              "type": "string"
+            },
+            "planos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "archivoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "titulo": {
+                    "type": "string"
+                  },
+                  "origen": {
+                    "type": "string",
+                    "enum": [
+                      "DOCUMENTO",
+                      "PARTIDA"
+                    ]
+                  }
+                },
+                "required": [
+                  "archivoId",
+                  "titulo",
+                  "origen"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "encargoId",
+            "titulo",
+            "planos"
+          ],
+          "additionalProperties": false
+        }
       }
     }
   }

@@ -11,7 +11,9 @@ import type { Calculo } from '../cambios/cambios.service.js';
 import { diasHabilesEntre } from '../motor/dias-habiles.js';
 import {
   EJECUCION_TAREAS,
+  ENTREGAS_ENCARGO,
   type EjecucionTareasPort,
+  type EntregasEncargoPort,
 } from '../puertos/puertos.js';
 
 type Tx = Prisma.TransactionClient;
@@ -38,6 +40,7 @@ export class VistaGantt {
     @Inject(HABILITACION_CONTRATISTA)
     private readonly habilitacion: HabilitacionContratistaPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
+    @Inject(ENTREGAS_ENCARGO) private readonly encargos: EntregasEncargoPort,
   ) {}
 
   async armar(tx: Tx, { estado, resultado }: Calculo) {
@@ -71,14 +74,17 @@ export class VistaGantt {
         ),
       ),
     ];
-    const [estados, reales, habilitaciones] = await Promise.all([
-      this.ejecucion.estados(ids),
-      this.ejecucion.fechasReales(ids),
-      this.habilitacion.habilitados(
-        contratistaIds,
-        aDia(hoyEnArgentina(this.reloj.ahora())),
-      ),
-    ]);
+    const [estados, reales, habilitaciones, entregasEncargo] =
+      await Promise.all([
+        this.ejecucion.estados(ids),
+        this.ejecucion.fechasReales(ids),
+        this.habilitacion.habilitados(
+          contratistaIds,
+          aDia(hoyEnArgentina(this.reloj.ahora())),
+        ),
+        // 014 CA-2.2, CA-3.3: hitos de entrega de los encargos con fecha.
+        this.encargos.hitos(obraId),
+      ]);
     const habilitacionDe = (id: string) => {
       const h = habilitaciones.get(id);
       return {
@@ -196,6 +202,7 @@ export class VistaGantt {
             desvioDias: desvio(aDiaONull(base.finEstimado), resultado.fin),
           }
         : null,
+      entregasEncargo,
     };
   }
 }

@@ -404,6 +404,43 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'No se puede reabrir: la compra del catálogo ya tiene un pago',
   },
+  // Spec 014
+  PROVEEDOR_MODIFICADO: {
+    status: 409,
+    titulo: 'El proveedor cambió mientras lo mirabas; recargalo',
+  },
+  ENCARGO_MODIFICADO: {
+    status: 409,
+    titulo: 'El encargo cambió mientras lo mirabas; recargalo',
+  },
+  PAGO_PROVEEDOR_MODIFICADO: {
+    status: 409,
+    titulo: 'El pago al proveedor cambió mientras lo mirabas; recargalo',
+  },
+  PROVEEDOR_DUPLICADO: {
+    status: 409,
+    titulo: 'Ya hay un proveedor con ese CUIT',
+  },
+  PROVEEDOR_EN_USO: {
+    status: 409,
+    titulo: 'Ya se usó en un encargo: inactivalo',
+  },
+  PROVEEDOR_INACTIVO: {
+    status: 422,
+    titulo: 'Ese proveedor está inactivo',
+  },
+  ENCARGO_SIN_PROVEEDOR: {
+    status: 409,
+    titulo: 'Elegí el proveedor del encargo antes de registrar pagos',
+  },
+  INSTALACION_INVALIDA: {
+    status: 422,
+    titulo: 'La tarea no es de esta obra o está cancelada',
+  },
+  INSTALACION_EN_OTRO_ENCARGO: {
+    status: 409,
+    titulo: 'La tarea ya es la instalación de otro encargo',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

@@ -12,6 +12,7 @@ import type { FiltroPresupuestos } from '../esquemas.js';
 import { PresupuestosService } from '../presupuestos.service.js';
 import { diasRestantes, totalDelPlan } from './arquitecta.js';
 import { vistaCliente } from './cliente.js';
+import { planosDe } from '../partidas/planos.js';
 
 /** Qué vista recibe cada perfil (plan §4.4). */
 type Alcance =
@@ -55,18 +56,30 @@ export class VistasService {
     };
   }
 
-  async ver(id: string, u: UsuarioActual) {
+  /**
+   * El presupuesto con el alcance del GET (también la descarga del plano de
+   * una partida, spec 014): fuera del alcance es 404. true si es la Arquitecta.
+   */
+  async exigirVisible(id: string, u: UsuarioActual): Promise<boolean> {
     const a = await this.alcanceDe(u);
-    // El reloj manda: pasada la vigencia, leerlo lo vence (plan §6).
-    await this.vigencia.vencerSiCorresponde(id);
-    if (a.vista === 'ARQUITECTA') return this.presupuestos.vista(id);
+    if (a.vista === 'ARQUITECTA') return true;
     const visible = await this.prisma.presupuesto.findFirst({
       where: { id, ...this.visibles(a) },
       select: { id: true },
     });
     if (!visible) throw new ErrorNegocio('NO_ENCONTRADO');
-    return vistaCliente(await cargar(this.prisma, id), {
+    return false;
+  }
+
+  async ver(id: string, u: UsuarioActual) {
+    await this.alcanceDe(u);
+    // El reloj manda: pasada la vigencia, leerlo lo vence (plan §6).
+    await this.vigencia.vencerSiCorresponde(id);
+    if (await this.exigirVisible(id, u)) return this.presupuestos.vista(id);
+    const p = await cargar(this.prisma, id);
+    return vistaCliente(p, {
       ahora: this.reloj.ahora(),
+      planos: await planosDe(this.prisma, p.partidas),
     });
   }
 

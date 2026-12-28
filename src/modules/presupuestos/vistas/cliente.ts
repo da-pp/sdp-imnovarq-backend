@@ -7,6 +7,7 @@ import {
   type PresupuestoCompleto,
 } from '../carga.js';
 import { disparadorEnTexto } from '../dominio/variables.js';
+import { type Planos, planoEnVista } from '../partidas/planos.js';
 import {
   clausulasResueltas,
   cuotasDe,
@@ -22,7 +23,10 @@ export { disparadorEnTexto };
  * con el precio global de cada partida. Nunca costos ni márgenes (CA-14.1 a
  * CA-14.3). Las cláusulas van con las variables ya reemplazadas.
  */
-export function vistaCliente(p: PresupuestoCompleto, x: { ahora: Date }) {
+export function vistaCliente(
+  p: PresupuestoCompleto,
+  x: { ahora: Date; planos?: Planos },
+) {
   const t = calcular(entradaCalculo(p));
   const pct = fijo(p.pctImprevistos)!;
   const total = totalDelPlan(p);
@@ -62,6 +66,7 @@ export function vistaCliente(p: PresupuestoCompleto, x: { ahora: Date }) {
       precio: fijo(q.precio)!,
       estado: q.estado,
       venceEn: q.venceEn,
+      plano: planoEnVista(q, x.planos),
     })),
     renglones: {
       subtotal: t.subtotal,

@@ -13,6 +13,7 @@ import { tipar } from '../../config/configuracion.module.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
 import { fin } from '../agenda/citas.service.js';
+import { hoyEnArgentina } from '../cobros/disparadores/fechas.js';
 import {
   type Bloque,
   EVENTOS_CITA,
@@ -26,6 +27,7 @@ import {
   CALENDARIO_GOOGLE,
   type CalendarioGooglePort,
 } from './calendario-google.js';
+import { EVENTOS_ENCARGOS, type EventoEncargo } from '../encargos/eventos.js';
 import {
   EVENTOS_MATERIALES,
   type EventoEntrega,
@@ -403,6 +405,18 @@ export class GoogleCalendarService implements OcupadosPort {
       orderBy: { inicio: 'asc' },
     });
     for (const { id } of visitas) await this.publicarVisita(id);
+    // 014 (CA-3.2): las entregas de encargo futuras, salvo las de obras canceladas.
+    const encargos = await this.prisma.encargo.findMany({
+      where: {
+        estado: 'EN_FABRICACION',
+        googleEventId: null,
+        fechaEntrega: { gte: hoyEnArgentina(this.reloj.ahora()) },
+        obra: { estado: { not: 'CANCELADA' } },
+      },
+      select: { id: true },
+      orderBy: { fechaEntrega: 'asc' },
+    });
+    for (const { id } of encargos) await this.publicarEncargo(id);
   }
 
   // 009 H9 (D-007): las entregas de materiales, en el calendario de la Arquitecta.
@@ -544,6 +558,85 @@ export class GoogleCalendarService implements OcupadosPort {
     const eventoId = v.googleEventId;
     await this.conGoogle(conexion, () =>
       this.google.cancelarEvento(conexion.token, eventoId),
+    );
+  }
+
+  // 014 (CA-3.2): la entrega de cada encargo a terceros, en el calendario de
+  // la Arquitecta, con el mismo esquema que las entregas de la 009. Sin franja,
+  // de 9 a 10. Al recibirla el evento queda (el puerto no renombra eventos).
+
+  private encargo(id: string) {
+    return this.prisma.encargo.findUnique({
+      where: { id },
+      include: { obra: { select: { nombre: true, estado: true } } },
+    });
+  }
+
+  private static horarioEncargo(e: {
+    fechaEntrega: Date;
+    franjaDesde: string | null;
+    franjaHasta: string | null;
+  }) {
+    return {
+      inicio: enArgentina(e.fechaEntrega, e.franjaDesde ?? '09:00'),
+      fin: enArgentina(e.fechaEntrega, e.franjaHasta ?? '10:00'),
+    };
+  }
+
+  private async publicarEncargo(id: string): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.encargo(id);
+    if (
+      !e ||
+      e.estado !== 'EN_FABRICACION' ||
+      !e.fechaEntrega ||
+      e.googleEventId ||
+      e.obra.estado === 'CANCELADA'
+    )
+      return;
+    const { fechaEntrega, franjaDesde, franjaHasta } = e;
+    const { id: eventoId } = await this.conGoogle(conexion, () =>
+      this.google.crearEvento(conexion.token, {
+        titulo: `Entrega de encargo: ${e.titulo} – ${e.obra.nombre}`,
+        ...GoogleCalendarService.horarioEncargo({
+          fechaEntrega,
+          franjaDesde,
+          franjaHasta,
+        }),
+      }),
+    );
+    await this.prisma.encargo.updateMany({
+      where: { id, googleEventId: null },
+      data: { googleEventId: eventoId },
+    });
+  }
+
+  @OnOutboxMessage(EVENTOS_ENCARGOS.activado, { consumer: 'google-calendar' })
+  async alActivarEncargo({ encargoId }: EventoEncargo): Promise<void> {
+    await this.publicarEncargo(encargoId);
+  }
+
+  @OnOutboxMessage(EVENTOS_ENCARGOS.entregaReprogramada, {
+    consumer: 'google-calendar',
+  })
+  async alReprogramarEncargo({ encargoId }: EventoEncargo): Promise<void> {
+    const conexion = await this.conexionActiva();
+    if (!conexion) return;
+    const e = await this.encargo(encargoId);
+    if (!e?.fechaEntrega || e.estado !== 'EN_FABRICACION') return;
+    if (!e.googleEventId) return this.publicarEncargo(encargoId);
+    const { fechaEntrega, franjaDesde, franjaHasta, googleEventId } = e;
+    await this.conGoogle(conexion, () =>
+      this.google.moverEvento(
+        conexion.token,
+        googleEventId,
+        GoogleCalendarService.horarioEncargo({
+          fechaEntrega,
+          franjaDesde,
+          franjaHasta,
+        }),
+      ),
     );
   }
 }

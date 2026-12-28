@@ -8,8 +8,10 @@ import { MOTIVO_CLIENTE_LINEA } from '../linea-base/linea-base.service.js';
 import { type Dia, sumarDias } from '../motor/calendario.js';
 import {
   EJECUCION_TAREAS,
+  ENTREGAS_ENCARGO,
   ENTREGAS_TAREA,
   type EjecucionTareasPort,
+  type EntregasEncargoPort,
   type EntregasTareaPort,
 } from '../puertos/puertos.js';
 
@@ -27,6 +29,7 @@ export class VistasPorPerfil {
     private readonly acceso: AccesoObras,
     @Inject(EJECUCION_TAREAS) private readonly ejecucion: EjecucionTareasPort,
     @Inject(ENTREGAS_TAREA) private readonly entregas: EntregasTareaPort,
+    @Inject(ENTREGAS_ENCARGO) private readonly encargos: EntregasEncargoPort,
   ) {}
 
   /**
@@ -94,6 +97,14 @@ export class VistasPorPerfil {
         ...(hitos && { hitos }),
       });
     }
+    // 014 CA-2.2: la entrega de cada encargo, sin proveedor; el diseñador no la ve (como los hitos).
+    const entregasEncargo = conHitos
+      ? (await this.encargos.hitos(obraId)).map((h) => ({
+          titulo: h.titulo,
+          fecha: h.fecha,
+          entregado: h.entregado,
+        }))
+      : undefined;
     return {
       obraId,
       nombre: obra.nombre,
@@ -105,6 +116,7 @@ export class VistasPorPerfil {
         finEstimado: aDiaONull(l.finEstimado),
         motivo: MOTIVO_CLIENTE_LINEA[l.tipo],
       })),
+      ...(entregasEncargo && { entregasEncargo }),
     };
   }
 
@@ -133,7 +145,10 @@ export class VistasPorPerfil {
     const nombres = new Map(
       abiertas.map((f) => [f.tarea.obra.id, f.tarea.obra.nombre]),
     );
-    const entregas = await this.entregas.entregasEntre(desde, hasta);
+    const [entregas, entregasEncargo] = await Promise.all([
+      this.entregas.entregasEntre(desde, hasta),
+      this.encargos.entregasEntre(desde, hasta),
+    ]);
     return {
       desde,
       hasta,
@@ -157,6 +172,7 @@ export class VistasPorPerfil {
         ...e,
         obra: e.obra ?? nombres.get(e.obraId) ?? null,
       })),
+      entregasEncargo,
     };
   }
 

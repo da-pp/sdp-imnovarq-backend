@@ -34,6 +34,8 @@ import { CajaChicaModule } from './modules/caja-chica/caja-chica.module.js';
 import { GastosClienteModule } from './modules/gastos-cliente/gastos-cliente.module.js';
 import { CatalogoEstudioModule } from './modules/catalogo-estudio/catalogo-estudio.module.js';
 import { TerminacionesModule } from './modules/terminaciones/terminaciones.module.js';
+import { ProveedoresModule } from './modules/proveedores/proveedores.module.js';
+import { EncargosModule } from './modules/encargos/encargos.module.js';
 
 @Module({
   imports: [
@@ -67,6 +69,8 @@ import { TerminacionesModule } from './modules/terminaciones/terminaciones.modul
     GastosClienteModule,
     CatalogoEstudioModule,
     TerminacionesModule,
+    ProveedoresModule,
+    EncargosModule,
     SaludModule,
   ],
   // Orden: límite de requests (429), sesión (401) y permiso de la matriz (403).

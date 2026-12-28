@@ -248,6 +248,21 @@ describe('validarEntorno', () => {
     ).toThrow(/TERMINACIONES_ARCHIVO_MAX_BYTES/);
   });
 
+  it('tamaño de archivos de encargos con valor por defecto y rango (014, N-073)', () => {
+    expect(validarEntorno(base).ENCARGOS_ARCHIVO_MAX_BYTES).toBe(
+      25 * 1024 * 1024,
+    );
+    expect(
+      validarEntorno({ ...base, ENCARGOS_ARCHIVO_MAX_BYTES: '5000000' })
+        .ENCARGOS_ARCHIVO_MAX_BYTES,
+    ).toBe(5_000_000);
+    for (const malo of ['10', '1.5', 'mucho', String(200 * 1024 * 1024)]) {
+      expect(() =>
+        validarEntorno({ ...base, ENCARGOS_ARCHIVO_MAX_BYTES: malo }),
+      ).toThrow(/ENCARGOS_ARCHIVO_MAX_BYTES/);
+    }
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

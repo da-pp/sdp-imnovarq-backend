@@ -157,6 +157,14 @@ model Usuario {
   comentariosSeleccion        ComentarioSeleccion[]     @relation("comentario_seleccion_autor")
   visitasComprasCanceladas    VisitaCompras[]           @relation("visita_compras_cancelada_por")
   visitasComprasCreadas       VisitaCompras[]           @relation("visita_compras_creada_por")
+  /// Spec 014.
+  proveedoresCreados          Proveedor[]               @relation("proveedor_creado_por")
+  encargosRecibidos           Encargo[]                 @relation("encargo_recibido_por")
+  instalacionesVinculadas     EncargoInstalacion[]      @relation("encargo_instalacion_vinculada_por")
+  cambiosEncargo              CambioEncargo[]           @relation("cambio_encargo_usuario")
+  documentosEncargoSubidos    DocumentoEncargo[]        @relation("documento_encargo_subido_por")
+  pagosProveedorRegistrados   PagoProveedor[]           @relation("pago_proveedor_registrado_por")
+  pagosProveedorAnulados      PagoProveedor[]           @relation("pago_proveedor_anulado_por")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -445,6 +453,8 @@ model ContactoExterno {
 
   cliente          Cliente?          @relation(fields: [clienteId], references: [id])
   entregasMaterial EntregaMaterial[]
+  /// Spec 014: contacto del proveedor (CA-6.1).
+  proveedores      Proveedor[]
 
   @@index([clienteId])
   @@index([obraId])
@@ -538,29 +548,32 @@ model Archivo {
   subidoPorId  String   @map("subido_por") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  fotoTarea               FotoTarea?
-  fotoEntrega             FotoEntrega?
-  compraComprobante       CompraMaterial?          @relation("compra_comprobante")
-  entregaFactura          EntregaMaterial?         @relation("entrega_factura")
-  archivoVersionDiseno    ArchivoVersionDiseno?
-  mensajeMarcador         MensajeMarcador?
-  legajoFoto              Legajo?                  @relation("legajo_foto")
-  ayudanteFoto            Ayudante?                @relation("ayudante_foto")
-  documentoLegajo         DocumentoLegajo?         @relation("documento_legajo_archivo")
-  pagoContratista         PagoContratista?         @relation("pago_contratista_comprobante")
-  anticipo                Anticipo?                @relation("anticipo_comprobante")
+  fotoTarea                FotoTarea?
+  fotoEntrega              FotoEntrega?
+  compraComprobante        CompraMaterial?          @relation("compra_comprobante")
+  entregaFactura           EntregaMaterial?         @relation("entrega_factura")
+  archivoVersionDiseno     ArchivoVersionDiseno?
+  mensajeMarcador          MensajeMarcador?
+  legajoFoto               Legajo?                  @relation("legajo_foto")
+  ayudanteFoto             Ayudante?                @relation("ayudante_foto")
+  documentoLegajo          DocumentoLegajo?         @relation("documento_legajo_archivo")
+  pagoContratista          PagoContratista?         @relation("pago_contratista_comprobante")
+  anticipo                 Anticipo?                @relation("anticipo_comprobante")
   /// Spec 011.
-  fondoCajaChica          FondoCajaChica?          @relation("fondo_caja_chica_comprobante")
-  ampliacionCajaChica     AmpliacionCajaChica?     @relation("ampliacion_caja_chica_comprobante")
-  gastoCajaChica          GastoCajaChica?          @relation("gasto_caja_chica_recibo")
-  reintegroCajaChica      ReintegroCajaChica?      @relation("reintegro_caja_chica_comprobante")
+  fondoCajaChica           FondoCajaChica?          @relation("fondo_caja_chica_comprobante")
+  ampliacionCajaChica      AmpliacionCajaChica?     @relation("ampliacion_caja_chica_comprobante")
+  gastoCajaChica           GastoCajaChica?          @relation("gasto_caja_chica_recibo")
+  reintegroCajaChica       ReintegroCajaChica?      @relation("reintegro_caja_chica_comprobante")
   /// Spec 012.
-  gastoCliente            GastoCliente?            @relation("gasto_cliente_ticket")
-  movimientoCuentaCliente MovimientoCuentaCliente? @relation("movimiento_cuenta_comprobante")
+  gastoCliente             GastoCliente?            @relation("gasto_cliente_ticket")
+  movimientoCuentaCliente  MovimientoCuentaCliente? @relation("movimiento_cuenta_comprobante")
   /// Spec 013.
-  fotoProductoCatalogo    FotoProductoCatalogo?    @relation("foto_producto_catalogo")
-  opcionSeleccionFoto     OpcionSeleccion?         @relation("opcion_seleccion_foto")
-  pagoVentaComprobante    PagoVenta?               @relation("pago_venta_comprobante")
+  fotoProductoCatalogo     FotoProductoCatalogo?    @relation("foto_producto_catalogo")
+  opcionSeleccionFoto      OpcionSeleccion?         @relation("opcion_seleccion_foto")
+  pagoVentaComprobante     PagoVenta?               @relation("pago_venta_comprobante")
+  /// Spec 014.
+  documentoEncargo         DocumentoEncargo?        @relation("documento_encargo_archivo")
+  pagoProveedorComprobante PagoProveedor?           @relation("pago_proveedor_comprobante")
 
   @@index([entidad, entidadId])
   @@map("archivos")
@@ -738,6 +751,8 @@ model Presupuesto {
   variables         Json              @default("{}")
   /// Token del link cifrado con CIFRADO_CLAVE, para volver a copiarlo (CA-12.2).
   tokenCifrado      String?           @map("token_cifrado")
+  /// Spec 014 (H2): proveedor del encargo; solo con tipo ENCARGO (CHECK en la migración).
+  proveedorId       String?           @map("proveedor_id") @db.Uuid
   /// Tras una aceptación parcial, el plan repartido espera la confirmación de la Arquitecta (CA-10.4).
   planPendiente     Boolean           @default(false) @map("plan_pendiente")
   tipo              TipoPresupuesto
@@ -774,9 +789,13 @@ model Presupuesto {
   /// Spec 005: la obra que nació de este presupuesto al validarse la seña.
   obraCreada        Obra?
   reaperturasDiseno ReaperturaDiseno[]
+  /// Spec 014: proveedor elegido y encargo que nace al validarse el anticipo (H1).
+  proveedor         Proveedor?            @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  encargo           Encargo?
 
   @@unique([numero, version])
   @@index([clienteId])
+  @@index([proveedorId])
   @@index([estado, venceEn])
   @@map("presupuestos")
 }
@@ -1195,6 +1214,8 @@ model Obra {
   selecciones        Seleccion[]
   ventas             Venta[]
   visitasCompras     VisitaCompras[]
+  /// Spec 014: encargos a terceros (principal o adicionales).
+  encargos           Encargo[]
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -1463,6 +1484,8 @@ model Tarea {
   pagoContratista      PagoContratistaTarea?
   anticipos            Anticipo[]
   descuentosAnticipo   DescuentoAnticipo[]
+  /// Spec 014: vínculo manual con la instalación de un encargo (H5).
+  instalacionEncargo   EncargoInstalacion?
 
   @@index([obraId, orden])
   @@index([contratistaPrevistoId, inicio])
@@ -3162,4 +3185,192 @@ model VisitaCompras {
   @@index([obraId, inicio])
   @@index([estado, inicio])
   @@map("visitas_compras")
+}
+
+// ── Spec 014: proveedores y encargos a terceros ──────────────────────────────
+
+enum EstadoProveedor {
+  ACTIVO
+  INACTIVO
+
+  @@map("estado_proveedor")
+}
+
+enum EstadoEncargo {
+  EN_FABRICACION
+  ENTREGADO
+
+  @@map("estado_encargo")
+}
+
+enum TipoDocumentoEncargo {
+  PLANO
+  ESPECIFICACION
+
+  @@map("tipo_documento_encargo")
+}
+
+enum EstadoPagoProveedor {
+  REGISTRADO
+  ANULADO
+
+  @@map("estado_pago_proveedor")
+}
+
+/// Proveedor del estudio (RF-6, H14): se reutiliza entre obras y encargos; usado no se borra, se inactiva (CA-6.2).
+/// CUIT de 11 dígitos sin guiones, único si está (los NULL no chocan). Índice `lower(nombre)` en SQL.
+model Proveedor {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  nombre            String          @db.VarChar(200)
+  cuit              String?         @unique @db.Char(11)
+  telefono          String?         @db.VarChar(40)
+  email             String?         @db.Citext
+  contactoExternoId String?         @map("contacto_externo_id") @db.Uuid
+  notas             String?         @db.VarChar(1000)
+  estado            EstadoProveedor @default(ACTIVO)
+  creadoPor         String          @map("creado_por") @db.Uuid
+  version           Int             @default(0)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  contactoExterno ContactoExterno? @relation(fields: [contactoExternoId], references: [id], onDelete: Restrict)
+  creador         Usuario          @relation("proveedor_creado_por", fields: [creadoPor], references: [id], onDelete: Restrict)
+  presupuestos    Presupuesto[]
+  encargos        Encargo[]
+
+  @@index([estado])
+  @@index([contactoExternoId])
+  @@map("proveedores")
+}
+
+/// Encargo a terceros (reglas 1 y 2): nace EN_FABRICACION al validarse el anticipo (H1), uno por presupuesto ENCARGO.
+/// `fechaEstimada` es la calculada al activarse y no cambia; `fechaEntrega` es la vigente y se reprograma (H6).
+/// CHECK en la migración: plazo 1..3650; no los dos plazos; ENTREGADO ⇔ entregado_en y entregado_dia; franjas las dos o ninguna.
+model Encargo {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  obraId        String        @map("obra_id") @db.Uuid
+  presupuestoId String        @unique @map("presupuesto_id") @db.Uuid
+  esAdicional   Boolean       @map("es_adicional")
+  proveedorId   String?       @map("proveedor_id") @db.Uuid
+  moneda        Moneda
+  /// Copia del `objeto` del presupuesto.
+  titulo        String        @db.VarChar(300)
+  plazoDias     Int?          @map("plazo_dias")
+  plazoFecha    DateTime?     @map("plazo_fecha") @db.Date
+  fechaAnticipo DateTime      @map("fecha_anticipo") @db.Date
+  fechaEstimada DateTime?     @map("fecha_estimada") @db.Date
+  fechaEntrega  DateTime?     @map("fecha_entrega") @db.Date
+  franjaDesde   String?       @map("franja_desde") @db.VarChar(5)
+  franjaHasta   String?       @map("franja_hasta") @db.VarChar(5)
+  estado        EstadoEncargo @default(EN_FABRICACION)
+  entregadoEn   DateTime?     @map("entregado_en") @db.Timestamptz(3)
+  entregadoDia  DateTime?     @map("entregado_dia") @db.Date
+  recibidoPor   String?       @map("recibido_por") @db.Uuid
+  googleEventId String?       @map("google_event_id")
+  version       Int           @default(0)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra          Obra                 @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  presupuesto   Presupuesto          @relation(fields: [presupuestoId], references: [id], onDelete: Restrict)
+  proveedor     Proveedor?           @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  receptor      Usuario?             @relation("encargo_recibido_por", fields: [recibidoPor], references: [id], onDelete: Restrict)
+  instalaciones EncargoInstalacion[]
+  cambios       CambioEncargo[]
+  documentos    DocumentoEncargo[]
+  pagos         PagoProveedor[]
+
+  @@index([obraId])
+  @@index([fechaEntrega])
+  @@index([proveedorId])
+  @@map("encargos")
+}
+
+/// Vínculo manual de una tarea con la instalación de un encargo (CA-3.2, H5). Una tarea, un encargo.
+/// Las tareas de partida se calculan, no se guardan. Borrar la tarea borra el vínculo.
+model EncargoInstalacion {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  encargoId    String   @map("encargo_id") @db.Uuid
+  tareaId      String   @unique @map("tarea_id") @db.Uuid
+  vinculadaPor String   @map("vinculada_por") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  encargo    Encargo @relation(fields: [encargoId], references: [id], onDelete: Restrict)
+  tarea      Tarea   @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  vinculador Usuario @relation("encargo_instalacion_vinculada_por", fields: [vinculadaPor], references: [id], onDelete: Restrict)
+
+  @@index([encargoId])
+  @@map("encargo_instalaciones")
+}
+
+/// Historial del encargo (Constitución IV): activación (`de` nulo, sin usuario), reprogramaciones (`de = a`) y recepción.
+model CambioEncargo {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  encargoId     String         @map("encargo_id") @db.Uuid
+  de            EstadoEncargo?
+  a             EstadoEncargo
+  fechaAnterior DateTime?      @map("fecha_anterior") @db.Date
+  fechaNueva    DateTime?      @map("fecha_nueva") @db.Date
+  motivo        String?
+  usuarioId     String?        @map("usuario_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  encargo Encargo  @relation(fields: [encargoId], references: [id], onDelete: Restrict)
+  usuario Usuario? @relation("cambio_encargo_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([encargoId, createdAt])
+  @@map("cambios_encargo")
+}
+
+/// Plano o especificación del encargo (CA-4.1, H11). Inmutable; se versiona por reemplazo (`reemplazaId`).
+model DocumentoEncargo {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  encargoId   String               @map("encargo_id") @db.Uuid
+  tipo        TipoDocumentoEncargo
+  titulo      String               @db.VarChar(200)
+  archivoId   String               @unique @map("archivo_id") @db.Uuid
+  reemplazaId String?              @unique @map("reemplaza_id") @db.Uuid
+  subidoPor   String               @map("subido_por") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  encargo   Encargo           @relation(fields: [encargoId], references: [id], onDelete: Restrict)
+  archivo   Archivo           @relation("documento_encargo_archivo", fields: [archivoId], references: [id], onDelete: Restrict)
+  reemplaza DocumentoEncargo? @relation("documento_encargo_reemplazo", fields: [reemplazaId], references: [id], onDelete: Restrict)
+  sucesor   DocumentoEncargo? @relation("documento_encargo_reemplazo")
+  subidor   Usuario           @relation("documento_encargo_subido_por", fields: [subidoPor], references: [id], onDelete: Restrict)
+
+  @@index([encargoId, tipo])
+  @@map("documentos_encargo")
+}
+
+/// Pago al proveedor de un encargo (CA-5.1, H9): lo registra Administración con comprobante; no se borra, se anula con motivo.
+/// CHECK en la migración: monto > 0; ANULADO ⇔ anulado_en y motivo.
+model PagoProveedor {
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  encargoId            String              @map("encargo_id") @db.Uuid
+  monto                Decimal             @db.Decimal(14, 2)
+  moneda               Moneda
+  fecha                DateTime            @db.Date
+  medio                MedioPago
+  comprobanteArchivoId String              @unique @map("comprobante_archivo_id") @db.Uuid
+  notas                String?             @db.VarChar(500)
+  estado               EstadoPagoProveedor @default(REGISTRADO)
+  registradoPor        String              @map("registrado_por") @db.Uuid
+  anuladoPor           String?             @map("anulado_por") @db.Uuid
+  anuladoEn            DateTime?           @map("anulado_en") @db.Timestamptz(3)
+  motivoAnulacion      String?             @map("motivo_anulacion")
+  version              Int                 @default(0)
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  encargo     Encargo  @relation(fields: [encargoId], references: [id], onDelete: Restrict)
+  comprobante Archivo  @relation("pago_proveedor_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  registrador Usuario  @relation("pago_proveedor_registrado_por", fields: [registradoPor], references: [id], onDelete: Restrict)
+  anulador    Usuario? @relation("pago_proveedor_anulado_por", fields: [anuladoPor], references: [id], onDelete: Restrict)
+
+  @@index([encargoId, estado])
+  @@map("pagos_proveedor")
 }

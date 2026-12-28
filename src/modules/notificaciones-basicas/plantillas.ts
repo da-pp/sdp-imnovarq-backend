@@ -67,6 +67,17 @@ const fechaHora = (v: unknown) => {
   }).format(d);
 };
 
+/** Spec 014: el cliente va al portal, el contratista a sus tareas y el estudio a la obra. */
+const enlaceEncargo = (d: Record<string, unknown>, webUrl: string) =>
+  d.destino === 'CLIENTE'
+    ? { texto: 'Ver mis encargos', url: `${webUrl}/mi-obra/encargos` }
+    : d.destino === 'CONTRATISTA'
+      ? { texto: 'Ver mis tareas', url: `${webUrl}/mis-tareas` }
+      : {
+          texto: 'Ver el encargo',
+          url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/encargos`,
+        };
+
 /** Emails mínimos hasta la spec 018 (plan §4, notificación mínima). */
 export function plantilla(m: Mensaje, webUrl: string): Email {
   const d = m.datos;
@@ -1165,6 +1176,42 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
           texto: 'Ver mis terminaciones',
           url: `${webUrl}/mi-obra/terminaciones`,
         },
+      );
+    // Spec 014 (plan §6.9): encargos a terceros. Nunca proveedor, costo ni margen (regla 3).
+    case 'ENCARGO_EN_FABRICACION':
+      return email(
+        `Tu encargo «${txt(d.titulo)}» está en fabricación`,
+        [
+          `Hola ${txt(d.destinatario)}, se acreditó el anticipo y el encargo «${txt(d.titulo)}» de «${txt(d.obra)}» ya está en fabricación.`,
+          fechaDia(d.fechaEstimada)
+            ? `Fecha estimada de entrega: ${fechaDia(d.fechaEstimada)}.`
+            : 'La fecha de entrega está a confirmar: te avisamos cuando se programe.',
+        ],
+        { texto: 'Ver mis encargos', url: `${webUrl}/mi-obra/encargos` },
+      );
+    case 'ENTREGA_ENCARGO_REPROGRAMADA':
+      return email(
+        `Entrega de «${txt(d.titulo)}»: ahora el ${fechaDia(d.fechaNueva)}`,
+        [
+          `Hola ${txt(d.destinatario)}, la entrega del encargo «${txt(d.titulo)}» de «${txt(d.obra)}» quedó para el ${fechaDia(d.fechaNueva)}${
+            fechaDia(d.fechaAnterior)
+              ? ` (antes era el ${fechaDia(d.fechaAnterior)})`
+              : ''
+          }.`,
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        enlaceEncargo(d, webUrl),
+      );
+    case 'ENCARGO_ENTREGADO':
+      return email(
+        `Llegó el encargo «${txt(d.titulo)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, el encargo «${txt(d.titulo)}» de «${txt(d.obra)}» se recibió el ${fechaDia(d.fecha)}.`,
+          d.destino === 'CONTRATISTA'
+            ? 'Ya podés instalar desde el día de obra siguiente.'
+            : 'La instalación ya puede programarse desde el día de obra siguiente.',
+        ],
+        enlaceEncargo(d, webUrl),
       );
     case 'OBRA_ASIGNADA':
       return email(
