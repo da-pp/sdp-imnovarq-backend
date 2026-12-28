@@ -9,10 +9,16 @@ import { AccesoObras } from '../acceso.js';
 import { AvisosObra } from '../avisos.js';
 import { CambiosDeEstado } from '../cambios.js';
 import { EVENTOS_OBRAS, type EventoObra } from '../eventos.js';
-import { COMPROMETIDO, type ComprometidoPort } from '../puertos/puertos.js';
+import {
+  COMPROMETIDO,
+  type ComprometidoPort,
+  CUENTA_CLIENTE,
+  type CuentaClientePort,
+} from '../puertos/puertos.js';
 import { vistaObra } from '../vistas.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import { TRANSICIONES } from '../../cobros/cuotas/estados.js';
+import { dec, sumar, texto } from '../../presupuestos/dominio/decimal.js';
 import { saldoDeCancelacion } from './saldo.js';
 
 type Tx = Prisma.TransactionClient;
@@ -34,37 +40,56 @@ export class CancelacionObras {
     private readonly cambios: CambiosDeEstado,
     private readonly avisos: AvisosObra,
     @Inject(COMPROMETIDO) private readonly comprometido: ComprometidoPort,
+    @Inject(CUENTA_CLIENTE) private readonly cuentaCliente: CuentaClientePort,
     @Inject(NOTIFICADOR) private readonly notificador: NotificadorPort,
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  /** Las monedas del presupuesto y de su plan de cuotas. */
-  private async monedas(presupuestoId: string): Promise<Moneda[]> {
+  /** Las monedas del presupuesto, de su plan de cuotas y de las cuentas del cliente (012). */
+  private async monedas(
+    tx: Tx,
+    presupuestoId: string,
+    deCuentas: readonly Moneda[],
+  ): Promise<Moneda[]> {
     const [p, cuotas] = await Promise.all([
-      this.prisma.presupuesto.findUniqueOrThrow({
+      tx.presupuesto.findUniqueOrThrow({
         where: { id: presupuestoId },
         select: { moneda: true },
       }),
-      this.prisma.cuota.findMany({
+      tx.cuota.findMany({
         where: { presupuestoId },
         distinct: ['moneda'],
         select: { moneda: true },
       }),
     ]);
-    return [...new Set([p.moneda, ...cuotas.map((c) => c.moneda)])];
+    return [
+      ...new Set([p.moneda, ...cuotas.map((c) => c.moneda), ...deCuentas]),
+    ];
   }
 
-  private async partes(obra: { id: string; presupuestoId: string }) {
+  /** Con la obra ya bloqueada por `tx` (T019): ningún gasto entra a mitad de camino. */
+  private async partes(tx: Tx, obra: { id: string; presupuestoId: string }) {
     const lista = [];
-    for (const moneda of await this.monedas(obra.presupuestoId)) {
+    // CA-7.2 de la 012 (N-053): el saldo de la cuenta del cliente va a gastos.
+    const cuentas = await this.cuentaCliente.aLiquidar(obra.id, tx);
+    const monedas = await this.monedas(
+      tx,
+      obra.presupuestoId,
+      Object.keys(cuentas) as Moneda[],
+    );
+    for (const moneda of monedas) {
       const [pagos, m] = await Promise.all([
-        this.prisma.pago.aggregate({
+        tx.pago.aggregate({
           where: { moneda, cuota: { presupuestoId: obra.presupuestoId } },
           _sum: { monto: true },
         }),
         this.comprometido.montos(obra.id, moneda),
       ]);
-      const p = { cobrado: monto(pagos._sum.monto), ...m };
+      const p = {
+        cobrado: monto(pagos._sum.monto),
+        ...m,
+        gastos: texto(sumar(dec(m.gastos), dec(cuentas[moneda] ?? '0'))),
+      };
       lista.push({ moneda, ...p, saldo: saldoDeCancelacion(p) });
     }
     return lista;
@@ -78,8 +103,15 @@ export class CancelacionObras {
     const obra = await this.acceso.obra(u, obraId);
     if (u.perfil !== 'ARQUITECTA') throw new ErrorNegocio('SIN_PERMISO');
     if (obra.version !== d.version) throw new ErrorNegocio('OBRA_MODIFICADA');
-    const partes = await this.partes(obra);
     await this.prisma.$transaction(async (tx) => {
+      // T019 (R1): la obra se bloquea antes de calcular la liquidación. Las
+      // escrituras de la cuenta del cliente (012) leen la obra FOR SHARE y
+      // esperan; al seguir, la ven cancelada (409). FOR NO KEY UPDATE es el
+      // mismo bloqueo que toma el UPDATE de la transición: no frena las altas
+      // con clave foránea a la obra (FOR KEY SHARE), así que no suma esperas
+      // ni bloqueos cruzados con otros flujos.
+      await tx.$executeRaw`SELECT 1 FROM obras WHERE id = ${obra.id}::uuid FOR NO KEY UPDATE`;
+      const partes = await this.partes(tx, obra);
       await this.cambios.transicionar(tx, obra, 'cancelar', {
         usuarioId: u.id,
         motivo: d.motivo,

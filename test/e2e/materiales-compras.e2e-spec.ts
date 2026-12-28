@@ -1,11 +1,6 @@
 // Spec 009, T007: registro de la compra (RF-3).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ErrorNegocio } from '../../src/common/errores/error-negocio.js';
 import { EventosMaterialesSinConsumidor } from '../../src/modules/materiales/avisos/sin-consumidor.js';
-import {
-  APROBACION_COMPRA_CLIENTE,
-  type AprobacionCompraClientePort,
-} from '../../src/modules/materiales/puertos/puertos.js';
 import {
   type Contexto,
   crearAppDePrueba,
@@ -151,23 +146,20 @@ describe('Compras de materiales (RF-3)', () => {
     );
   });
 
-  it('si paga el cliente: pide la aprobación de la 012 y deja la constancia para su cuenta (CA-3.4)', async () => {
-    const puerto = ctx.app.get<AprobacionCompraClientePort>(
-      APROBACION_COMPRA_CLIENTE,
-      { strict: false },
-    );
+  // La aprobación previa y el cargo en la cuenta del cliente (012) los cubre
+  // gastos-cliente-compras.e2e-spec.ts (N-052); acá queda la constancia.
+  it('si paga el cliente: deja la constancia de la compra para su cuenta (CA-3.4, N-022)', async () => {
     const consumidor = ctx.app.get(EventosMaterialesSinConsumidor, {
       strict: false,
     });
-    const exigir = vi.spyOn(puerto, 'exigirAprobacion');
     const recibir = vi.spyOn(consumidor, 'recibir');
     try {
+      // obraConCompra configura antes la cuenta del cliente en USD (012 H1).
       const o = await api.obraConCompra({
         paga: 'CLIENTE',
         moneda: 'USD',
-        monto: '300.00',
+        monto: '30.00',
       });
-      expect(exigir).toHaveBeenCalledWith(o.obra.id, '300.00', 'USD');
       await esperarA(async () =>
         recibir.mock.calls.some(([e]) => e.compraId === o.compraId),
       );
@@ -176,39 +168,11 @@ describe('Compras de materiales (RF-3)', () => {
       ).toEqual({
         compraId: o.compraId,
         obraId: o.obra.id,
-        monto: '300.00',
+        monto: '30.00',
         moneda: 'USD',
         comprobanteId: null,
       });
-
-      // Sin la aprobación previa (012), la compra no se registra.
-      exigir.mockRejectedValueOnce(
-        new ErrorNegocio(
-          'TRANSICION_INVALIDA',
-          'Falta la aprobación del cliente',
-        ),
-      );
-      const otra = await api.obraConPedidos();
-      for (const id of otra.pedidoIds) await api.aprobar(id);
-      esProblema(
-        await api.registrarCompra(otra.obra.id, {
-          pedidoIds: otra.pedidoIds,
-          proveedor: 'X',
-          monto: '999999.00',
-          moneda: 'ARS',
-          paga: 'CLIENTE',
-          entrega: api.entrega(otra.contratista.usuarioId),
-        }),
-        409,
-        'TRANSICION_INVALIDA',
-      );
-      expect(
-        await ctx.prisma.compraMaterial.count({
-          where: { obraId: otra.obra.id },
-        }),
-      ).toBe(0);
     } finally {
-      exigir.mockRestore();
       recibir.mockRestore();
     }
   });

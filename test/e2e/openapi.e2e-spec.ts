@@ -246,7 +246,8 @@ describe('OpenAPI (e2e)', () => {
       const obras = Object.entries(doc.paths).filter(
         // Las del cronograma son de la 006; tareas y galería, de la 007; el
         // diseño, de la 008; materiales, compras y entregas, de la 009; la
-        // caja chica, de la 011 (etiquetas propias).
+        // caja chica, de la 011; la cuenta del cliente, de la 012 (etiquetas
+        // propias).
         ([p]) =>
           (p.startsWith('/obras') &&
             !p.includes('/cronograma') &&
@@ -256,7 +257,8 @@ describe('OpenAPI (e2e)', () => {
             !p.includes('/materiales') &&
             !p.includes('/compras') &&
             !p.includes('/contactos-entrega') &&
-            !p.includes('/caja-chica')) ||
+            !p.includes('/caja-chica') &&
+            !p.includes('/cuenta-cliente')) ||
           p === '/dashboard',
       );
       expect(obras.length).toBeGreaterThanOrEqual(15);
@@ -332,6 +334,56 @@ describe('OpenAPI (e2e)', () => {
             .content ?? {},
         ),
       ).toEqual(['text/csv']);
+    });
+
+    it('documenta las rutas de gastos del cliente de la spec 012 (T013)', () => {
+      const rutas = Object.entries(doc.paths).filter(
+        ([p]) =>
+          p.includes('/cuenta-cliente') ||
+          p.startsWith('/cuentas-cliente') ||
+          p.startsWith('/gastos-cliente') ||
+          p.startsWith('/solicitudes-gasto') ||
+          p.startsWith('/movimientos-cuenta'),
+      );
+      expect(rutas.length).toBeGreaterThanOrEqual(17);
+      for (const [p, ops] of rutas)
+        for (const [m, o] of Object.entries(
+          ops as Record<
+            string,
+            { summary?: string; tags?: string[]; responses?: object }
+          >,
+        )) {
+          expect(o.summary, `${m} ${p}`).toBeTruthy();
+          expect(o.tags, `${m} ${p}`).toContain('gastos-cliente');
+          expect(Object.keys(o.responses ?? {}), `${m} ${p}`).toContain('403');
+        }
+      expect(Object.keys(doc.components.schemas)).toEqual(
+        expect.arrayContaining([
+          'ResumenCuentaCliente',
+          'CuentaCliente',
+          'VistaCuentaCliente',
+          'CuentasClienteEstudio',
+          'SolicitudGastoClienteConResumen',
+          'GastoClienteConResumen',
+          'MovimientoCuentaClienteConResumen',
+          'ComprobantesCuentaCliente',
+        ]),
+      );
+      expect(
+        codigos('/cuentas-cliente/{cuentaId}/gastos', 'post', 409),
+      ).toContain('APROBACION_PREVIA_REQUERIDA');
+      expect(
+        codigos('/movimientos-cuenta/{id}/validar', 'post', 409),
+      ).toContain('COMPROBANTE_YA_REVISADO');
+      expect(
+        codigos('/cuentas-cliente/{cuentaId}/devoluciones', 'post', 422),
+      ).toContain('DEVOLUCION_SUPERA_SALDO');
+      expect(
+        Object.keys(
+          op('/movimientos-cuenta/{id}/recibo', 'get').responses['200']
+            .content ?? {},
+        ),
+      ).toEqual(['application/pdf']);
     });
 
     it('documenta los cuerpos que no se validan con @Body({ schema })', () => {

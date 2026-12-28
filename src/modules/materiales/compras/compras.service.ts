@@ -98,9 +98,12 @@ export class ComprasMaterial {
       return this.vista(previa.id);
     }
     exigirObraAbierta(obra);
-    // 012 CA-2.4: si paga el cliente y supera su umbral, hace falta su aprobación previa.
-    if (c.paga === 'CLIENTE')
-      await this.aprobacion.exigirAprobacion(obraId, c.monto, c.moneda);
+    // 012 (plan §6.6): la solicitud aprobada solo vale si paga el cliente.
+    if (c.solicitudId && c.paga !== 'CLIENTE')
+      throw new ErrorNegocio(
+        'VALIDACION',
+        'solicitudId: solo cuando paga el cliente',
+      );
 
     await this.prisma.$transaction(async (tx) => {
       const pedidos = [];
@@ -130,6 +133,22 @@ export class ComprasMaterial {
           registradaPor: u.id,
         },
       });
+      // 012 CA-2.4 (N-052): si paga el cliente, el gasto entra en su cuenta en
+      // esta misma transacción (cuenta configurada y, sobre el umbral, una
+      // solicitud aprobada y sin usar); si no se puede, no hay compra.
+      // Orden de bloqueos (plan 012 §10): pedidos → cuenta → solicitud.
+      if (c.paga === 'CLIENTE')
+        await this.aprobacion.cargarCompra(tx, {
+          compraId: c.id,
+          obraId,
+          monto: c.monto,
+          moneda: c.moneda,
+          proveedor: c.proveedor,
+          solicitudId: c.solicitudId ?? null,
+          materiales: pedidos.map((p) => p.material),
+          usuarioId: u.id,
+          contexto,
+        });
       const entrega = await tx.entregaMaterial.create({
         data: {
           obraId,

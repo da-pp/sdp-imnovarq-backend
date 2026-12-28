@@ -85,13 +85,24 @@ export function apiMateriales(ctx: Contexto, arq: Sesion, adm: Sesion) {
     );
   }
 
-  /** Pedidos aprobados y comprados en una entrega en tránsito. */
+  /**
+   * Pedidos aprobados y comprados en una entrega en tránsito. Si paga el
+   * cliente, antes configura su cuenta en esa moneda (012 H1), en cuenta
+   * corriente y con los valores por defecto.
+   */
   async function obraConCompra(
-    extraCompra: object = {},
+    extraCompra: { paga?: string; moneda?: string; [k: string]: unknown } = {},
     pedidos?: ReturnType<typeof pedido>[],
   ) {
     const o = await obraConPedidos(pedidos);
     for (const id of o.pedidoIds) await aprobar(id);
+    if (extraCompra.paga === 'CLIENTE') {
+      const cuenta = await put(
+        `/obras/${o.obra.id}/cuenta-cliente/${extraCompra.moneda ?? 'ARS'}`,
+        { modalidad: 'CUENTA_CORRIENTE', umbral: null, minimoReposicion: null },
+      );
+      expect(cuenta.status, JSON.stringify(cuenta.body)).toBe(201);
+    }
     const r = await registrarCompra(o.obra.id, {
       pedidoIds: o.pedidoIds,
       proveedor: 'Pinturería Centro',

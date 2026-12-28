@@ -105,6 +105,14 @@ export type TipoMensaje =
   | 'PAGO_CONTRATISTA_REGISTRADO' // al contratista: pagoId, monto, medio, fecha, tareas (sin CBU)
   | 'GASTO_CAJA_CHICA_RECHAZADO' // al que lo cargó: gastoId, obraId, obra, concepto, monto, motivo
   | 'REINTEGRO_CAJA_CHICA_REGISTRADO' // al responsable: reintegroId, obraId, obra, monto, medio, fecha, gastos
+  | 'SOLICITUD_GASTO_CLIENTE' // al titular: solicitudId, obraId, obra, concepto, proveedor?, montoEstimado, moneda
+  | 'GASTO_CLIENTE_POR_ACEPTAR' // al titular: gastoId, obraId, obra, concepto, proveedor, monto, moneda
+  | 'RESPUESTA_GASTO_CLIENTE' // a la Arquitecta: tipo, id, obraId, obra, cliente, resultado, concepto, monto, moneda, motivo?
+  | 'COMPROBANTE_CUENTA_SUBIDO' // a Administración: movimientoId, obraId, obra, cliente, tipo, monto, moneda
+  | 'COMPROBANTE_CUENTA_RECHAZADO' // a quien lo subió y al titular: movimientoId, obraId, obra, tipo, monto, moneda, motivo
+  | 'PAGO_CUENTA_VALIDADO' // a quien lo subió y al titular: movimientoId, obraId, obra, tipo, monto, moneda, recibo
+  | 'DEVOLUCION_CUENTA_REGISTRADA' // al titular: movimientoId, obraId, obra, monto, moneda, medio, fecha
+  | 'REPOSICION_FONDO_CLIENTE' // al titular: cuentaId, obraId, obra, saldo, minimo, moneda
   | 'EVENTO_DESCARTADO'; // a Sistema: datos.id, topico, clave, error, comando
 
 export type Mensaje = {

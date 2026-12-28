@@ -336,6 +336,41 @@ export const CATALOGO_ERRORES = {
     status: 422,
     titulo: 'Un reintegro junta gastos de un solo fondo',
   },
+  // Spec 012
+  SALDO_NO_CERO: {
+    status: 409,
+    titulo: 'Para cambiar la modalidad, el saldo tiene que estar en cero',
+  },
+  CUENTA_CLIENTE_SIN_CONFIGURAR: {
+    status: 422,
+    titulo: 'Configurá la cuenta del cliente en esa moneda',
+  },
+  APROBACION_PREVIA_REQUERIDA: {
+    status: 409,
+    titulo: 'Supera el umbral: hace falta la aprobación previa del cliente',
+  },
+  // El plan la llama SOLICITUD_INVALIDA, que ya es el 400 genérico.
+  SOLICITUD_GASTO_INVALIDA: {
+    status: 422,
+    titulo:
+      'La solicitud tiene que ser de esta cuenta, estar aprobada y sin usar',
+  },
+  CUENTA_MODIFICADA: {
+    status: 409,
+    titulo: 'La cuenta cambió mientras la mirabas; recargala',
+  },
+  SOLICITUD_MODIFICADA: {
+    status: 409,
+    titulo: 'La solicitud cambió mientras la mirabas; recargala',
+  },
+  MOVIMIENTO_MODIFICADO: {
+    status: 409,
+    titulo: 'El movimiento cambió mientras lo mirabas; recargalo',
+  },
+  DEVOLUCION_SUPERA_SALDO: {
+    status: 422,
+    titulo: 'La devolución no puede superar el saldo a favor del cliente',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

@@ -199,6 +199,34 @@ describe('validarEntorno', () => {
     ).toThrow(/CAJA_CHICA_ARCHIVO_MAX_BYTES/);
   });
 
+  it('parámetros de gastos del cliente con valores por defecto y rango (012, N-054)', () => {
+    const e = validarEntorno(base);
+    expect(e.GASTOS_CLIENTE_UMBRAL_ARS).toBe('100000');
+    expect(e.GASTOS_CLIENTE_UMBRAL_USD).toBe('100');
+    expect(e.GASTOS_CLIENTE_REPOSICION_PCT).toBe(20);
+    expect(e.GASTOS_CLIENTE_ARCHIVO_MAX_BYTES).toBe(10 * 1024 * 1024);
+    const otro = validarEntorno({
+      ...base,
+      GASTOS_CLIENTE_UMBRAL_ARS: '250000.50',
+      GASTOS_CLIENTE_UMBRAL_USD: '80',
+      GASTOS_CLIENTE_REPOSICION_PCT: '30',
+    });
+    expect(otro.GASTOS_CLIENTE_UMBRAL_ARS).toBe('250000.50');
+    expect(otro.GASTOS_CLIENTE_UMBRAL_USD).toBe('80');
+    expect(otro.GASTOS_CLIENTE_REPOSICION_PCT).toBe(30);
+    for (const malo of ['0', '0.00', '-5', '1,5', '10.123', 'mil']) {
+      expect(() =>
+        validarEntorno({ ...base, GASTOS_CLIENTE_UMBRAL_ARS: malo }),
+      ).toThrow(/GASTOS_CLIENTE_UMBRAL_ARS/);
+    }
+    expect(() =>
+      validarEntorno({ ...base, GASTOS_CLIENTE_REPOSICION_PCT: '0' }),
+    ).toThrow(/GASTOS_CLIENTE_REPOSICION_PCT/);
+    expect(() =>
+      validarEntorno({ ...base, GASTOS_CLIENTE_ARCHIVO_MAX_BYTES: 10 }),
+    ).toThrow(/GASTOS_CLIENTE_ARCHIVO_MAX_BYTES/);
+  });
+
   it('OBRAS_SIMULAR_CONDICIONES: apagado por defecto; solo fuera de producción (005, plan §9)', () => {
     expect(validarEntorno(base).OBRAS_SIMULAR_CONDICIONES).toBe(false);
     expect(

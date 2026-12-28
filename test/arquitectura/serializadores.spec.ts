@@ -57,4 +57,17 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // Spec 012 (plan §6.7, Const. II y V): la cuenta del cliente tampoco
+  // devuelve entidades ni Decimal sin convertir.
+  it('ningún controlador de gastos del cliente devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/gastos-cliente']);
+    expect(archivos.length).toBeGreaterThanOrEqual(4);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(17);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);
