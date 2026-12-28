@@ -30,6 +30,9 @@ export function apiCajaChica(ctx: Contexto, arq: Sesion, adm: Sesion) {
   /** Obra en Pendiente de inicio (seña validada). */
   const obraNueva = async () => (await obras.obraCreada()).obra;
 
+  /** Como `obraNueva`, con la sesión y la ficha del cliente (visibilidad). */
+  const obraConCliente = () => obras.obraCreada();
+
   /** Fuerza el estado de la obra en la base (cancelada, cerrada…). */
   const forzarEstado = (obraId: string, estado: EstadoObra) =>
     ctx.prisma.obra.update({ where: { id: obraId }, data: { estado } });
@@ -147,6 +150,90 @@ export function apiCajaChica(ctx: Contexto, arq: Sesion, adm: Sesion) {
     );
   }
 
+  const versionGasto = async (id: string) =>
+    (await ctx.prisma.gastoCajaChica.findUniqueOrThrow({ where: { id } }))
+      .version;
+
+  /** POST /caja-chica/gastos/:id/aprobar con la versión vigente (salvo que venga). */
+  const aprobar = async (
+    gastoId: string,
+    s: SesionMinima = arq,
+    d: { version?: number; motivo?: string } = {},
+  ) =>
+    post(
+      `/caja-chica/gastos/${gastoId}/aprobar`,
+      {
+        version: d.version ?? (await versionGasto(gastoId)),
+        ...(d.motivo !== undefined && { motivo: d.motivo }),
+      },
+      s,
+    );
+
+  /** POST /caja-chica/gastos/:id/rechazar con la versión vigente (salvo que venga). */
+  const rechazar = async (
+    gastoId: string,
+    motivo: string | undefined,
+    s: SesionMinima = arq,
+    version?: number,
+  ) =>
+    post(
+      `/caja-chica/gastos/${gastoId}/rechazar`,
+      {
+        version: version ?? (await versionGasto(gastoId)),
+        ...(motivo !== undefined && { motivo }),
+      },
+      s,
+    );
+
+  /** POST /caja-chica/fondos/:id/reintegros, subiendo el comprobante si no viene. */
+  async function reintegrar(
+    fondoId: string,
+    obraId: string,
+    gastoIds: string[],
+    d: {
+      id?: string;
+      medio?: 'TRANSFERENCIA' | 'EFECTIVO';
+      fecha?: string;
+      comprobanteId?: string;
+    } = {},
+    s: SesionMinima = adm,
+  ) {
+    const comprobanteId = d.comprobanteId ?? (await subirComprobante(obraId));
+    return post(
+      `/caja-chica/fondos/${fondoId}/reintegros`,
+      {
+        id: randomUUID(),
+        medio: 'TRANSFERENCIA',
+        fecha: diaArgentina(),
+        gastoIds,
+        ...d,
+        comprobanteId,
+      },
+      s,
+    );
+  }
+
+  /** Descarga binaria (recibo, comprobante). */
+  const descargar = (ruta: string, s: SesionMinima) =>
+    get(ruta, s)
+      .buffer(true)
+      .parse((res, cb) => {
+        const partes: Buffer[] = [];
+        res.on('data', (c: Buffer) => partes.push(c));
+        res.on('end', () => cb(null, Buffer.concat(partes)));
+      });
+
+  /** GET de la rendición en CSV, como texto. */
+  const csv = (obraId: string, s: SesionMinima) =>
+    get(`/obras/${obraId}/caja-chica/rendicion.csv`, s)
+      .buffer(true)
+      .parse((res, cb) => {
+        let t = '';
+        res.setEncoding('utf8');
+        res.on('data', (c: string) => (t += c));
+        res.on('end', () => cb(null, t));
+      });
+
   const versionFondo = async (id: string) =>
     (await ctx.prisma.fondoCajaChica.findUniqueOrThrow({ where: { id } }))
       .version;
@@ -179,6 +266,7 @@ export function apiCajaChica(ctx: Contexto, arq: Sesion, adm: Sesion) {
     post,
     patch,
     obraNueva,
+    obraConCliente,
     forzarEstado,
     subirComprobante,
     subirRecibo,
@@ -188,6 +276,12 @@ export function apiCajaChica(ctx: Contexto, arq: Sesion, adm: Sesion) {
     fondo,
     ampliar,
     cargarGasto,
+    versionGasto,
+    aprobar,
+    rechazar,
+    reintegrar,
+    descargar,
+    csv,
     versionFondo,
     cambiarResponsable,
     rendicion,
@@ -220,7 +314,26 @@ export type Rendicion = {
     gastado: Record<string, string>;
   };
   ampliaciones: { id: string; monto: string }[];
-  gastos: { id: string; estado: string; monto: string; version: number }[];
-  reintegros: { id: string; monto: string }[];
+  gastos: Gasto[];
+  reintegros: { id: string; monto: string; gastoIds: string[] }[];
   puedo: Record<string, boolean>;
+};
+
+/** Gasto de caja chica (plan §6.4). */
+export type Gasto = {
+  id: string;
+  concepto: string;
+  monto: string;
+  fecha: string;
+  proveedor: string;
+  estado: string;
+  superaSaldo: boolean;
+  saldoTrasCarga: string;
+  motivo: string | null;
+  cargadoPor: { id: string; nombre: string; apellido: string };
+  revisadoPor: { id: string; nombre: string; apellido: string } | null;
+  revisadoEn: string | null;
+  reintegroId: string | null;
+  tieneRecibo: boolean;
+  version: number;
 };
