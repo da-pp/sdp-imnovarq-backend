@@ -11,6 +11,7 @@ import { PrismaService } from '../../infraestructura/prisma.service.js';
 import type { UsuarioActual } from '../auth/sesion-actual.js';
 import { AlcanceClientes } from '../clientes/alcance.js';
 import { RASTER } from './imagenes.js';
+import { RegistroEntidadesArchivo } from './registro.js';
 
 export const COLA_ARCHIVOS = 'archivos';
 export const ENTIDADES = ['ambiente', 'relevamiento'] as const;
@@ -39,7 +40,18 @@ export class ArchivosService {
     private readonly alcance: AlcanceClientes,
     @Inject(ALMACENAMIENTO) private readonly almacenamiento: AlmacenamientoPort,
     @InjectQueue(COLA_ARCHIVOS) private readonly cola: Queue,
+    private readonly registro: RegistroEntidadesArchivo,
   ) {}
+
+  /**
+   * Carpeta del almacenamiento (010, H22): la que declara la entidad o, si no
+   * la declara, la del cliente dueño (002–009). 404 si la entidad no existe.
+   */
+  async carpetaDe(entidad: string, entidadId: string): Promise<string> {
+    const d = this.registro.de(entidad);
+    if (d?.carpeta) return d.carpeta(entidadId);
+    return carpetaDeCliente(await this.clienteDe(entidad, entidadId));
+  }
 
   /** Cliente dueño de la entidad; 404 si no existe. */
   async clienteDe(entidad: string, entidadId: string): Promise<string> {
@@ -159,12 +171,12 @@ export class ArchivosService {
     contenido: Buffer;
     subidoPorId: string;
   }): Promise<Archivo> {
-    const clienteId = await this.clienteDe(datos.entidad, datos.entidadId);
+    const carpeta = await this.carpetaDe(datos.entidad, datos.entidadId);
     const { key } = await this.almacenamiento.guardar({
       nombre: datos.nombre,
       tipo: datos.mime,
       contenido: datos.contenido,
-      carpeta: carpetaDeCliente(clienteId),
+      carpeta,
     });
     try {
       const archivo = await this.prisma.archivo.create({

@@ -36,6 +36,11 @@ export type DefinicionEntidadArchivo = {
   ): Promise<void>;
   /** Por ejemplo, recomprimir sin EXIF (007 CA-5.3). */
   normalizar?(contenido: Buffer, mime: string): Promise<Buffer>;
+  /**
+   * 010 (H22): carpeta del almacenamiento para el original y su miniatura (por
+   * ejemplo `legajo-<id>`). Sin el hook, la carpeta del cliente de la entidad.
+   */
+  carpeta?(entidadId: string): Promise<string>;
   /** Después de registrar el archivo, con sus metadatos. */
   alTerminar?(archivo: Archivo, m: MetadatosSubida): Promise<void>;
 };

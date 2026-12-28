@@ -30,7 +30,7 @@ describe('ArchivosProcesador · miniaturas', () => {
     borrar: vi.fn(),
     mover: vi.fn(),
   };
-  const archivos = { clienteDe: vi.fn() };
+  const archivos = { carpetaDe: vi.fn() };
   const procesador = () =>
     new ArchivosProcesador(
       prisma as unknown as PrismaService,
@@ -58,12 +58,12 @@ describe('ArchivosProcesador · miniaturas', () => {
     prisma.archivo.updateMany.mockResolvedValue({ count: 1 });
     almacenamiento.descargar.mockResolvedValue(png);
     almacenamiento.guardar.mockResolvedValue({ key: 'miniatura-id' });
-    archivos.clienteDe.mockResolvedValue('7');
+    archivos.carpetaDe.mockResolvedValue('cliente-7');
   });
 
-  it('guarda la miniatura en la carpeta del cliente de la entidad', async () => {
+  it('guarda la miniatura en la carpeta de la entidad (la del cliente por defecto)', async () => {
     await miniatura();
-    expect(archivos.clienteDe).toHaveBeenCalledWith('ambiente', 'ambiente-1');
+    expect(archivos.carpetaDe).toHaveBeenCalledWith('ambiente', 'ambiente-1');
     expect(almacenamiento.guardar).toHaveBeenCalledWith(
       expect.objectContaining({
         nombre: 'miniatura.webp',
@@ -77,6 +77,14 @@ describe('ArchivosProcesador · miniaturas', () => {
     });
   });
 
+  it('con carpeta propia de la entidad (010, H22), la miniatura va ahí', async () => {
+    archivos.carpetaDe.mockResolvedValue('legajo-9');
+    await miniatura();
+    expect(almacenamiento.guardar).toHaveBeenCalledWith(
+      expect.objectContaining({ carpeta: 'legajo-9' }),
+    );
+  });
+
   it('si otro worker ya la registró, borra la suya', async () => {
     prisma.archivo.updateMany.mockResolvedValue({ count: 0 });
     await miniatura();
@@ -84,12 +92,12 @@ describe('ArchivosProcesador · miniaturas', () => {
   });
 
   it('una falla al buscar la entidad se reintenta', async () => {
-    archivos.clienteDe.mockRejectedValue(new Error('base caída'));
+    archivos.carpetaDe.mockRejectedValue(new Error('base caída'));
     await expect(miniatura()).rejects.toThrow('base caída');
   });
 
   it('sin la entidad no genera nada', async () => {
-    archivos.clienteDe.mockRejectedValue(new ErrorNegocio('NO_ENCONTRADO'));
+    archivos.carpetaDe.mockRejectedValue(new ErrorNegocio('NO_ENCONTRADO'));
     await miniatura();
     expect(almacenamiento.guardar).not.toHaveBeenCalled();
   });

@@ -8,11 +8,7 @@ import {
 } from '../../common/puertos.js';
 import { ErrorNegocio } from '../../common/errores/error-negocio.js';
 import { PrismaService } from '../../infraestructura/prisma.service.js';
-import {
-  ArchivosService,
-  COLA_ARCHIVOS,
-  carpetaDeCliente,
-} from './archivos.service.js';
+import { ArchivosService, COLA_ARCHIVOS } from './archivos.service.js';
 import { SubidasTus } from './subidas.js';
 
 /** Worker de archivos: miniaturas de las fotos y limpieza de subidas vencidas. */
@@ -41,9 +37,10 @@ export class ArchivosProcesador extends WorkerHost {
     });
     if (!archivo || archivo.miniaturaKey) return;
     // La carpeta del original (H9): en Drive la key es un id, sin carpeta.
-    let clienteId: string;
+    // La decide la entidad (010, H22); por defecto, la del cliente.
+    let carpeta: string;
     try {
-      clienteId = await this.archivos.clienteDe(
+      carpeta = await this.archivos.carpetaDe(
         archivo.entidad,
         archivo.entidadId,
       );
@@ -69,7 +66,7 @@ export class ArchivosProcesador extends WorkerHost {
       nombre: 'miniatura.webp',
       tipo: 'image/webp',
       contenido: miniatura,
-      carpeta: carpetaDeCliente(clienteId),
+      carpeta,
     });
     const { count } = await this.prisma.archivo.updateMany({
       where: { id: archivoId, miniaturaKey: null },
