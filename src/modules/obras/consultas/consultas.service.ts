@@ -15,7 +15,12 @@ import { tareasParaAvance } from '../../tareas/dominio/lector-avance.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
 import { hoyEnArgentina } from '../../cobros/disparadores/fechas.js';
 import { AccesoObras } from '../acceso.js';
-import { COMPROMETIDO, type ComprometidoPort } from '../puertos/puertos.js';
+import {
+  COMPROMETIDO,
+  type ComprometidoPort,
+  INCIDENCIAS_OBRA,
+  type IncidenciasObraPort,
+} from '../puertos/puertos.js';
 import { vistaObra } from '../vistas.js';
 import { pestanasPara, VEN_CHECKLIST, VEN_PAGOS } from './pestanas.js';
 
@@ -48,6 +53,7 @@ export class ConsultasObras {
     private readonly prisma: PrismaService,
     private readonly acceso: AccesoObras,
     @Inject(COMPROMETIDO) private readonly montos: ComprometidoPort,
+    @Inject(INCIDENCIAS_OBRA) private readonly incidencias: IncidenciasObraPort,
     @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
@@ -204,7 +210,7 @@ export class ConsultasObras {
   /** CA-8.4: el tablero global de la Arquitecta. */
   async dashboard() {
     const hoy = hoyEnArgentina(this.reloj.ahora());
-    const [conteo, atrasadas, vencidas] = await Promise.all([
+    const [conteo, atrasadas, vencidas, incidencias] = await Promise.all([
       this.prisma.obra.groupBy({ by: ['estado'], _count: { _all: true } }),
       this.prisma.obra.findMany({
         where: { estado: 'EN_CURSO', fechaFinEstimada: { lt: hoy } },
@@ -217,6 +223,7 @@ export class ConsultasObras {
         _sum: { monto: true },
         _count: { _all: true },
       }),
+      this.incidencias.abiertas(),
     ]);
     return {
       porEstado: Object.fromEntries(
@@ -225,14 +232,14 @@ export class ConsultasObras {
           conteo.find((c) => c.estado === e)?._count._all ?? 0,
         ]),
       ),
-      // Las incidencias llegan con la 012.
       avancePromedioPct: await this.avancePromedio(),
       atrasadas: atrasadas.map((o) => ({
         id: o.id,
         nombre: o.nombre,
         fechaFinEstimada: dia(o.fechaFinEstimada),
       })),
-      incidenciasAbiertas: null,
+      // 015 CA-2.3 y H14: las no cerradas.
+      incidenciasAbiertas: incidencias,
       cobrosVencidos: vencidas.map((v) => ({
         moneda: v.moneda,
         cantidad: v._count._all,

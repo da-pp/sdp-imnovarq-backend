@@ -54,6 +54,7 @@ describe('Contactos adicionales (RF-8)', () => {
       ['gastos-cliente', 'APROBAR'],
       ['comprobantes-recibos', 'EDITAR'],
       ['entregas', 'EDITAR'], // 009: registra y recibe sus compras directas
+      ['reclamos-cliente', 'EDITAR'], // 015 (N-078): abre reclamos durante la obra
     ] as const)(
       'puede además aprobar y subir comprobantes: %s · %s',
       (recurso, accion) => {

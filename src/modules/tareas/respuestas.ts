@@ -187,7 +187,19 @@ export const detalle = esquema(
     direccion: z.string().nullable().optional(),
     horariosPermitidos: z.unknown().optional(),
     bloqueo: z
-      .strictObject({ motivo: z.string(), desde: z.iso.datetime() })
+      .strictObject({
+        motivo: z.string(),
+        desde: z.iso.datetime(),
+        incidenciaId: z
+          .uuid()
+          .nullable()
+          .describe('Incidencia Bloqueo de tarea que la frena (015)'),
+        incidenciaVisible: z
+          .boolean()
+          .describe(
+            'Si quien pide la tarea puede abrir esa incidencia: la Arquitecta, su autor o su responsable (015 RF-6)',
+          ),
+      })
       .nullable()
       .optional(),
     asignacion: z

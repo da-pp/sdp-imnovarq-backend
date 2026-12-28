@@ -298,7 +298,10 @@ export const dashboard = esquema(
         fechaFinEstimada: z.iso.date().nullable(),
       }),
     ),
-    incidenciasAbiertas: z.number().int().nullable().describe('Con la 012'),
+    incidenciasAbiertas: z
+      .number()
+      .int()
+      .describe('Incidencias no cerradas (015 CA-2.3)'),
     cobrosVencidos: z.array(
       z.strictObject({
         moneda: z.enum(['ARS', 'USD']),

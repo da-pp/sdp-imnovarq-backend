@@ -123,4 +123,18 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // Spec 015 (plan §6.6, Const. II y V): incidencias y reclamos tampoco
+  // devuelven entidades.
+  it('ningún controlador de incidencias devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/incidencias']);
+    // Obra, incidencias y reclamos del cliente.
+    expect(archivos.length).toBeGreaterThanOrEqual(3);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(7);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);

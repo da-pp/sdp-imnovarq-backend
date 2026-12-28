@@ -78,6 +78,27 @@ const enlaceEncargo = (d: Record<string, unknown>, webUrl: string) =>
           url: `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/encargos`,
         };
 
+/** Spec 015: textos de los tipos de incidencia (CA-1.2). */
+const TIPOS_INCIDENCIA: Record<string, string> = {
+  BLOQUEO_TAREA: 'Bloqueo de tarea',
+  PROBLEMA_TECNICO: 'Problema técnico',
+  RECLAMO_CLIENTE: 'Reclamo del cliente',
+  SEGURIDAD_VECINOS: 'Seguridad / vecinos',
+};
+
+/** Spec 015: descripción corta para el email (hasta 200 caracteres). */
+const corta = (v: unknown) => {
+  const s = txt(v);
+  return s.length > 200 ? `${s.slice(0, 199)}…` : s;
+};
+
+/** Spec 015: detalle de la incidencia en la obra (enlace autenticado, H13). */
+const urlIncidencia = (d: Record<string, unknown>, webUrl: string) =>
+  `${webUrl}/obras/${encodeURIComponent(txt(d.obraId))}/incidencias/${encodeURIComponent(txt(d.incidenciaId))}`;
+
+const resumenIncidencia = (d: Record<string, unknown>) =>
+  `${TIPOS_INCIDENCIA[txt(d.tipo)] ?? txt(d.tipo)}: ${corta(d.descripcion)}`;
+
 /** Emails mínimos hasta la spec 018 (plan §4, notificación mínima). */
 export function plantilla(m: Mensaje, webUrl: string): Email {
   const d = m.datos;
@@ -1212,6 +1233,72 @@ export function plantilla(m: Mensaje, webUrl: string): Email {
             : 'La instalación ya puede programarse desde el día de obra siguiente.',
         ],
         enlaceEncargo(d, webUrl),
+      );
+    // Spec 015 (plan §6.7): incidencias. Hasta la 018 solo email (regla 6).
+    case 'INCIDENCIA_CRITICA':
+      return email(
+        `Incidencia crítica en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, se abrió una incidencia crítica en la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+          ...(d.suspender === true
+            ? [
+                `Si hace falta, suspendé la obra en un paso: ${urlIncidencia(d, webUrl)}?suspender=1`,
+              ]
+            : []),
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_ALTA':
+      return email(
+        `Incidencia de criticidad alta en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, se abrió una incidencia de criticidad alta en la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_ASIGNADA':
+      return email(
+        `Te asignaron una incidencia en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, quedaste a cargo de una incidencia de la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+          ...(txt(d.comentario) ? [`Comentario: ${txt(d.comentario)}`] : []),
+          'Cuando la resuelvas, marcala resuelta con una foto y un comentario.',
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_RESUELTA':
+      return email(
+        `Incidencia resuelta en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, ${txt(d.responsable)} marcó resuelta una incidencia de la obra «${txt(d.obra)}».`,
+          resumenIncidencia(d),
+          `Comentario: ${txt(d.comentario)}`,
+          'Revisala y cerrala, o reabrila si sigue el problema.',
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'INCIDENCIA_REABIERTA':
+      return email(
+        `Se reabrió una incidencia en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, la Arquitecta reabrió una incidencia de la obra «${txt(d.obra)}» que tenés a cargo.`,
+          resumenIncidencia(d),
+          `Motivo: ${txt(d.motivo)}`,
+        ],
+        { texto: 'Ver la incidencia', url: urlIncidencia(d, webUrl) },
+      );
+    case 'RECLAMO_CERRADO':
+      // CA-6.5: nunca responsable, criticidad, tarea ni comentarios internos.
+      return email(
+        `Cerramos tu reclamo en «${txt(d.obra)}»`,
+        [
+          `Hola ${txt(d.destinatario)}, cerramos el reclamo de la obra «${txt(d.obra)}»: ${corta(d.descripcion)}`,
+          ...(txt(d.comentario) ? [txt(d.comentario)] : []),
+        ],
+        { texto: 'Ver mis reclamos', url: `${webUrl}/mi-obra/reclamos` },
       );
     case 'OBRA_ASIGNADA':
       return email(

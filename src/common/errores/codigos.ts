@@ -441,6 +441,19 @@ export const CATALOGO_ERRORES = {
     status: 409,
     titulo: 'La tarea ya es la instalación de otro encargo',
   },
+  // Spec 015 (RESPONSABLE_INVALIDO, FOTO_REQUERIDA y ARCHIVO_INVALIDO se reutilizan)
+  INCIDENCIA_MODIFICADA: {
+    status: 409,
+    titulo: 'La incidencia cambió mientras la mirabas; recargala',
+  },
+  TIPO_INCIDENCIA_NO_PERMITIDO: {
+    status: 422,
+    titulo: 'No podés abrir una incidencia de ese tipo',
+  },
+  TAREA_INVALIDA: {
+    status: 422,
+    titulo: 'La tarea no es de esta obra o todavía no se asignó',
+  },
 } as const satisfies Record<string, { status: number; titulo: string }>;
 
 export type CodigoError = keyof typeof CATALOGO_ERRORES;

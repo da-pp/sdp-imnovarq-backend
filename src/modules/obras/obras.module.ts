@@ -37,6 +37,7 @@ import { CronogramaPuertosModule } from '../cronograma/cronograma-puertos.module
 import { TareasPuertosModule } from '../tareas/tareas-puertos.module.js';
 import { DisenoPuertosModule } from '../diseno/diseno-puertos.module.js';
 import { GastosClientePuertosModule } from '../gastos-cliente/gastos-cliente-puertos.module.js';
+import { IncidenciasPuertosModule } from '../incidencias/puertos/incidencias-puertos.module.js';
 
 /** Spec 005: obras, ficha técnica, checklist del cliente y su ciclo de vida. */
 @Module({
@@ -45,6 +46,7 @@ import { GastosClientePuertosModule } from '../gastos-cliente/gastos-cliente-pue
     TareasPuertosModule,
     DisenoPuertosModule,
     GastosClientePuertosModule,
+    IncidenciasPuertosModule,
     ArchivosModule,
     PdfModule,
     BullModule.registerQueue({ name: COLA_OBRAS }),

@@ -10,12 +10,11 @@ export type {
 
 // Spec 007 (T002): lo que la ejecución de tareas necesita de otras specs
 // (spec §9). Cada puerto tenía una implementación nula que no restringe nada;
-// la 009 (materiales) y la 010 (habilitación) ya dan el provider real, la 015
-// (incidencias) lo hará.
+// la 009 (materiales) y la 010 (habilitación) ya dan el provider real. La 015
+// reemplazó el puerto nulo de incidencias por BLOQUEO_TAREAS, que cumple tareas.
 
 export const HABILITACION_CONTRATISTA = 'HabilitacionContratistaPort';
 export const MATERIALES_TAREA = 'MaterialesTareaPort';
-export const INCIDENCIAS_TAREA = 'IncidenciasTareaPort';
 
 /**
  * Legajo completo y documentación vigente (regla 7, CA-2.2) y gremio (CA-2.1):
@@ -42,10 +41,29 @@ export interface MaterialesTareaPort {
   entregados(tareaId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
 }
 
-/** Incidencias de bloqueo (CA-8.1, CA-8.2): spec 015. Hasta entonces, bloqueo manual (CA-8.3). */
-export interface IncidenciasTareaPort {
-  /** Incidencia de bloqueo abierta sobre la tarea, si la hay. */
-  bloqueoAbierto(tareaId: string): Promise<{ incidenciaId: string } | null>;
+/**
+ * Spec 015 (plan §6.4, regla 4): la incidencia `Bloqueo de tarea` bloquea y
+ * desbloquea la tarea dentro de su propia transacción. Lo implementa
+ * `BloqueoTareasReal` en TareasPuertosModule.
+ */
+export const BLOQUEO_TAREAS = 'BloqueoTareasPort';
+
+export interface BloqueoTareasPort {
+  /** 015 CA-4.1 y CA-4.3: EN_CURSO → BLOQUEADA (obra EN_CURSO); 409 TRANSICION_INVALIDA si no. */
+  bloquear(
+    tx: Prisma.TransactionClient,
+    d: {
+      tareaId: string;
+      incidenciaId: string;
+      motivo: string;
+      usuarioId: string;
+    },
+  ): Promise<void>;
+  /** 015 CA-4.2: cierra el bloqueo de esa incidencia; false si ya no estaba (reasignada o cancelada, H6). */
+  desbloquear(
+    tx: Prisma.TransactionClient,
+    d: { incidenciaId: string; usuarioId: string; comentario: string | null },
+  ): Promise<boolean>;
 }
 
 @Injectable()
@@ -54,19 +72,3 @@ export class MaterialesTareaNulo implements MaterialesTareaPort {
     return Promise.resolve(true);
   }
 }
-
-@Injectable()
-export class IncidenciasTareaNulas implements IncidenciasTareaPort {
-  bloqueoAbierto(): Promise<{ incidenciaId: string } | null> {
-    return Promise.resolve(null);
-  }
-}
-
-/**
- * Providers por defecto del módulo de tareas. MATERIALES_TAREA lo da la 009
- * (MaterialesPuertosModule) y HABILITACION_CONTRATISTA la 010
- * (LegajosPuertosModule).
- */
-export const PUERTOS_TAREAS = [
-  { provide: INCIDENCIAS_TAREA, useClass: IncidenciasTareaNulas },
-];

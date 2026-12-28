@@ -53,9 +53,16 @@ export class ConsultasTareas {
         items: {
           include: { item: { select: { descripcion: true, unidad: true } } },
         },
-        bloqueos: { where: { desbloqueadaEn: null }, take: 1 },
+        bloqueos: {
+          where: { desbloqueadaEn: null },
+          take: 1,
+          include: {
+            incidencia: { select: { abiertaPor: true, responsableId: true } },
+          },
+        },
       },
     });
+    const b = t.bloqueos[0];
     const base = {
       id: t.id,
       titulo: t.titulo,
@@ -87,10 +94,19 @@ export class ConsultasTareas {
       })),
       direccion: t.obra.ficha?.direccion ?? null,
       horariosPermitidos: t.obra.ficha?.horariosPermitidos ?? [],
-      bloqueo: t.bloqueos[0]
+      bloqueo: b
         ? {
-            motivo: t.bloqueos[0].motivo,
-            desde: t.bloqueos[0].bloqueadaEn.toISOString(),
+            motivo: b.motivo,
+            desde: b.bloqueadaEn.toISOString(),
+            incidenciaId: b.incidenciaId,
+            // 015 RF-6 (T016 R6): la Arquitecta ve todas; el contratista, si
+            // la abrió o la tiene asignada (si no, la incidencia le da 404).
+            incidenciaVisible:
+              !!b.incidencia &&
+              (u.perfil === 'ARQUITECTA' ||
+                (u.perfil === 'CONTRATISTA' &&
+                  (b.incidencia.responsableId === u.id ||
+                    b.incidencia.abiertaPor === u.id))),
           }
         : null,
     };

@@ -937,3 +937,123 @@ describe('plantillas de encargos a terceros (014, plan §6.9)', () => {
     expect(e.texto).not.toMatch(/costo|margen|proveedor/i);
   });
 });
+
+describe('plantillas de incidencias (015, plan §6.7)', () => {
+  const generar = (tipo: Mensaje['tipo'], datos: Record<string, unknown>) =>
+    plantilla({ tipo, para: 'a@a.test', datos }, WEB);
+  const sinHuecos = (e: { asunto: string; texto: string; html: string }) => {
+    expect(e.asunto).not.toBe('');
+    expect(e.texto).not.toMatch(/undefined|null|NaN|object Object/);
+    expect(e.html).not.toMatch(/undefined|null|NaN|object Object/);
+  };
+  const DETALLE = `${WEB}/obras/o-1/incidencias/i-1`;
+  const base = {
+    destinatario: 'Dana',
+    incidenciaId: 'i-1',
+    obraId: 'o-1',
+    obra: 'Casa Belgrano',
+    tipo: 'SEGURIDAD_VECINOS',
+    descripcion: 'Se cayó un andamio sobre la medianera',
+  };
+
+  it('la Crítica con la obra en curso lleva el enlace para suspender en un paso (CA-2.1, H13)', () => {
+    const e = generar('INCIDENCIA_CRITICA', { ...base, suspender: true });
+    sinHuecos(e);
+    expect(e.asunto).toMatch(/crítica/i);
+    expect(e.asunto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('Seguridad / vecinos');
+    expect(e.texto).toContain('Se cayó un andamio');
+    expect(e.texto).toContain(DETALLE);
+    expect(e.texto).toContain(`${DETALLE}?suspender=1`);
+  });
+
+  it('la Crítica sin obra en curso no lleva el enlace para suspender', () => {
+    const e = generar('INCIDENCIA_CRITICA', { ...base, suspender: false });
+    sinHuecos(e);
+    expect(e.texto).toContain(DETALLE);
+    expect(e.texto).not.toContain('suspender=1');
+  });
+
+  it('la descripción larga se recorta', () => {
+    const e = generar('INCIDENCIA_ALTA', {
+      ...base,
+      descripcion: 'x'.repeat(500),
+    });
+    sinHuecos(e);
+    expect(e.texto).not.toContain('x'.repeat(201));
+    expect(e.texto).toContain('…');
+  });
+
+  it('la Alta lleva tipo, obra, descripción y el detalle (CA-2.2)', () => {
+    const e = generar('INCIDENCIA_ALTA', {
+      ...base,
+      tipo: 'PROBLEMA_TECNICO',
+    });
+    sinHuecos(e);
+    expect(e.asunto).toContain('Casa Belgrano');
+    expect(e.texto).toContain('Problema técnico');
+    expect(e.texto).toContain(DETALLE);
+    expect(e.texto).not.toContain('suspender=1');
+  });
+
+  it('la asignación avisa al responsable con el comentario, si lo hay (CA-3.1)', () => {
+    const e = generar('INCIDENCIA_ASIGNADA', {
+      ...base,
+      tipo: 'BLOQUEO_TAREA',
+      comentario: 'Revisá la cañería',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Hola Dana');
+    expect(e.texto).toContain('Bloqueo de tarea');
+    expect(e.texto).toContain('Revisá la cañería');
+    expect(e.texto).toContain(DETALLE);
+    const sin = generar('INCIDENCIA_ASIGNADA', { ...base, comentario: null });
+    sinHuecos(sin);
+  });
+
+  it('la resolución avisa a la Arquitecta para que la revise y la cierre (CA-3.2)', () => {
+    const e = generar('INCIDENCIA_RESUELTA', {
+      ...base,
+      responsable: 'Juan Gómez',
+      comentario: 'Se apuntaló',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Juan Gómez');
+    expect(e.texto).toContain('Se apuntaló');
+    expect(e.texto).toMatch(/cerrala/i);
+    expect(e.texto).toContain(DETALLE);
+  });
+
+  it('la reapertura avisa al responsable con el motivo (CA-3.3)', () => {
+    const e = generar('INCIDENCIA_REABIERTA', {
+      ...base,
+      motivo: 'Sigue filtrando',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Motivo: Sigue filtrando');
+    expect(e.texto).toContain(DETALLE);
+  });
+
+  it('el reclamo cerrado va al portal con el comentario visible y sin datos internos (CA-6.5)', () => {
+    const e = generar('RECLAMO_CERRADO', {
+      destinatario: 'Ana',
+      incidenciaId: 'i-1',
+      obraId: 'o-1',
+      obra: 'Casa Belgrano',
+      descripcion: 'Mancha de humedad en el living',
+      comentario: 'Se cambió la membrana',
+    });
+    sinHuecos(e);
+    expect(e.texto).toContain('Mancha de humedad');
+    expect(e.texto).toContain('Se cambió la membrana');
+    expect(e.texto).toContain(`${WEB}/mi-obra/reclamos`);
+    expect(e.texto).not.toMatch(/responsable|criticidad|tarea/i);
+    const sin = generar('RECLAMO_CERRADO', {
+      destinatario: 'Ana',
+      obra: 'Casa Belgrano',
+      descripcion: 'Mancha',
+      comentario: null,
+    });
+    sinHuecos(sin);
+  });
+});

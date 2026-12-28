@@ -19,8 +19,6 @@ import {
   aceptacion,
   type ConMotivo,
   conMotivo,
-  type Desbloqueo,
-  desbloqueo,
   type SoloVersion,
   soloVersion,
 } from '../esquemas.js';
@@ -129,46 +127,5 @@ export class EjecucionController {
     @Actual() u: UsuarioActual,
   ) {
     return this.ejecucion.iniciar(u, tareaId, cuerpo);
-  }
-
-  @Post('tareas/:id/bloquear')
-  @HttpCode(200)
-  @Requiere('tareas', 'EDITAR')
-  @Devuelve(r.transicion)
-  @Errores(
-    'NO_ENCONTRADO',
-    'VALIDACION',
-    'TRANSICION_INVALIDA',
-    'TAREA_MODIFICADA',
-  )
-  @ApiOperation({
-    summary:
-      'Bloquea la tarea en curso con motivo (contratista o Arquitecta); el cronograma se mueve (CA-8.3, CA-8.4)',
-  })
-  bloquear(
-    @Param('id', id) tareaId: string,
-    @Body({ schema: conMotivo }) cuerpo: ConMotivo,
-    @Actual() u: UsuarioActual,
-  ) {
-    return this.ejecucion.bloquear(u, tareaId, cuerpo);
-  }
-
-  @Post('tareas/:id/desbloquear')
-  @HttpCode(200)
-  @Requiere('tareas', 'EDITAR')
-  @Devuelve(r.transicion)
-  @Errores(
-    'NO_ENCONTRADO',
-    'SIN_PERMISO',
-    'TRANSICION_INVALIDA',
-    'TAREA_MODIFICADA',
-  )
-  @ApiOperation({ summary: 'Desbloquea la tarea; solo la Arquitecta (CA-8.3)' })
-  desbloquear(
-    @Param('id', id) tareaId: string,
-    @Body({ schema: desbloqueo }) cuerpo: Desbloqueo,
-    @Actual() u: UsuarioActual,
-  ) {
-    return this.ejecucion.desbloquear(u, tareaId, cuerpo);
   }
 }
