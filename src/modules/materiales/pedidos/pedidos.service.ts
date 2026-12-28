@@ -167,6 +167,21 @@ export class PedidosMaterial {
   /** CA-1.1: los ítems de la tarea como sugerencia de material (sin precios). */
   async sugerencias(u: UsuarioActual, tareaId: string) {
     await this.acceso.tarea(u, tareaId);
+    // T028: en un encargo, lo que incluye la partida (o sus viñetas, o su título).
+    const t = await this.prisma.tarea.findUniqueOrThrow({
+      where: { id: tareaId },
+      select: {
+        partida: { select: { titulo: true, incluye: true, vinietas: true } },
+      },
+    });
+    const dePartida = t.partida
+      ? (t.partida.incluye.length
+          ? t.partida.incluye
+          : t.partida.vinietas.length
+            ? t.partida.vinietas
+            : [t.partida.titulo]
+        ).map((material) => ({ material, unidad: '' }))
+      : [];
     const items = await this.prisma.tareaItem.findMany({
       where: { tareaId },
       select: {
@@ -177,6 +192,7 @@ export class PedidosMaterial {
     const vistos = new Set<string>();
     return items
       .map((i) => ({ material: i.item.descripcion, unidad: i.item.unidad }))
+      .concat(dePartida)
       .filter((s) => {
         const k = `${s.material}|${s.unidad}`;
         if (vistos.has(k)) return false;

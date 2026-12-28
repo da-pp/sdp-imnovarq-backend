@@ -137,6 +137,37 @@ describe('Pedidos de material (RF-1, RF-2)', () => {
     expect(JSON.stringify(r.body)).not.toMatch(/precio|costo/i);
   });
 
+  it('en un encargo sugiere lo que incluye la partida (CA-1.1, T028)', async () => {
+    const o = await api.obraConPedidos();
+    const partida = await ctx.prisma.partida.create({
+      data: {
+        presupuestoId: o.presupuesto.id,
+        numero: 93,
+        titulo: 'Placard del dormitorio',
+        vinietas: ['Placard de melamina'],
+        incluye: ['Herrajes', 'Correderas'],
+        noIncluye: [],
+        costo: '50',
+        precio: '100',
+        estado: 'ACEPTADA',
+      },
+    });
+    await ctx.prisma.tareaItem.deleteMany({ where: { tareaId: o.tareaId } });
+    await ctx.prisma.tarea.update({
+      where: { id: o.tareaId },
+      data: { partidaId: partida.id },
+    });
+    const r = await api.get(
+      `/tareas/${o.tareaId}/sugerencias-material`,
+      o.contratista,
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toEqual([
+      { material: 'Herrajes', unidad: '' },
+      { material: 'Correderas', unidad: '' },
+    ]);
+  });
+
   it('la Arquitecta ve los pendientes por obra, edita la cantidad (queda la original y se audita) y aprueba (CA-2.1, CA-2.2)', async () => {
     const { obra, pedidoIds } = await api.obraConPedidos();
     const p = await api.get('/materiales/pendientes');
