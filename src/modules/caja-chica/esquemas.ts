@@ -88,3 +88,15 @@ export const nuevoReintegro = z.strictObject({
   comprobanteId,
 });
 export type NuevoReintegro = z.infer<typeof nuevoReintegro>;
+
+/** GET /caja-chica/gastos/:id/recibo?miniatura=true. */
+export const filtroRecibo = z.strictObject({
+  miniatura: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true')
+    .describe(
+      'La miniatura WebP de la foto (404 mientras se genera o si es PDF)',
+    ),
+});
+export type FiltroRecibo = z.infer<typeof filtroRecibo>;

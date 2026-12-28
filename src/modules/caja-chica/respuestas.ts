@@ -141,3 +141,46 @@ export const responsablesPosibles = esquema(
   z.array(responsable),
   'Usuarios que pueden ser responsables de un fondo (regla 6)',
 );
+
+export const gasto = esquema(
+  'GastoCajaChica',
+  gastoBase,
+  'Gasto de caja chica (plan §6.4)',
+);
+
+export const gastoCargado = esquema(
+  'GastoCajaChicaCargado',
+  z.strictObject({ gasto: gastoBase, resumen: resumenFondo }),
+  'Gasto cargado, con la advertencia superaSaldo, y resumen actualizado del fondo (CA-2.1, CA-2.3)',
+);
+
+export const pendientes = esquema(
+  'PendientesCajaChica',
+  z.array(
+    z.strictObject({
+      obra: z.strictObject({ id: z.uuid(), nombre: z.string() }),
+      fondoId: z.uuid(),
+      saldo: pesos,
+      gastos: z.array(
+        gastoBase.pick({
+          id: true,
+          concepto: true,
+          monto: true,
+          fecha: true,
+          proveedor: true,
+          superaSaldo: true,
+          saldoTrasCarga: true,
+          cargadoPor: true,
+          version: true,
+        }),
+      ),
+    }),
+  ),
+  'Gastos por obra: Cargado para la Arquitecta (CA-2.2), Aprobado por reintegrar para Administración (CA-4.1); el resto, vacío',
+);
+
+export const reintegroRegistrado = esquema(
+  'ReintegroCajaChicaRegistrado',
+  z.strictObject({ reintegro: reintegroBase, resumen: resumenFondo }),
+  'Reintegro registrado y resumen actualizado del fondo (CA-4.1, CA-4.2)',
+);
