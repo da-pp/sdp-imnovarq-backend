@@ -9,6 +9,7 @@ import type { EstadoTarea } from '../../tareas/dominio/estados.js';
 export const ENTREGAS_TAREA = 'EntregasTareaPort';
 export const DISPONIBILIDAD_CONTRATISTA = 'DisponibilidadContratistaPort';
 export const EJECUCION_TAREAS = 'EjecucionTareasPort';
+export const ENTREGAS_ENCARGO = 'EntregasEncargoPort';
 
 /** Día "AAAA-MM-DD", sin hora ni zona. */
 export type Dia = string;
@@ -33,6 +34,39 @@ export type EntregaDeSemana = {
   recibe: 'CONTRATISTA' | 'ENCARGADO' | 'CLIENTE' | 'ARQUITECTA';
   descripcion: string;
 };
+
+/** Hito de entrega de un encargo a terceros en el Gantt (spec 014, CA-2.2, CA-3.3). */
+export type HitoEntregaEncargo = {
+  encargoId: string;
+  titulo: string;
+  /** El día de recepción si llegó; si no, la fecha vigente. */
+  fecha: Dia;
+  entregado: boolean;
+  /** Tareas de instalación: de partida más las vinculadas a mano. */
+  tareaIds: string[];
+};
+
+/** Una entrega de encargo en la semana de la Arquitecta (spec 014, CA-3.2). */
+export type EntregaEncargoDeSemana = {
+  encargoId: string;
+  obraId: string;
+  obra: string;
+  titulo: string;
+  fecha: Dia;
+  desde: string | null;
+  hasta: string | null;
+  entregado: boolean;
+};
+
+/** Entregas de encargos a terceros (spec 014; CA-2.2, CA-3.2, CA-3.3). */
+export interface EntregasEncargoPort {
+  /** Primer día posible de cada tarea de instalación (día siguiente a la entrega vigente); sin entrada = sin restricción. */
+  primerDia(tareaIds: string[]): Promise<Map<string, Dia>>;
+  /** Hitos de entrega de la obra: los encargos con fecha. */
+  hitos(obraId: string): Promise<HitoEntregaEncargo[]>;
+  /** Entregas de encargo de la semana de la Arquitecta. */
+  entregasEntre(desde: Dia, hasta: Dia): Promise<EntregaEncargoDeSemana[]>;
+}
 
 /** Disponibilidad y legajo de contratistas (spec 010; RF-5). */
 export interface DisponibilidadContratistaPort {
@@ -65,6 +99,19 @@ export class EntregasTareaNulo implements EntregasTareaPort {
 }
 
 @Injectable()
+export class EntregasEncargoNulo implements EntregasEncargoPort {
+  primerDia(): Promise<Map<string, Dia>> {
+    return Promise.resolve(new Map());
+  }
+  hitos(): Promise<HitoEntregaEncargo[]> {
+    return Promise.resolve([]);
+  }
+  entregasEntre(): Promise<EntregaEncargoDeSemana[]> {
+    return Promise.resolve([]);
+  }
+}
+
+@Injectable()
 export class DisponibilidadContratistaNulo implements DisponibilidadContratistaPort {
   disponible(): Promise<boolean> {
     return Promise.resolve(true);
@@ -89,7 +136,7 @@ export class EjecucionTareasNulo implements EjecucionTareasPort {
   }
 }
 
-/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule) y ENTREGAS_TAREA la 009 (MaterialesPuertosModule). */
+/** Providers por defecto, para el módulo del cronograma. EJECUCION_TAREAS lo da la 007 (TareasPuertosModule), ENTREGAS_TAREA la 009 (MaterialesPuertosModule) y ENTREGAS_ENCARGO la 014 (EncargosPuertosModule). */
 export const PUERTOS_CRONOGRAMA = [
   {
     provide: DISPONIBILIDAD_CONTRATISTA,

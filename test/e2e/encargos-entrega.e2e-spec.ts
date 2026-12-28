@@ -259,6 +259,18 @@ describe('Encargos: entrega e instalación (RF-3)', () => {
       { timeoutMs: 10_000 },
     );
     expect(await api.inicio(e.obra.id, placares)).toBe('2027-03-09');
+    // Obra planificada en firme (006 S8): sin línea base el cliente no recibe
+    // el fin cambiado, tampoco en un atraso de la 009 (T010).
+    await ctx.prisma.lineaBase.create({
+      data: {
+        obraId: e.obra.id,
+        numero: 1,
+        tipo: 'INICIO',
+        motivo: 'Inicio de obra',
+        origen: `e2e-encargos-${randomUUID()}`,
+        snapshot: { tareas: [], etapas: [] },
+      },
+    });
     const movidasAntes = ctx.dobles.notificador.de(
       contratista.email,
       'TAREAS_REPROGRAMADAS',

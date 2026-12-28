@@ -6,6 +6,10 @@ import {
   type EventoEntrega,
   EVENTOS_QUE_RECALCULAN,
 } from '../../materiales/eventos.js';
+import {
+  EVENTOS_ENCARGO_QUE_RECALCULAN,
+  type EventoEncargo,
+} from '../../encargos/eventos.js';
 import { EVENTOS_OBRAS } from '../../obras/eventos.js';
 import { computarBloqueos } from '../../tareas/bloqueos.js';
 import { EVENTOS_TAREAS, type EventoTarea } from '../../tareas/eventos.js';
@@ -59,6 +63,24 @@ export class RecalculosExternos {
     if (!r) {
       // Obra suspendida o sin cronograma: no se recalcula (009 T030).
       this.logger.warn(`Entrega sin recálculo: obra ${obraId} no recalculable`);
+      return;
+    }
+    await this.alertas.avisarConflictos(obraId, r.resultado.conflictos);
+  }
+
+  /**
+   * 014 CA-3.3 y CA-3.4: activar un encargo, reprogramar o recibir su entrega
+   * o cambiar su instalación mueve el primer día de las tareas de instalación;
+   * las sucesoras se corren y los avisos salen como un atraso de la 009.
+   */
+  @OnOutboxMessage([...EVENTOS_ENCARGO_QUE_RECALCULAN], {
+    consumer: 'cronograma',
+  })
+  async alCambiarEncargo({ obraId }: EventoEncargo): Promise<void> {
+    const r = await this.cambios.recalcular(obraId, MOTIVOS_CLIENTE.ENCARGO);
+    if (!r) {
+      // Obra suspendida o sin cronograma todavía: la generación ya ve el puerto.
+      this.logger.warn(`Encargo sin recálculo: obra ${obraId} no recalculable`);
       return;
     }
     await this.alertas.avisarConflictos(obraId, r.resultado.conflictos);

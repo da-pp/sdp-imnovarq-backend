@@ -1,9 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Outbox } from '@nestjs/outbox';
 import type { ContextoPeticion } from '../../../common/contexto.js';
+import { ErrorNegocio } from '../../../common/errores/error-negocio.js';
+import { RELOJ, type RelojPort } from '../../../common/puertos.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infraestructura/prisma.service.js';
 import { AuditoriaService } from '../../auditoria/auditoria.service.js';
 import type { UsuarioActual } from '../../auth/sesion-actual.js';
+import { aDiaONull, aFecha } from '../../cronograma/dias.js';
 import {
   CUOTAS_PRESUPUESTO,
   type CuotasPresupuestoPort,
@@ -12,9 +16,37 @@ import {
   PROVEEDORES,
   type ProveedoresPort,
 } from '../../proveedores/puertos/proveedores.js';
-import { AccesoEncargos, exigirArquitecta, exigirLector } from '../acceso.js';
-import type { CambioProveedor } from '../esquemas.js';
-import { bloquearEncargo } from '../transiciones.js';
+import {
+  AccesoEncargos,
+  exigirArquitecta,
+  exigirLector,
+  exigirOperador,
+  rol,
+} from '../acceso.js';
+import { transicionEncargo } from '../dominio/estados.js';
+import {
+  admiteInstalacion,
+  admiteRecibir,
+  admiteReprogramar,
+} from '../dominio/obra.js';
+import type {
+  CambioProveedor,
+  Instalaciones,
+  Recepcion,
+  Reprogramacion,
+} from '../esquemas.js';
+import { diaEnArgentina } from '../fechas.js';
+import {
+  claveObraEncargos,
+  type EventoEncargo,
+  type EventoEntregaReprogramada,
+  EVENTOS_ENCARGOS,
+} from '../eventos.js';
+import {
+  bloquearEncargo,
+  bloquearObraCompartida,
+  registrarCambio,
+} from '../transiciones.js';
 import {
   type EncargoCompleto,
   type Extras,
@@ -39,6 +71,8 @@ export class EncargosService {
     private readonly auditoria: AuditoriaService,
     @Inject(CUOTAS_PRESUPUESTO) private readonly cuotas: CuotasPresupuestoPort,
     @Inject(PROVEEDORES) private readonly proveedores: ProveedoresPort,
+    private readonly outbox: Outbox<Tx>,
+    @Inject(RELOJ) private readonly reloj: RelojPort,
   ) {}
 
   /** Puertos y tablas ajenas que arman las vistas de varios encargos. */
@@ -169,6 +203,261 @@ export class EncargosService {
         tx,
       );
     });
+    return this.vista(u, id);
+  }
+
+  /** La transición del encargo según la máquina (rol antes que estado). */
+  private exigirTransicion(
+    u: UsuarioActual,
+    estado: Parameters<typeof transicionEncargo>[0],
+    accion: Parameters<typeof transicionEncargo>[1],
+  ) {
+    const t = transicionEncargo(estado, accion, rol(u) ?? 'CLI');
+    if (!t.ok) throw new ErrorNegocio(t.error);
+    return t.a;
+  }
+
+  /**
+   * PATCH /encargos/:id/entrega (CA-3.2, CA-3.4, H6): programar o reprogramar
+   * con motivo, por la Arquitecta o Administración, con la obra Pendiente de
+   * inicio, En curso o Suspendida. Historial con la fecha anterior y la nueva,
+   * auditoría y `encargos.entrega-reprogramada` (el cronograma recalcula).
+   */
+  async reprogramar(
+    u: UsuarioActual,
+    encargoId: string,
+    c: Reprogramacion,
+    contexto?: ContextoPeticion,
+  ) {
+    exigirOperador(u);
+    const { encargoId: id, obra } = await this.acceso.encargoConObra(
+      u,
+      encargoId,
+    );
+    await this.prisma.$transaction(async (tx) => {
+      const estadoObra = await bloquearObraCompartida(tx, obra.id);
+      if (!admiteReprogramar(estadoObra))
+        throw new ErrorNegocio(
+          'TRANSICION_INVALIDA',
+          'La obra ya no admite cambios en la entrega',
+        );
+      const e = await bloquearEncargo(tx, id, c.version);
+      const a = this.exigirTransicion(u, e.estado, 'REPROGRAMAR');
+      const anterior = aDiaONull(e.fechaEntrega);
+      await tx.encargo.update({
+        where: { id },
+        data: {
+          fechaEntrega: aFecha(c.fecha),
+          franjaDesde: c.desde ?? null,
+          franjaHasta: c.hasta ?? null,
+          version: { increment: 1 },
+        },
+      });
+      await registrarCambio(tx, id, {
+        de: e.estado,
+        a,
+        fechaAnterior: e.fechaEntrega,
+        fechaNueva: aFecha(c.fecha),
+        motivo: c.motivo,
+        usuarioId: u.id,
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'ENCARGO_ENTREGA_REPROGRAMADA',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'encargo',
+          entidadId: id,
+          obraId: obra.id,
+          detalle: {
+            fechaAnterior: anterior,
+            fechaNueva: c.fecha,
+            desde: c.desde ?? null,
+            hasta: c.hasta ?? null,
+            motivo: c.motivo,
+          },
+        },
+        tx,
+      );
+      await this.outbox.add(tx, {
+        topic: EVENTOS_ENCARGOS.entregaReprogramada,
+        key: claveObraEncargos(obra.id),
+        payload: {
+          obraId: obra.id,
+          encargoId: id,
+          fechaAnterior: anterior,
+          fechaNueva: c.fecha,
+          usuarioId: u.id,
+        } satisfies EventoEntregaReprogramada,
+      });
+    });
+    this.outbox.notify();
+    return this.vista(u, id);
+  }
+
+  /**
+   * POST /encargos/:id/recibir (H6): EN_FABRICACION → ENTREGADO con la fecha
+   * de hoy o anterior (Argentina); la obra no Cancelada. No habilita cuotas
+   * (H8). Auditoría y `encargos.entrega-recibida`.
+   */
+  async recibir(
+    u: UsuarioActual,
+    encargoId: string,
+    c: Recepcion,
+    contexto?: ContextoPeticion,
+  ) {
+    exigirOperador(u);
+    const ahora = this.reloj.ahora();
+    const hoy = diaEnArgentina(ahora);
+    const fecha = c.fecha ?? hoy;
+    if (fecha > hoy)
+      throw new ErrorNegocio('VALIDACION', 'fecha: no puede ser futura');
+    const { encargoId: id, obra } = await this.acceso.encargoConObra(
+      u,
+      encargoId,
+    );
+    await this.prisma.$transaction(async (tx) => {
+      const estadoObra = await bloquearObraCompartida(tx, obra.id);
+      if (!admiteRecibir(estadoObra))
+        throw new ErrorNegocio(
+          'TRANSICION_INVALIDA',
+          'Con la obra cancelada no se recibe la entrega',
+        );
+      const e = await bloquearEncargo(tx, id, c.version);
+      const a = this.exigirTransicion(u, e.estado, 'RECIBIR');
+      await tx.encargo.update({
+        where: { id },
+        data: {
+          estado: a,
+          entregadoEn: ahora,
+          entregadoDia: aFecha(fecha),
+          recibidoPor: u.id,
+          version: { increment: 1 },
+        },
+      });
+      await registrarCambio(tx, id, {
+        de: e.estado,
+        a,
+        fechaAnterior: e.fechaEntrega,
+        fechaNueva: aFecha(fecha),
+        usuarioId: u.id,
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'ENCARGO_ENTREGADO',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'encargo',
+          entidadId: id,
+          obraId: obra.id,
+          detalle: { fecha },
+        },
+        tx,
+      );
+      await this.outbox.add(tx, {
+        topic: EVENTOS_ENCARGOS.entregaRecibida,
+        key: claveObraEncargos(obra.id),
+        payload: {
+          obraId: obra.id,
+          encargoId: id,
+          usuarioId: u.id,
+        } satisfies EventoEncargo,
+      });
+    });
+    this.outbox.notify();
+    return this.vista(u, id);
+  }
+
+  /**
+   * PUT /encargos/:id/instalaciones (CA-3.2, H5): la Arquitecta reemplaza los
+   * vínculos manuales. Cada tarea es de la obra y no está cancelada (si no,
+   * 422 INSTALACION_INVALIDA) ni vinculada a otro encargo (409). Auditoría y
+   * `encargos.instalaciones-cambiadas` (el cronograma recalcula).
+   */
+  async vincular(
+    u: UsuarioActual,
+    encargoId: string,
+    c: Instalaciones,
+    contexto?: ContextoPeticion,
+  ) {
+    exigirArquitecta(u);
+    const { encargoId: id, obra } = await this.acceso.encargoConObra(
+      u,
+      encargoId,
+    );
+    await this.prisma.$transaction(async (tx) => {
+      const estadoObra = await bloquearObraCompartida(tx, obra.id);
+      if (!admiteInstalacion(estadoObra))
+        throw new ErrorNegocio(
+          'TRANSICION_INVALIDA',
+          'Con la obra cancelada no se cambia la instalación',
+        );
+      await bloquearEncargo(tx, id, c.version);
+      const tareas = c.tareaIds.length
+        ? await tx.tarea.findMany({
+            where: { id: { in: c.tareaIds } },
+            select: {
+              id: true,
+              obraId: true,
+              estado: true,
+              instalacionEncargo: { select: { encargoId: true } },
+            },
+          })
+        : [];
+      if (
+        tareas.length !== c.tareaIds.length ||
+        tareas.some((t) => t.obraId !== obra.id || t.estado === 'CANCELADA')
+      )
+        throw new ErrorNegocio('INSTALACION_INVALIDA');
+      if (
+        tareas.some(
+          (t) => t.instalacionEncargo && t.instalacionEncargo.encargoId !== id,
+        )
+      )
+        throw new ErrorNegocio('INSTALACION_EN_OTRO_ENCARGO');
+      const antes = await tx.encargoInstalacion.findMany({
+        where: { encargoId: id },
+        select: { tareaId: true },
+      });
+      await tx.encargoInstalacion.deleteMany({ where: { encargoId: id } });
+      if (c.tareaIds.length)
+        await tx.encargoInstalacion.createMany({
+          data: c.tareaIds.map((tareaId) => ({
+            encargoId: id,
+            tareaId,
+            vinculadaPor: u.id,
+          })),
+        });
+      await tx.encargo.update({
+        where: { id },
+        data: { version: { increment: 1 } },
+      });
+      await this.auditoria.registrar(
+        {
+          accion: 'ENCARGO_INSTALACIONES',
+          usuarioId: u.id,
+          contexto,
+          entidad: 'encargo',
+          entidadId: id,
+          obraId: obra.id,
+          detalle: {
+            antes: antes.map((x) => x.tareaId),
+            despues: c.tareaIds,
+          },
+        },
+        tx,
+      );
+      await this.outbox.add(tx, {
+        topic: EVENTOS_ENCARGOS.instalacionesCambiadas,
+        key: claveObraEncargos(obra.id),
+        payload: {
+          obraId: obra.id,
+          encargoId: id,
+          usuarioId: u.id,
+        } satisfies EventoEncargo,
+      });
+    });
+    this.outbox.notify();
     return this.vista(u, id);
   }
 }

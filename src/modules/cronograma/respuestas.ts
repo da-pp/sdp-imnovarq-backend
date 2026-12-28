@@ -134,6 +134,19 @@ export const cronograma = esquema(
         desvioDias: z.number().int().nullable(),
       })
       .nullable(),
+    entregasEncargo: z
+      .array(
+        z.strictObject({
+          encargoId: z.uuid(),
+          titulo: z.string(),
+          fecha: dia,
+          entregado: z.boolean(),
+          tareaIds: z.array(z.uuid()),
+        }),
+      )
+      .describe(
+        '014 CA-2.2, CA-3.3: hitos de entrega de los encargos a terceros',
+      ),
   }),
 );
 
@@ -224,6 +237,16 @@ export const lineaDeTiempo = esquema(
         motivo: z.string().describe('Texto por tipo (plan S4)'),
       }),
     ),
+    entregasEncargo: z
+      .array(
+        z.strictObject({
+          titulo: z.string(),
+          fecha: dia,
+          entregado: z.boolean(),
+        }),
+      )
+      .optional()
+      .describe('014 CA-2.2: entregas de encargos; no viene para el diseñador'),
   }),
 );
 
@@ -259,6 +282,20 @@ export const semanaObras = esquema(
         descripcion: z.string(),
       }),
     ),
+    entregasEncargo: z
+      .array(
+        z.strictObject({
+          encargoId: z.uuid(),
+          obraId: z.uuid(),
+          obra: z.string(),
+          titulo: z.string(),
+          fecha: dia,
+          desde: z.string().nullable(),
+          hasta: z.string().nullable(),
+          entregado: z.boolean(),
+        }),
+      )
+      .describe('014 CA-3.2: entregas de encargos a terceros de la semana'),
   }),
 );
 

@@ -7,7 +7,12 @@ import type {
   TareaEntrada,
 } from '../motor/programar.js';
 import { aDia, aDiaONull } from '../dias.js';
-import { ENTREGAS_TAREA, type EntregasTareaPort } from '../puertos/puertos.js';
+import {
+  ENTREGAS_ENCARGO,
+  ENTREGAS_TAREA,
+  type EntregasEncargoPort,
+  type EntregasTareaPort,
+} from '../puertos/puertos.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -50,6 +55,7 @@ export function tramosSuspendidos(
 export class LectorCronograma {
   constructor(
     @Inject(ENTREGAS_TAREA) private readonly entregas: EntregasTareaPort,
+    @Inject(ENTREGAS_ENCARGO) private readonly encargos: EntregasEncargoPort,
   ) {}
 
   /**
@@ -80,7 +86,18 @@ export class LectorCronograma {
       where: { fecha: { gte: cron.inicioPrevisto } },
       select: { fecha: true },
     });
-    const entregas = await this.entregas.fechaEntrega(tareas.map((t) => t.id));
+    const ids = tareas.map((t) => t.id);
+    const [materiales, encargos] = await Promise.all([
+      this.entregas.fechaEntrega(ids),
+      this.encargos.primerDia(ids),
+    ]);
+    // Spec 014 (CA-3.3, plan §6.7): gana el día mayor entre la entrega de
+    // materiales (009) y el día siguiente a la entrega del encargo.
+    const entrega = (id: string): Dia | null => {
+      const m = materiales.get(id) ?? null;
+      const e = encargos.get(id) ?? null;
+      return m && e ? (m > e ? m : e) : (m ?? e);
+    };
     const contratistas = [
       ...new Set(tareas.map((t) => t.contratistaPrevistoId).filter(Boolean)),
     ] as string[];
@@ -115,7 +132,7 @@ export class LectorCronograma {
         modalidad: t.modalidad,
         ruidosa: t.ruidosa,
         noAntesDe: aDiaONull(t.noAntesDe),
-        entrega: entregas.get(t.id) ?? null,
+        entrega: entrega(t.id),
         contratistaId: t.contratistaPrevistoId,
       })),
       dependencias: deps.map((d) => ({
