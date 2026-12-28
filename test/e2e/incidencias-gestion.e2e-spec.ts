@@ -337,7 +337,7 @@ describe('Gestionar una incidencia (RF-3)', () => {
         api.cerrar(i.id, arq, { version: v }),
         api.cerrar(i.id, arq, { version: v }),
       ]);
-      expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(rs.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409]);
       expect(
         await ctx.prisma.eventoIncidencia.count({
           where: { incidenciaId: i.id, accion: 'CERRAR' },
