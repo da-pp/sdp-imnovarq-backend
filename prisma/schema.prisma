@@ -105,27 +105,34 @@ model Usuario {
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdById  String?       @map("created_by") @db.Uuid
 
-  sesiones             Sesion[]
-  codigos              CodigoVerificacion[]
-  contactos            ContactoAdicional[]       @relation("contacto_usuario")
-  contactosRevocados   ContactoAdicional[]       @relation("contacto_revocado_por")
-  historial            HistorialDatoUsuario[]    @relation("historial_de")
-  cambiosHechos        HistorialDatoUsuario[]    @relation("historial_por")
-  solicitudesRecibidas SolicitudSoporte[]        @relation("soporte_usuario")
-  solicitudesHechas    SolicitudSoporte[]        @relation("soporte_solicitante")
-  registrosAuditoria   RegistroAuditoria[]
-  preferencias         PreferenciaNotificacion[]
-  ficha                Cliente?
-  conexionGoogle       ConexionGoogle?
+  sesiones              Sesion[]
+  codigos               CodigoVerificacion[]
+  contactos             ContactoAdicional[]       @relation("contacto_usuario")
+  contactosRevocados    ContactoAdicional[]       @relation("contacto_revocado_por")
+  historial             HistorialDatoUsuario[]    @relation("historial_de")
+  cambiosHechos         HistorialDatoUsuario[]    @relation("historial_por")
+  solicitudesRecibidas  SolicitudSoporte[]        @relation("soporte_usuario")
+  solicitudesHechas     SolicitudSoporte[]        @relation("soporte_solicitante")
+  registrosAuditoria    RegistroAuditoria[]
+  preferencias          PreferenciaNotificacion[]
+  ficha                 Cliente?
+  conexionGoogle        ConexionGoogle?
   /// Spec 005: obras donde es el diseñador asignado.
-  obrasDisenadas       Obra[]                    @relation("obra_disenador")
-  tareasPrevistas      Tarea[]                   @relation("tarea_contratista_previsto")
-  asignacionesTarea    AsignacionTarea[]         @relation("asignacion_contratista")
+  obrasDisenadas        Obra[]                    @relation("obra_disenador")
+  tareasPrevistas       Tarea[]                   @relation("tarea_contratista_previsto")
+  asignacionesTarea     AsignacionTarea[]         @relation("asignacion_contratista")
   /// Spec 010.
-  legajo               Legajo?
-  credenciales         Credencial[]              @relation("credencial_usuario")
-  pagosContratista     PagoContratista[]         @relation("pago_contratista")
-  anticipos            Anticipo[]                @relation("anticipo_contratista")
+  legajo                Legajo?
+  credenciales          Credencial[]              @relation("credencial_usuario")
+  pagosContratista      PagoContratista[]         @relation("pago_contratista")
+  anticipos             Anticipo[]                @relation("anticipo_contratista")
+  /// Spec 011.
+  fondosResponsable     FondoCajaChica[]          @relation("fondo_caja_chica_responsable")
+  fondosAsignados       FondoCajaChica[]          @relation("fondo_caja_chica_asignado_por")
+  ampliacionesCajaChica AmpliacionCajaChica[]     @relation("ampliacion_caja_chica_registrada_por")
+  gastosCargados        GastoCajaChica[]          @relation("gasto_caja_chica_cargado_por")
+  gastosRevisados       GastoCajaChica[]          @relation("gasto_caja_chica_revisado_por")
+  reintegrosCajaChica   ReintegroCajaChica[]      @relation("reintegro_caja_chica_registrado_por")
 
   @@index([perfil, estado])
   @@map("usuarios")
@@ -516,6 +523,11 @@ model Archivo {
   documentoLegajo      DocumentoLegajo?      @relation("documento_legajo_archivo")
   pagoContratista      PagoContratista?      @relation("pago_contratista_comprobante")
   anticipo             Anticipo?             @relation("anticipo_comprobante")
+  /// Spec 011.
+  fondoCajaChica       FondoCajaChica?       @relation("fondo_caja_chica_comprobante")
+  ampliacionCajaChica  AmpliacionCajaChica?  @relation("ampliacion_caja_chica_comprobante")
+  gastoCajaChica       GastoCajaChica?       @relation("gasto_caja_chica_recibo")
+  reintegroCajaChica   ReintegroCajaChica?   @relation("reintegro_caja_chica_comprobante")
 
   @@index([entidad, entidadId])
   @@map("archivos")
@@ -1142,6 +1154,8 @@ model Obra {
   comprasMaterial    CompraMaterial[]
   entregasMaterial   EntregaMaterial[]
   anticipos          Anticipo[]
+  /// Spec 011: un fondo de caja chica por obra (regla 5).
+  fondoCajaChica     FondoCajaChica?
 
   @@index([clienteId])
   @@index([estado, fechaFinEstimada])
@@ -2450,4 +2464,117 @@ model DescuentoAnticipo {
   @@index([anticipoId])
   @@index([tareaId])
   @@map("descuentos_anticipo")
+}
+
+// ── Spec 011: caja chica ─────────────────────────────────────────────────────
+
+enum EstadoGastoCajaChica {
+  CARGADO
+  APROBADO
+  RECHAZADO
+  REINTEGRADO
+
+  @@map("estado_gasto_caja_chica")
+}
+
+/// Fondo de caja chica de una obra (RF-1): un adelanto en pesos (reglas 3 y 5).
+/// El saldo no se guarda: se calcula (regla 4, H5).
+model FondoCajaChica {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  obraId               String   @unique @map("obra_id") @db.Uuid
+  responsableId        String   @map("responsable_id") @db.Uuid
+  montoInicial         Decimal  @map("monto_inicial") @db.Decimal(14, 2)
+  fecha                DateTime @db.Date
+  comprobanteArchivoId String   @unique @map("comprobante_archivo_id") @db.Uuid
+  asignadoPor          String   @map("asignado_por") @db.Uuid
+  /// Solo para cambiar el responsable (H3).
+  version              Int      @default(0)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  obra         Obra                  @relation(fields: [obraId], references: [id], onDelete: Restrict)
+  responsable  Usuario               @relation("fondo_caja_chica_responsable", fields: [responsableId], references: [id], onDelete: Restrict)
+  asignador    Usuario               @relation("fondo_caja_chica_asignado_por", fields: [asignadoPor], references: [id], onDelete: Restrict)
+  comprobante  Archivo               @relation("fondo_caja_chica_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  ampliaciones AmpliacionCajaChica[]
+  gastos       GastoCajaChica[]
+  reintegros   ReintegroCajaChica[]
+
+  @@index([responsableId])
+  @@map("fondos_caja_chica")
+}
+
+/// Ampliación del fondo (CA-1.2). No se modifica (H9).
+model AmpliacionCajaChica {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  fondoId              String   @map("fondo_id") @db.Uuid
+  monto                Decimal  @db.Decimal(14, 2)
+  fecha                DateTime @db.Date
+  comprobanteArchivoId String   @unique @map("comprobante_archivo_id") @db.Uuid
+  nota                 String?  @db.VarChar(300)
+  registradaPor        String   @map("registrada_por") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fondo       FondoCajaChica @relation(fields: [fondoId], references: [id], onDelete: Restrict)
+  registrador Usuario        @relation("ampliacion_caja_chica_registrada_por", fields: [registradaPor], references: [id], onDelete: Restrict)
+  comprobante Archivo        @relation("ampliacion_caja_chica_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+
+  @@index([fondoId, fecha])
+  @@map("ampliaciones_caja_chica")
+}
+
+/// Gasto de caja chica (RF-2, RF-3). Sin recibo no hay gasto (regla 1).
+/// CHECK en la migración: CARGADO ⇔ sin revisión; RECHAZADO ⇒ motivo; REINTEGRADO ⇔ reintegro.
+model GastoCajaChica {
+  id              String               @id @default(uuid(7)) @db.Uuid
+  fondoId         String               @map("fondo_id") @db.Uuid
+  concepto        String               @db.VarChar(200)
+  monto           Decimal              @db.Decimal(14, 2)
+  fecha           DateTime             @db.Date
+  proveedor       String               @db.VarChar(200)
+  reciboArchivoId String               @unique @map("recibo_archivo_id") @db.Uuid
+  estado          EstadoGastoCajaChica @default(CARGADO)
+  /// Saldo del fondo después de cargarlo; < 0 es la advertencia de CA-2.3.
+  saldoTrasCarga  Decimal              @map("saldo_tras_carga") @db.Decimal(14, 2)
+  cargadoPor      String               @map("cargado_por") @db.Uuid
+  revisadoPor     String?              @map("revisado_por") @db.Uuid
+  revisadoEn      DateTime?            @map("revisado_en") @db.Timestamptz(3)
+  motivo          String?
+  reintegroId     String?              @map("reintegro_id") @db.Uuid
+  version         Int                  @default(0)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fondo     FondoCajaChica      @relation(fields: [fondoId], references: [id], onDelete: Restrict)
+  recibo    Archivo             @relation("gasto_caja_chica_recibo", fields: [reciboArchivoId], references: [id], onDelete: Restrict)
+  cargador  Usuario             @relation("gasto_caja_chica_cargado_por", fields: [cargadoPor], references: [id], onDelete: Restrict)
+  revisor   Usuario?            @relation("gasto_caja_chica_revisado_por", fields: [revisadoPor], references: [id], onDelete: Restrict)
+  reintegro ReintegroCajaChica? @relation(fields: [reintegroId], references: [id], onDelete: Restrict)
+
+  @@index([fondoId, estado])
+  @@index([estado])
+  @@index([reintegroId])
+  @@map("gastos_caja_chica")
+}
+
+/// Reintegro al fondo (RF-4): la suma exacta de sus gastos aprobados (H6). No se modifica.
+model ReintegroCajaChica {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  fondoId              String    @map("fondo_id") @db.Uuid
+  monto                Decimal   @db.Decimal(14, 2)
+  medio                MedioPago
+  fecha                DateTime  @db.Date
+  comprobanteArchivoId String    @unique @map("comprobante_archivo_id") @db.Uuid
+  registradoPor        String    @map("registrado_por") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fondo       FondoCajaChica   @relation(fields: [fondoId], references: [id], onDelete: Restrict)
+  registrador Usuario          @relation("reintegro_caja_chica_registrado_por", fields: [registradoPor], references: [id], onDelete: Restrict)
+  comprobante Archivo          @relation("reintegro_caja_chica_comprobante", fields: [comprobanteArchivoId], references: [id], onDelete: Restrict)
+  gastos      GastoCajaChica[]
+
+  @@index([fondoId, fecha])
+  @@map("reintegros_caja_chica")
 }
