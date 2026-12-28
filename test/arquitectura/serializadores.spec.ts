@@ -70,4 +70,17 @@ describe('Regla de serializadores (D-015)', () => {
     );
     expect(hallazgos).toEqual([]);
   });
+
+  // Spec 013 (plan §6.7, Const. II y V): el catálogo del estudio (productos,
+  // ventas y pagos) tampoco devuelve entidades ni Decimal sin convertir.
+  it('ningún controlador del catálogo del estudio devuelve entidades', () => {
+    const archivos = controladores(raiz, ['src/modules/catalogo-estudio']);
+    expect(archivos.length).toBeGreaterThanOrEqual(1);
+    const resultado = entidadesCrudas(raiz, archivos);
+    expect(resultado.revisados).toBeGreaterThanOrEqual(5);
+    const hallazgos = resultado.map(
+      (h) => `${h.archivo}#${h.metodo}: ${h.motivo}`,
+    );
+    expect(hallazgos).toEqual([]);
+  });
 }, 120_000);
