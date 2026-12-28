@@ -241,3 +241,58 @@ export const encargosDeObra = esquema(
   }),
   'Encargos de la obra con la vista del rol (plan §6.5)',
 );
+
+export const documentoEncargo = esquema(
+  'DocumentoEncargo',
+  documento,
+  'Plano o especificación del encargo (CA-4.1)',
+);
+
+const pagoBase = z.strictObject({
+  id: z.uuid(),
+  monto,
+  moneda,
+  fecha: dia,
+  medio: z.enum(['TRANSFERENCIA', 'EFECTIVO']),
+  notas: z.string().nullable(),
+  estado: z.enum(['REGISTRADO', 'ANULADO']),
+  motivoAnulacion: z.string().nullable(),
+  anuladoEn: instante.nullable(),
+  version: z.number().int(),
+});
+
+export const pagoProveedor = esquema(
+  'PagoProveedorEncargo',
+  pagoBase,
+  'Pago al proveedor del encargo (CA-5.1)',
+);
+
+export const pagoProveedorConResumen = esquema(
+  'PagoProveedorConResumen',
+  z.strictObject({
+    pago: pagoProveedor,
+    resumen: z.strictObject({
+      cobrado: z.array(montoMoneda),
+      pagado: z.array(montoMoneda).describe('Pagado vigente al proveedor'),
+    }),
+  }),
+  'Pago al proveedor con lo cobrado y lo pagado por moneda (CA-5.1)',
+);
+
+export const planosEncargoTarea = esquema(
+  'PlanosEncargoTarea',
+  z.array(
+    z.strictObject({
+      encargoId: z.uuid(),
+      titulo: z.string(),
+      planos: z.array(
+        z.strictObject({
+          archivoId: z.uuid(),
+          titulo: z.string(),
+          origen: z.enum(['DOCUMENTO', 'PARTIDA']),
+        }),
+      ),
+    }),
+  ),
+  'Planos de los encargos de la tarea de instalación del contratista, sin especificaciones ni montos (CA-4.2)',
+);

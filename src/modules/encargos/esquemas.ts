@@ -49,3 +49,52 @@ export const instalaciones = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, 'tareas repetidas'),
 });
 export type Instalaciones = z.output<typeof instalaciones>;
+
+const idDelCliente = z
+  .uuid()
+  .describe(
+    'Id generado en el cliente (UUID). Con el mismo id y el mismo cuerpo, el alta devuelve el registro existente (200); con otro cuerpo, 409 ID_EN_USO',
+  );
+
+/** POST /encargos/:id/documentos (CA-4.1, H11). */
+export const nuevoDocumento = z.strictObject({
+  id: idDelCliente,
+  tipo: z.enum(['PLANO', 'ESPECIFICACION']),
+  titulo: z.string().trim().min(1).max(200),
+  archivoId: z
+    .uuid()
+    .describe(
+      'Archivo subido por tus (encargo-documento, entidadId = encargo)',
+    ),
+  reemplazaId: z
+    .uuid()
+    .optional()
+    .describe('Documento del encargo que este reemplaza (queda Reemplazado)'),
+});
+export type NuevoDocumento = z.output<typeof nuevoDocumento>;
+
+const monto = z
+  .string()
+  .trim()
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, 'monto con hasta 2 decimales')
+  .refine((m) => /[1-9]/.test(m), 'tiene que ser mayor a cero');
+
+/** POST /encargos/:id/pagos-proveedor (CA-5.1, H9). */
+export const nuevoPagoProveedor = z.strictObject({
+  id: idDelCliente,
+  monto,
+  moneda: z.enum(['ARS', 'USD']).describe('Libre: el margen va por moneda'),
+  fecha: dia.describe('De hoy o anterior (Argentina)'),
+  medio: z.enum(['TRANSFERENCIA', 'EFECTIVO']),
+  comprobanteId: z
+    .uuid()
+    .describe(
+      'Comprobante subido por tus (encargo-pago-proveedor, entidadId = encargo)',
+    ),
+  notas: z.string().trim().max(500).optional(),
+});
+export type NuevoPagoProveedor = z.output<typeof nuevoPagoProveedor>;
+
+/** POST /pagos-proveedor/:id/anular (H9). */
+export const anulacionPago = z.strictObject({ version, motivo });
+export type AnulacionPago = z.output<typeof anulacionPago>;

@@ -1,9 +1,9 @@
 /**
  * Eventos de encargos a terceros (plan 014 §6.9), por el outbox. Payload solo
- * con ids y fechas; clave `encargos-obra-<obraId>` (N-022). Solo se declaran:
- * se emiten recién con sus consumidores (`cronograma`, `encargos-avisos` y
- * `google-calendar`, T009 a T011), para que ningún tópico quede sin
- * consumidor (N-031).
+ * con ids y fechas; clave `encargos-obra-<obraId>` (N-022). Cada tópico tiene
+ * sus consumidores (N-031): `cronograma` (todos), `encargos-avisos`
+ * (activado, entrega-reprogramada y entrega-recibida) y `google-calendar`
+ * (activado y entrega-reprogramada; al recibir, el evento queda).
  */
 export const EVENTOS_ENCARGOS = {
   activado: 'encargos.activado',
