@@ -93,9 +93,10 @@ export function entregaVista(e: EntregaConRelaciones, mirada: Mirada) {
     version: e.version,
   };
   if (mirada === 'CLI')
+    // Del proveedor solo ve el de su compra directa (regla 1).
     return {
       ...base,
-      proveedor: e.tipo === 'DIRECTA' ? e.proveedor : null,
+      ...(e.tipo === 'DIRECTA' && { proveedor: e.proveedor }),
       fotos: e.fotos.map((f) => f.archivoId),
     };
   const pedidos = e.pedidos.map((l) => ({

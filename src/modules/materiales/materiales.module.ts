@@ -5,6 +5,7 @@ import { ObrasModule } from '../obras/obras.module.js';
 import { EntregasController } from './entregas/entregas.controller.js';
 import { EntregasMaterial } from './entregas/entregas.service.js';
 import { RegistroArchivosMateriales } from './archivos/registro.js';
+import { MaterialesObraCancelada } from './avisos/obra-cancelada.js';
 import { EventosMaterialesSinConsumidor } from './avisos/sin-consumidor.js';
 import { ComprasController } from './compras/compras.controller.js';
 import { ComprasMaterial } from './compras/compras.service.js';
@@ -40,6 +41,7 @@ import { PUERTOS_MATERIALES } from './puertos/puertos.js';
     PedidosMaterial,
     AvisosMateriales,
     EventosMaterialesSinConsumidor,
+    MaterialesObraCancelada,
     ParametrosMateriales,
     RegistroArchivosMateriales,
     ComprasMaterial,
